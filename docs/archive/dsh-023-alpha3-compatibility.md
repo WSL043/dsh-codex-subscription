@@ -25,7 +25,9 @@ DSH の Web クライアントは React 19.3 を共有 module table から渡す
 
 公式 DSH の挙動試験は同じ環境で追加3回実行し、すべて同じ結果でした。最初の 3.2.36 試験では、サインイン不要のセッション設定保存試験が一度だけ失敗しました。失敗時の応答を残すよう検証を強めましたが、候補版とその後の反復では再現していません。
 
-署名済みアカウントによるモデル応答、画像生成、音声通話は今回の環境で実行していません。これらは実サービス側の判断を含むため、この記録はインストール、UI、ホスト API の互換性範囲を示します。
+初回の候補版ではアカウント不要の互換性試験を行い、12月2日に正式版候補 `3.2.37` を同じ公式 DSH に入れて実アカウントで追加確認しました。Luna の SSE・WebSocket 応答、アプリ向け画像アップロードと認識、画像生成、検索が通りました。検索は検証プロファイルの DSH 標準 Web 設定で Codex を選んだ構成です。
+
+音声はカタログ9種類とサンプル取得、無音の合成トラックによる実サービスへの WebRTC 接続、停止後の非アクティブ状態を確認しました。実マイク、実際の発話や会話の間合い、物理スマートフォンの操作は今回の追加試験には含めていません。
 
 ## alpha.3 の変更と利用方針
 
@@ -44,7 +46,7 @@ Goal、Workflow、Skills、Schedule も再利用できる既存基盤ですが�
 ## 継続確認
 
 - alpha から beta、RC、正式版へ進んだ際も、React 19、動的 client package、設定スロット、ツール登録、セッション復元を再確認する。
-- 実際の ChatGPT アカウントを使い、モデル応答、画像生成、音声通話、利用枠リセット後の復帰を確認する。
+- 利用枠リセット後の復帰、実マイクでの通話、物理スマートフォンでの操作は、それぞれの変更を行う際に追加確認する。
 - `ui-slots`、`ui-primitives`、`ui-dockkit` から値を import する箇所を追加する場合は、DSH の推奨どおり `/client` export を使う。
 
 移行元の alpha.2 は React 18.3、移行先の alpha.3 は React 19.3 です。詳細は[公式リリース](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.3-alpha.3)と[React 19 移行ガイド](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.3-alpha.3/docs/upgrade-guide/v0.2.3-alpha.2/react-19-client-runtime/guide.md)を参照してください。
