@@ -1,6 +1,6 @@
 # DSH extension contracts
 
-See the [architecture](ARCHITECTURE.md) and [maintenance practices](maintenance-lessons.md). These contracts were checked against DSH `0.2.2-rc.1`. Recheck them against the host version you target.
+See the [architecture](ARCHITECTURE.md) and [maintenance practices](maintenance-lessons.md). These contracts were checked against DSH `0.2.3-alpha.3`. Recheck them against the host version you target.
 
 ## References in DSH
 
@@ -21,6 +21,10 @@ Read the `cordis-plugin-development` skill and references shipped with `@deepsee
 ## UI components and Ultra
 
 - **Model menu ownership (DSH 0.2.2-rc.2).** Extend `conversation.input.model.options` instead of replacing its owner. Preserve Agent Teams and any other list contributions. Use the published non-interactive label slot for the fast-mode icon and yield to another label contributor. A third-party picker decides which extension slots it renders; do not rewrite its preferences or private DOM. Speed and detail settings remain accessible independently of menu presentation. The plugin-inventory compatibility check is limited to the older replacement path.
+
+- **React 19 client runtime（DSH 0.2.3-alpha.3 以降）。** React はホストの共有 module table から受け取り、別コピーを同梱しません。`react`、`react/jsx-runtime`、`react-dom`、`react-dom/client` を外部参照に保ちます。旧 DSH 用の React 18 と、新しい React 19.3 の両方を peer 範囲で受け入れます。要素の ref はバージョンごとの保存先から読み、React 18 の `props.ref` と React 19 の `element.ref` の警告 getter を呼ばないようにします。
+
+- **クライアント基盤の動的ロード（DSH 0.2.3-alpha.3 以降）。** `ui-slots`、`ui-primitives`、`ui-dockkit` は動的ロードされるプラグインです。値や型を参照するときは `/client` export を使います。Node のパッケージルートからブラウザ用の値が取れるとは扱いません。`dsh.client.inject` は実際に利用するクライアントサービスに合わせます。
 
 - **Optional features.** Use the DSH version check for installation and the active host contract for runtime availability. If a required slot or service is missing or has another owner, withdraw only the contribution that needs it. Keep the user's preference so the contribution can return when the host contract is available. For network features, verify the route actually used. An installed plugin or a successful model response alone does not establish that a middleware handled the request. Report an incompatible explicit route where it is configured, and preserve the requested proxy until the user changes it.
 

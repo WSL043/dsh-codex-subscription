@@ -55,8 +55,12 @@ test('normal installation does not pull the optional Codex executable runtime', 
   assert.equal(manifest.dependencies?.[runtime], undefined)
   assert.equal(manifest.optionalDependencies?.[runtime], undefined)
   assert.equal(manifest.peerDependenciesMeta?.[runtime]?.optional, true)
-  // The host provides react to client bundles; a dependency audit that cannot find it (DSHA) must not disable the plugin.
-  for (const name of ['react', 'react-dom']) assert.equal(manifest.peerDependenciesMeta?.[name]?.optional, true, name)
+  // The host provides React to client bundles; keep both the pre-alpha and
+  // React 19 DSH cohorts declared so a dependency audit cannot disable the plugin.
+  for (const name of ['react', 'react-dom']) {
+    assert.equal(manifest.peerDependenciesMeta?.[name]?.optional, true, name)
+    assert.equal(manifest.peerDependencies[name], '^18.2.0 || ^19.3.1', name)
+  }
   // The compatibility autopilot widens this range and the runtime list together.
   assert.equal(manifest.peerDependencies[runtime], manifest.engines.dsh)
   assert.equal(manifest.devDependencies[runtime], compatibility.latestTested)

@@ -30,3 +30,4 @@ These records describe the code and host versions tested at the time. See the [c
 | [Sketch drawing experiments](sketch-drawing-experiments.md) | October 2026. Removal of automatic tracing, visual comparison and tool traces. |
 | [DSH 0.2.2-alpha.2](dsh-022-alpha2-compatibility.md) | 2026-10-28. SDK instance identity, seeded forks, readiness and test surface limits. |
 | [Issue #220 stream recovery](issue-220-stream-recovery.md) | 2026-10-30. 330-second comparison, native attempt handling and the unreproduced reported interruption. |
+| [DSH 0.2.3-alpha.3](dsh-023-alpha3-compatibility.md) | 2026-12-02. React 19 の ref 互換性を修正。公式ライフサイクル、Web UI と再利用候補を確認。 |

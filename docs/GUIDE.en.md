@@ -286,10 +286,10 @@ On Windows, the child CLI prefers Codex's MXC sandbox when the CLI, device and p
 
 ### Manual installation and offline preparation
 
-Use the same profile as the subscription plugin. Install the official component matching the DSH host version; do not substitute `@next`. For example, on DSH `0.2.3-alpha.2`:
+Use the same profile as the subscription plugin. Install the official component matching the DSH host version; do not substitute `@next`. For example, on DSH `0.2.3-alpha.3`:
 
 ```sh
-dsh plugin --profile web add @deepseek-ai/dsh-subagent-codex@0.2.3-alpha.2
+dsh plugin --profile web add @deepseek-ai/dsh-subagent-codex@0.2.3-alpha.3
 ```
 
 If the bundled CLI is unavailable or too old for the required sandbox, use **Prepare CLI** if shown, or install the latest stable CLI explicitly. Windows requires at least `0.167.0`; the minimum on other platforms is `0.153.4`:

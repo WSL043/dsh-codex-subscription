@@ -279,10 +279,10 @@ Windows 上，子任务 CLI 优先使用 CLI 版本、设备和策略支持的 C
 
 ### 手动安装与离线准备
 
-安装到订阅插件所在的同一 profile，官方组件版本必须与 DSH 宿主匹配，不要改用 `@next`。以下以 DSH `0.2.3-alpha.2` 为例：
+安装到订阅插件所在的同一 profile，官方组件版本必须与 DSH 宿主匹配，不要改用 `@next`。以下以 DSH `0.2.3-alpha.3` 为例：
 
 ```sh
-dsh plugin --profile web add @deepseek-ai/dsh-subagent-codex@0.2.3-alpha.2
+dsh plugin --profile web add @deepseek-ai/dsh-subagent-codex@0.2.3-alpha.3
 ```
 
 如果自带 CLI 不可用，或版本过旧而不支持所需沙箱，使用页面上显示的 **准备 CLI**，或手动安装最新稳定版。Windows 至少需要 `0.167.0`，其他平台的最低版本为 `0.153.4`：

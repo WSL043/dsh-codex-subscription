@@ -1,5 +1,6 @@
 import { cloneElement, forwardRef, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowDownTrayIcon, CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, DocumentDuplicateIcon, PencilSquareIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import { elementRef } from './client-element-ref.js'
 
 const classes = (...names) => names.filter(Boolean).join(' ')
 const icon = (Icon, size) => function ControlIcon() { return <Icon width={size} height={size} aria-hidden="true" /> }
@@ -107,7 +108,7 @@ export function Tooltip({ label, children, side = 'bottom', delayMs = 0, maxWidt
   const anchor = useRef(null), panel = useRef(null), timer = useRef()
   const [open, setOpen] = useState(false), [pinned, setPinned] = useState(false)
   const id = useId()
-  const originalRef = children.ref
+  const originalRef = elementRef(children)
   const setAnchor = useCallback(element => {
     anchor.current = element
     if (typeof originalRef === 'function') originalRef(element)

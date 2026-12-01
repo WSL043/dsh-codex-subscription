@@ -70,7 +70,7 @@ test('compatibility rechecks update every existing language and still work on ol
       if (preview) {
         const path = join(tmp, 'package.json')
         const manifest = JSON.parse(readFileSync(path, 'utf8'))
-        const [major, minor, patch] = manifest.version.split('.').map(Number)
+        const [major, minor, patch] = manifest.version.replace(/-.*$/u, '').split('.').map(Number)
         manifest.version = `${major}.${minor}.${patch + 1}-beta.0`
         writeFileSync(path, JSON.stringify(manifest))
       }

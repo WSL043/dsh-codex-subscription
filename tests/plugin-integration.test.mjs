@@ -340,7 +340,8 @@ test('authenticated composer preferences persist by session, including cold sess
   await Promise.all([assertSession(restarted, a.id, custom), assertSession(restarted, b.id, start),
     assertSession(restarted, c.id, next), assertSession(restarted, 'session-legacy', start)])
   assert.equal(active.size, 0)
-  assert.equal((await restarted.request('preferences/update', { sessionId: b.id, outputVerbosity: 'medium' })).ok, true)
+  const coldUpdate = await restarted.request('preferences/update', { sessionId: b.id, outputVerbosity: 'medium' })
+  assert.equal(coldUpdate.ok, true, JSON.stringify(coldUpdate))
   await assertSession(restarted, b.id, { ...start, outputVerbosity: 'medium' })
   assert.equal((await restarted.request('preferences/update', { sessionId: b.id, speedMode: 'default' })).ok, true)
   await assertSession(restarted, b.id, { speedMode: 'default', outputVerbosity: 'medium' })
