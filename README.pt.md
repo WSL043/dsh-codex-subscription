@@ -22,6 +22,9 @@ Entre com o ChatGPT Plus / Pro para usar GPT-6 e outros modelos Codex, a cota, a
 
 <p align="center"><img src="docs/assets/hero-en.webp" width="1100" alt="Sua assinatura, agora no DSH: a mascote garota-baleia e a interface de cota da conta de assinatura Codex"></p>
 
+> [!NOTE]
+> **Frequência de manutenção**: Como o mantenedor tem usado menos GPT / Codex no dia a dia, a manutenção rotineira e novos recursos serão menos frequentes (correções críticas e de compatibilidade continuam conforme necessário). Pull requests e [comantenedores](CONTRIBUTING.md#help-maintain) são bem-vindos.
+
 <a id="highlights"></a>
 
 ## Destaques

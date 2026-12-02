@@ -22,6 +22,9 @@
 
 <p align="center"><img src="docs/assets/hero-zh.webp" width="1100" alt="已有的订阅，在 DSH 接着用：鲸鱼少女吉祥物与 Codex 订阅账号额度界面"></p>
 
+> [!NOTE]
+> **维护频率说明**：作者日常主力已转向其他模型，近期较少使用 GPT / Codex，本项目将降低日常维护与新功能迭代频率（仍会按需跟进关键兼容性与故障修复）。欢迎提交 PR 或[参与共同维护](CONTRIBUTING.md#help-maintain)。
+
 ## 核心功能
 
 | 你想做什么 | 插件提供什么 |

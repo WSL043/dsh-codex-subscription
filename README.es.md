@@ -22,6 +22,9 @@ Inicia sesión con ChatGPT Plus / Pro para usar GPT-6 y otros modelos de Codex, 
 
 <p align="center"><img src="docs/assets/hero-en.webp" width="1100" alt="Tu suscripción, ahora en DSH: la mascota chica ballena y la interfaz de cuota de la cuenta de suscripción Codex"></p>
 
+> [!NOTE]
+> **Frecuencia de mantenimiento**: El autor usa cada vez menos GPT / Codex en el día a día, por lo que las actualizaciones rutinarias y nuevas funciones serán menos frecuentes (las correcciones críticas y de compatibilidad seguirán atendiéndose según sea necesario). Se agradecen los PR y [comantenedores](CONTRIBUTING.md#help-maintain).
+
 <a id="highlights"></a>
 
 ## Aspectos destacados

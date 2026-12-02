@@ -22,6 +22,9 @@ Sign in with ChatGPT Plus / Pro to use GPT-6 and other Codex models, quota, web 
 
 <p align="center"><img src="docs/assets/hero-en.webp" width="1100" alt="Your subscription, now in DSH: the whale-girl mascot and the Codex subscription account quota interface"></p>
 
+> [!NOTE]
+> **Maintenance cadence**: The maintainer has largely moved away from GPT / Codex in daily use, so routine maintenance and new feature updates will be less frequent (critical compatibility and bug fixes will still be handled as needed). Pull requests and [co-maintainers](CONTRIBUTING.md#help-maintain) are welcome.
+
 <a id="highlights"></a>
 
 ## Highlights

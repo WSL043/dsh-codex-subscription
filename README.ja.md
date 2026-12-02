@@ -22,6 +22,9 @@ ChatGPT Plus / Pro でサインインすると、DSH 内で GPT-6 などの Code
 
 <p align="center"><img src="docs/assets/hero-en.webp" width="1100" alt="サブスクリプションを DSH で利用：クジラの少女のマスコットと Codex サブスクリプションアカウントの利用枠画面"></p>
 
+> [!NOTE]
+> **メンテナンス頻度について**：作者の普段使いが他モデルへ移行し GPT / Codex の利用頻度が下がっているため、今後の更新・新機能追加の頻度を下げます（重要な互換性対応や不具合修正は必要に応じて継続します）。PR や[共同メンテナンス](CONTRIBUTING.md#help-maintain)への参加を歓迎します。
+
 <a id="highlights"></a>
 
 ## 主な機能
