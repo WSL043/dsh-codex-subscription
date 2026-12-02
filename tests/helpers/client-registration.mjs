@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url'
 import vm from 'node:vm'
 import { SlotCore } from '@deepseek-ai/dsh-client-ui-slots'
 import * as settingsEntry from '../../src/subscription-settings-entry.js'
+import * as optionalSlot from '../../src/client-optional-slot.js'
 import { needsSubscriptionImageEnhancement } from '../../src/composer-attachment-native.js'
 
 const require = createRequire(import.meta.resolve('tsdown'))
@@ -20,7 +21,7 @@ finally { await bundle.close() }
 const catalog = JSON.parse(await readFile(new URL('../fixtures/dsh-slots-0.2.1-rc.2.json', import.meta.url), 'utf8'))
 
 /** Execute the real client entry; only its external services and mounted effects are replaced. */
-export function registerClient(remote = false, { imageSettings = {}, occupiedSlot } = {}) {
+export function registerClient(remote = false, { imageSettings = {}, occupiedSlot, occupiedKeyedSlot } = {}) {
   const registry = new SlotCore(), entries = []
   const children = Object.fromEntries(catalog.slots.map(({ name, ...spec }) => [name, spec]))
   Object.assign(children, {
@@ -30,7 +31,9 @@ export function registerClient(remote = false, { imageSettings = {}, occupiedSlo
   })
   registry.register({ name: 'root', children }, () => null)
   const otherRenderer = () => null
-  const releaseOther = occupiedSlot ? registry.register({ name: occupiedSlot, priority: -10 }, otherRenderer) : undefined
+  const releaseOther = occupiedSlot ? registry.register({ name: occupiedSlot, priority: -10 }, otherRenderer)
+    : occupiedKeyedSlot ? registry.register({ name: occupiedKeyedSlot.name, key: occupiedKeyedSlot.key, priority: occupiedKeyedSlot.priority ?? 0, registrant: occupiedKeyedSlot.registrant }, otherRenderer)
+      : undefined
   const stores = { root: {}, scoped: {} }, rpc = {}, accountStatus = {}, defaultModel = {}
   const preference = { getSnapshot: () => imageSettings, subscribe: () => () => {} }
   const images = []
@@ -60,6 +63,7 @@ export function registerClient(remote = false, { imageSettings = {}, occupiedSlo
   })
   const external = {
     './subscription-settings-entry.js': settingsEntry,
+    './client-optional-slot.js': optionalSlot,
     './composer-attachment-native.js': { needsSubscriptionImageEnhancement, nativeComposerAttachments: () => undefined },
     './client-image-previews.jsx': { ComposerImagePreviews: () => null, MessageImagePreviews: () => null },
     './rpc-contract.js': { createSubscriptionRpcClient: () => rpc },

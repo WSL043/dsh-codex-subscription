@@ -53,6 +53,24 @@ test('an image extension at the same slot priority cannot block the client entry
   assert.notEqual(host.registry.entriesOfSlot(name)[0].component, host.otherRenderer)
 })
 
+test('a keyed tool.call.toolview conflict cannot block the client entry or settings.section (#282)', async () => {
+  const originalWarn = console.warn
+  console.warn = () => {}
+  try {
+    const host = registerClient(false, {
+      occupiedKeyedSlot: { name: 'tool.call.toolview', key: 'codex_image_generate', registrant: 'dsh-grok-build-client' },
+    })
+    assert.equal(host.registry.entriesOfSlot('tool.call.toolview')[0].component, host.otherRenderer)
+    assert.ok(host.entries.some(entry => entry.options.name === 'settings.section'))
+    host.releaseOther()
+    await Promise.resolve()
+    assert.equal(host.registry.entriesOfSlot('tool.call.toolview').length, 1)
+    assert.notEqual(host.registry.entriesOfSlot('tool.call.toolview')[0].component, host.otherRenderer)
+  } finally {
+    console.warn = originalWarn
+  }
+})
+
 test('hosts without plugin navigation do not advertise a broken shortcut', () => {
   for (const navigation of [undefined, {}, { openBundle: false }]) assert.equal(subscriptionSettingsOpener({ get: () => navigation }), undefined)
 })

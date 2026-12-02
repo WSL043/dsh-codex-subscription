@@ -1,8 +1,10 @@
 import { unwrap } from './rpc-contract.js'
+import { isSlotConflictError } from './client-optional-slot.js'
 
 const slot = 'conversation.input.model'
 const nativeLabel = 'conversation.input.model.label'
 const nativeOptions = 'conversation.input.model.options'
+const nativeOptionsId = 'codex-subscription'
 const priority = -1
 const priorityOf = entry => entry.options.priority ?? 0
 
@@ -69,8 +71,12 @@ export function registerLegacyModelPicker(slots, preference, props, component, o
         // The native picker owns this child slot. Keep it mounted so Team and
         // future host options remain available alongside the subscription rows.
         const nativeOptionsEnabled = state.status === 'ready' && state.composerModelPicker !== 'dsh'
-        if (nativeOptionsEnabled && supportsOptions && optionsComponent) {
-          disposeOptions ??= slots.register({ name: nativeOptions, id: 'codex-subscription', priority: -1, inject: props }, optionsComponent)
+        const otherOptions = typeof slots.entries === 'function'
+          ? slots.entries(nativeOptions).filter(entry => entry.component !== optionsComponent)
+          : []
+        const nativeOptionsOccupied = otherOptions.some(entry => entry.options?.id === nativeOptionsId && priorityOf(entry) === priority)
+        if (nativeOptionsEnabled && supportsOptions && optionsComponent && !nativeOptionsOccupied) {
+          disposeOptions ??= slots.register({ name: nativeOptions, id: nativeOptionsId, priority, inject: props }, optionsComponent)
         } else {
           disposeOptions?.()
           disposeOptions = undefined
@@ -83,8 +89,9 @@ export function registerLegacyModelPicker(slots, preference, props, component, o
         } else { disposeLabel?.(); disposeLabel = undefined }
         preference.setComposerModelPickerActive(Boolean(disposeOptions || dispose))
       } catch (error) {
-        // A queued slot notification can run while Cordis is tearing down its owner.
-        if (error?.code !== 'INACTIVE_EFFECT') throw error
+        // A queued slot notification can run while Cordis is tearing down its owner,
+        // or another plugin can race to claim an optional sub-slot at the same priority.
+        if (error?.code !== 'INACTIVE_EFFECT' && !isSlotConflictError(error)) throw error
       } finally { syncing = false }
     }
     const unwatch = preference.subscribe(sync)

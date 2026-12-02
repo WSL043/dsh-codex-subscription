@@ -28,6 +28,7 @@ import { quotaUsageController } from './client-quota.jsx'
 import { VoiceCallButton } from './client-voice-call.jsx'
 import { CodexSection, ProjectAction } from './client-section.jsx'
 import { registerSubscriptionSettings, subscriptionSettingsOpener } from './subscription-settings-entry.js'
+import { registerOptionalKeyedSlot, registerOptionalSingleSlot } from './client-optional-slot.js'
 import { createClientIncidentDiagnostics, selectWithDiagnostics } from './client-incident-diagnostics.js'
 import { createHostDiagnostics } from './diagnostic-host.js'
 import { restoreVoiceConversation } from './voice-browser.js'
@@ -112,6 +113,7 @@ export function apply(ctx) {
     }
   }, 'codex-subscription: preferences and account status')
   const t = ctx.locale.bind(NS)
+  registerSubscriptionSettings(ctx, { preference, rpc, accountStatus, t, diagnostics, defaultModel, webSettingsContext: ctx }, CodexSection, ProjectAction)
   ctx.slots.inject('shell.overlay', () => ctx.slots.register({
     name: 'shell.overlay', id: 'codex-subscription-model-options', inject: () => ({ optionsMenu }),
   }, CodexModelOptionsOverlay))
@@ -119,7 +121,6 @@ export function apply(ctx) {
     name: 'shell.overlay', id: 'codex-subscription-image-viewer', order: 20,
     inject: () => ({ service: imageViewer, t }),
   }, DeferredImageViewer))
-  registerSubscriptionSettings(ctx, { preference, rpc, accountStatus, t, diagnostics, defaultModel, webSettingsContext: ctx }, CodexSection, ProjectAction)
   const sessions = ctx.get('sessions')
   // The quota readout and the voice button sit in the composer's right slot. They register on the root context, like the
   // composer's other entries, so DSH's composer always finds them (a session scope can be a different slot registry).
@@ -256,23 +257,10 @@ export function apply(ctx) {
     ['conversation.chat.user.images', MessageImagePreviews],
     ['tool.call.images', MessageImagePreviews],
     ['conversation.trajectory.images', MessageImagePreviews],
-  ]) ctx.slots.inject(name, () => {
-    let dispose
-    const sync = () => {
-      if (needsSubscriptionImageEnhancement(preference.getSnapshot()) && (component !== ComposerImagePreviews || nativeAttachments())) {
-        // An equal-priority entry belongs to another extension. The host rejects
-        // duplicate priorities for a single slot, so leave its renderer in place.
-        if (!dispose && ctx.slots.entries(name).some(entry => entry.options.priority === -10)) return
-        dispose ??= ctx.slots.register({ name, priority: -10,
-          inject: sessionId => ({ preference, t, sessionId, nativeAttachments, watchNativeAttachments, nativeTranslate, service: imageViewer, openSketchImage: openSketchImage(sessionId), attachForEdit: attachForEdit(sessionId) }),
-        }, component)
-      } else { dispose?.(); dispose = undefined }
-    }
-    sync()
-    const unwatch = preference.subscribe(sync)
-    const unwatchSlot = ctx.slots.subscribe(name, sync)
-    return () => { unwatch(); unwatchSlot(); dispose?.() }
-  })
+  ]) registerOptionalSingleSlot(ctx.slots, {
+    name, priority: -10,
+    inject: sessionId => ({ preference, t, sessionId, nativeAttachments, watchNativeAttachments, nativeTranslate, service: imageViewer, openSketchImage: openSketchImage(sessionId), attachForEdit: attachForEdit(sessionId) }),
+  }, component, () => needsSubscriptionImageEnhancement(preference.getSnapshot()) && (component !== ComposerImagePreviews || nativeAttachments()), sync => preference.subscribe(sync), incidents)
   const attachSketch = (sessionId, blob) => {
     const current = preference.getSnapshot()
     if (!current.imageSketch || !current.imageEditing) throw new Error('Sketch editing is disabled')
@@ -305,11 +293,11 @@ export function apply(ctx) {
       attachForEdit: attachForEdit(sessionId),
   })
   ctx.effect(() => uiConversation.events.register(imageConversationNode), 'codex-subscription: image results in chat')
-  ctx.slots.inject('conversation.chat.node', () => ctx.slots.register({
+  registerOptionalKeyedSlot(ctx.slots, {
     name: 'conversation.chat.node', key: 'codex-image-output', inject: imageProps,
-  }, CodexImageOutput))
-  ctx.slots.inject('tool.call.toolview', () => ctx.slots.register({
+  }, CodexImageOutput, incidents)
+  registerOptionalKeyedSlot(ctx.slots, {
     name: 'tool.call.toolview', key: 'codex_image_generate', locale: NS,
     inject: imageProps,
-  }, CodexImageToolRow))
+  }, CodexImageToolRow, incidents)
 }

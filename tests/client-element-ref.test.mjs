@@ -28,3 +28,9 @@ test('a React 19 element without a ref does not trigger a legacy getter', () => 
   Object.defineProperty(element, 'ref', { get: warning })
   assert.equal(elementRef(element), undefined)
 })
+
+test('elementRef safely returns undefined for non-objects or elements without props', () => {
+  for (const input of [null, undefined, 'text', 42, {}, { props: null }]) {
+    assert.equal(elementRef(input), undefined)
+  }
+})
