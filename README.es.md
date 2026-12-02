@@ -23,7 +23,7 @@ Inicia sesión con ChatGPT Plus / Pro para usar GPT-6 y otros modelos de Codex, 
 <p align="center"><img src="docs/assets/hero-en.webp" width="1100" alt="Tu suscripción, ahora en DSH: la mascota chica ballena y la interfaz de cuota de la cuenta de suscripción Codex"></p>
 
 > [!NOTE]
-> **Frecuencia de mantenimiento**: El autor usa cada vez menos GPT / Codex en el día a día, por lo que las actualizaciones rutinarias y nuevas funciones serán menos frecuentes (las correcciones críticas y de compatibilidad seguirán atendiéndose según sea necesario). Se agradecen los PR y [comantenedores](CONTRIBUTING.md#help-maintain).
+> **Frecuencia de mantenimiento**: El autor usa cada vez menos GPT / Codex en el día a día, por lo que las actualizaciones rutinarias y nuevas funciones serán menos frecuentes (las correcciones críticas y de compatibilidad seguirán atendiéndose según sea necesario). Se agradecen los PR.
 
 <a id="highlights"></a>
 
@@ -398,7 +398,6 @@ Este proyecto comunitario no está afiliado a DeepSeek ni a OpenAI, ni cuenta co
 - Usa el [formulario de informe de errores](https://github.com/WSL043/dsh-codex-subscription/issues/new?template=install-problem.yml) para enviar comentarios sobre el proyecto.
 - Usa el [formulario de solicitud de funciones](https://github.com/WSL043/dsh-codex-subscription/issues/new?template=feature-request.yml) para sugerencias concretas de producto.
 - Agradecemos las correcciones concretas y las mejoras de compatibilidad; consulta [CONTRIBUTING.md](CONTRIBUTING.md) (en inglés).
-- Ayuda a [mantener y desarrollar el proyecto](CONTRIBUTING.md#help-maintain): asume la responsabilidad continua de un módulo, da seguimiento a problemas relacionados o revisa código. [Abre un problema](https://github.com/WSL043/dsh-codex-subscription/issues/new?template=help-maintain.yml) para conversar sobre ello.
 - Para conversar sobre plugins de DSH, visita [DeepSeek Harness Discussions](https://github.com/deepseek-ai/deepseek-harness/discussions).
 - Lee [SECURITY.md](SECURITY.md) (en inglés) antes de informar sobre problemas sensibles.
 

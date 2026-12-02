@@ -23,7 +23,7 @@ Entre com o ChatGPT Plus / Pro para usar GPT-6 e outros modelos Codex, a cota, a
 <p align="center"><img src="docs/assets/hero-en.webp" width="1100" alt="Sua assinatura, agora no DSH: a mascote garota-baleia e a interface de cota da conta de assinatura Codex"></p>
 
 > [!NOTE]
-> **Frequência de manutenção**: Como o mantenedor tem usado menos GPT / Codex no dia a dia, a manutenção rotineira e novos recursos serão menos frequentes (correções críticas e de compatibilidade continuam conforme necessário). Pull requests e [comantenedores](CONTRIBUTING.md#help-maintain) são bem-vindos.
+> **Frequência de manutenção**: Como o mantenedor tem usado menos GPT / Codex no dia a dia, a manutenção rotineira e novos recursos serão menos frequentes (correções críticas e de compatibilidade continuam conforme necessário). Pull requests são bem-vindos.
 
 <a id="highlights"></a>
 
@@ -398,7 +398,6 @@ Este projeto da comunidade não é afiliado nem endossado pela DeepSeek ou pela 
 - Use o [formulário de relato de bugs](https://github.com/WSL043/dsh-codex-subscription/issues/new?template=install-problem.yml) para enviar comentários sobre o projeto.
 - Use o [formulário de solicitação de recursos](https://github.com/WSL043/dsh-codex-subscription/issues/new?template=feature-request.yml) para sugerir melhorias específicas ao produto.
 - Correções específicas e melhorias de compatibilidade são bem-vindas; consulte [CONTRIBUTING.md](CONTRIBUTING.md).
-- Ajude a [manter e desenvolver o projeto](CONTRIBUTING.md#help-maintain): assuma a responsabilidade contínua por um módulo, acompanhe questões relacionadas ou revise código. [Abra uma issue](https://github.com/WSL043/dsh-codex-subscription/issues/new?template=help-maintain.yml) para conversar.
 - Para conversar sobre plugins do DSH, acesse [DeepSeek Harness Discussions](https://github.com/deepseek-ai/deepseek-harness/discussions).
 - Leia [SECURITY.md](SECURITY.md) antes de relatar problemas sensíveis.
 

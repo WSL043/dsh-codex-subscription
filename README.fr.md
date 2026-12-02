@@ -23,7 +23,7 @@ Connectez-vous avec ChatGPT Plus / Pro pour utiliser GPT-6 et d’autres modèle
 <p align="center"><img src="docs/assets/hero-en.webp" width="1100" alt="Votre abonnement, désormais dans DSH : la mascotte fille-baleine et l’interface du quota du compte d’abonnement Codex"></p>
 
 > [!NOTE]
-> **Fréquence de maintenance** : L'auteur utilisant moins GPT / Codex au quotidien, la maintenance courante et les nouvelles fonctionnalités seront moins fréquentes (les correctifs critiques et de compatibilité restent suivis selon les besoins). Les PR et [co-mainteneurs](CONTRIBUTING.md#help-maintain) sont les bienvenus.
+> **Fréquence de maintenance** : L'auteur utilisant moins GPT / Codex au quotidien, la maintenance courante et les nouvelles fonctionnalités seront moins fréquentes (les correctifs critiques et de compatibilité restent suivis selon les besoins). Les PR sont les bienvenus.
 
 <a id="highlights"></a>
 
@@ -398,7 +398,6 @@ Ce projet communautaire n’est ni affilié à DeepSeek ou OpenAI, ni approuvé 
 - Utilisez le [formulaire de signalement de bug](https://github.com/WSL043/dsh-codex-subscription/issues/new?template=install-problem.yml) pour faire part de vos commentaires sur le projet.
 - Utilisez le [formulaire de demande de fonctionnalité](https://github.com/WSL043/dsh-codex-subscription/issues/new?template=feature-request.yml) pour proposer des améliorations ciblées du produit.
 - Les corrections ciblées et les améliorations de compatibilité sont les bienvenues ; consultez [CONTRIBUTING.md, en anglais](CONTRIBUTING.md).
-- Aidez à [maintenir et développer le projet](CONTRIBUTING.md#help-maintain) : prenez en charge durablement un module, assurez le suivi des problèmes associés ou relisez du code. [Ouvrez un problème](https://github.com/WSL043/dsh-codex-subscription/issues/new?template=help-maintain.yml) pour en discuter.
 - Pour discuter des plugins DSH, rendez-vous sur [DeepSeek Harness Discussions](https://github.com/deepseek-ai/deepseek-harness/discussions).
 - Lisez [SECURITY.md, en anglais](SECURITY.md) avant de signaler des problèmes sensibles.
 

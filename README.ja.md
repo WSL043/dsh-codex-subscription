@@ -23,7 +23,7 @@ ChatGPT Plus / Pro でサインインすると、DSH 内で GPT-6 などの Code
 <p align="center"><img src="docs/assets/hero-en.webp" width="1100" alt="サブスクリプションを DSH で利用：クジラの少女のマスコットと Codex サブスクリプションアカウントの利用枠画面"></p>
 
 > [!NOTE]
-> **メンテナンス頻度について**：作者の普段使いが他モデルへ移行し GPT / Codex の利用頻度が下がっているため、今後の更新・新機能追加の頻度を下げます（重要な互換性対応や不具合修正は必要に応じて継続します）。PR や[共同メンテナンス](CONTRIBUTING.md#help-maintain)への参加を歓迎します。
+> **メンテナンス頻度について**：作者の普段使いが他モデルへ移行し GPT / Codex の利用頻度が下がっているため、今後の更新・新機能追加の頻度を下げます（重要な互換性対応や不具合修正は必要に応じて継続します）。PR は歓迎します。
 
 <a id="highlights"></a>
 
@@ -398,7 +398,6 @@ DSH で **プラグイン → プラグインを追加** を選択し、パッ�
 - プロジェクトへのフィードバックには[バグ報告フォーム](https://github.com/WSL043/dsh-codex-subscription/issues/new?template=install-problem.yml)をご利用ください。
 - 具体的な製品への提案には[機能リクエストフォーム](https://github.com/WSL043/dsh-codex-subscription/issues/new?template=feature-request.yml)をご利用ください。
 - 具体的な修正や互換性の改善を歓迎します。[CONTRIBUTING.md（英語）](CONTRIBUTING.md)をご覧ください。
-- [プロジェクトの保守と開発を支援](CONTRIBUTING.md#help-maintain)してください：モジュールを継続的に担当したり、関連する課題への対応やコードレビューを行ったりできます。相談するには[課題を作成](https://github.com/WSL043/dsh-codex-subscription/issues/new?template=help-maintain.yml)してください。
 - DSH プラグインについての議論は、[DeepSeek Harness Discussions](https://github.com/deepseek-ai/deepseek-harness/discussions)をご覧ください。
 - 機密性の高い問題を報告する前に、[SECURITY.md（英語）](SECURITY.md)をお読みください。
 
