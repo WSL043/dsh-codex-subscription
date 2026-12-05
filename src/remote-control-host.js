@@ -8,6 +8,21 @@ import { phoneLog } from './remote-control-log.js'
 const METHOD_NOT_FOUND = -32601
 const INVALID_PARAMS = -32602
 const INTERNAL_ERROR = -32603
+const SAFE_DOMAIN_ERROR_CODE = /^(?:session|model|provider)\/[a-z0-9-]+$/u
+const PRIVATE_DETAIL_PATTERN = /(?:[A-Za-z]:\\|\/(?:Users|home|etc|var|tmp|proc)\/|Bearer\s+\S+|eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)/u
+
+/**
+ * Format a DSH domain error (e.g. session/model-unavailable) for the phone UI
+ * without leaking OS paths, tokens, or arbitrary internal exceptions.
+ */
+export function formatPublicDomainError(error) {
+  if (!error || typeof error !== 'object') return undefined
+  const code = typeof error.code === 'string' ? error.code : ''
+  if (!SAFE_DOMAIN_ERROR_CODE.test(code)) return undefined
+  const raw = typeof error.message === 'string' ? error.message.replace(/[\r\n\t]+/gu, ' ').trim() : ''
+  if (!raw || PRIVATE_DETAIL_PATTERN.test(raw)) return code
+  return `${code}: ${raw.slice(0, 220)}`
+}
 const MAX_SEEN = 128
 // Called constantly by the phone and never interesting when debugging.
 // What the host sends the phone is traced by name only, and the streaming kinds not at all.
@@ -88,8 +103,18 @@ export function createRemoteControlHost({ methods, notifications = {}, onConnect
       }
       const reply = async (id, result) => { await client.send({ id, result }) }
       const fail = async (id, error) => {
-        const known = error instanceof RpcError
-        await client.send({ id, error: { code: known ? error.code : INTERNAL_ERROR, message: known ? error.message : 'Request failed' } })
+        if (error instanceof RpcError) {
+          await client.send({ id, error: { code: error.code, message: error.message } })
+          return
+        }
+        const domainMessage = formatPublicDomainError(error)
+        await client.send({
+          id,
+          error: {
+            code: domainMessage ? INVALID_PARAMS : INTERNAL_ERROR,
+            message: domainMessage ?? 'Request failed',
+          },
+        })
       }
       return {
         receive(message) {

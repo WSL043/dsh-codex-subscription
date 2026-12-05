@@ -398,9 +398,16 @@ export function createDshRemoteControl({ controller, agents, permissions = () =>
     if (!result?.agent) throw notFound(id)
     return result.agent
   }
+  let loadingCatalog
   const loadCatalog = async () => {
-    catalog = await service().modelCatalog()
-    return catalog
+    if (loadingCatalog) return loadingCatalog
+    loadingCatalog = Promise.resolve(service().modelCatalog()).then(value => {
+      catalog = value
+      return value
+    }).finally(() => {
+      loadingCatalog = undefined
+    })
+    return loadingCatalog
   }
   // The model of a conversation is the last model/selection event in its log; a freshly loaded agent reports DSH's
   // newest default instead. A pick the log has not recorded yet (DSH applies it at the next turn) is remembered here.
@@ -758,17 +765,78 @@ export function createDshRemoteControl({ controller, agents, permissions = () =>
     running.releaseSpeed = undefined
     try { release() } catch { phoneLog('turn speed release failed', { turnId: running.turn.id }, 'warn') }
   }
-  /** Apply a model or effort the phone picked; DSH validates it against its own catalog. */
+  const EFFORT_ORDER = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']
+  const findCatalogModel = (value, provider, modelId) => value?.groups
+    ?.find(group => group.id === provider)?.models
+    ?.find(model => model.id === modelId)
+  const clampEffort = (requested, supported, defaultEffort) => {
+    const targetRank = EFFORT_ORDER.indexOf(requested)
+    if (targetRank >= 0) {
+      let best, bestDist = Infinity
+      for (const id of supported) {
+        const rank = EFFORT_ORDER.indexOf(id)
+        if (rank < 0) continue
+        const dist = Math.abs(rank - targetRank)
+        if (dist < bestDist) { best = id; bestDist = dist }
+      }
+      if (best !== undefined) return best
+    }
+    return defaultEffort && supported.includes(defaultEffort) ? defaultEffort : supported[0]
+  }
+  const resolveReasoningEffort = (modelEntry, requestedEffort, currentEffort, sameModel) => {
+    if (!modelEntry) return requestedEffort ?? (sameModel ? currentEffort : undefined)
+    const supported = Array.isArray(modelEntry.reasoning?.efforts)
+      ? modelEntry.reasoning.efforts.map(entry => entry?.id).filter(id => typeof id === 'string' && id.length > 0)
+      : []
+    if (supported.length === 0) return undefined
+    if (requestedEffort) {
+      return supported.includes(requestedEffort)
+        ? requestedEffort
+        : clampEffort(requestedEffort, supported, modelEntry.reasoning?.defaultEffort)
+    }
+    if (sameModel && currentEffort && supported.includes(currentEffort)) return currentEffort
+    if (!sameModel) {
+      const fallback = modelEntry.reasoning?.defaultEffort
+      return fallback && supported.includes(fallback) ? fallback : undefined
+    }
+    return undefined
+  }
+  /** Apply a model or effort the phone picked; align effort with target model capabilities. */
   const applySelection = async (agent, sessionId, params) => {
     const picked = parseModelKey(params?.model)
-    const effort = typeof params?.effort === 'string' ? params.effort : undefined
+    const effort = typeof params?.effort === 'string' && params.effort.trim() ? params.effort.trim() : undefined
     if (!picked && effort === undefined) return
     const current = selection(agent) ?? {}
-    const next = { provider: picked?.provider ?? current.provider, model: picked?.model ?? current.model, ...(effort ?? current.reasoningEffort ? { reasoningEffort: effort ?? current.reasoningEffort } : {}) }
-    if (!next.provider || !next.model) return
+    const provider = picked?.provider ?? current.provider
+    const model = picked?.model ?? current.model
+    if (!provider || !model) return
+    const sameModel = provider === current.provider && model === current.model
+    let currentCatalog = catalog ?? await loadCatalog().catch(() => undefined)
+    let modelEntry = findCatalogModel(currentCatalog, provider, model)
+    if (!modelEntry && currentCatalog) {
+      currentCatalog = await loadCatalog().catch(() => currentCatalog)
+      modelEntry = findCatalogModel(currentCatalog, provider, model)
+    }
+    const reasoningEffort = resolveReasoningEffort(modelEntry, effort, current.reasoningEffort, sameModel)
+    const next = { provider, model, ...(reasoningEffort !== undefined ? { reasoningEffort } : {}) }
     if (next.provider === current.provider && next.model === current.model && next.reasoningEffort === current.reasoningEffort) return
-    await service().selectModel({ sessionId, ...next })
-    pickedBy.set(sessionId, { selection: next, was: recorded(agent) })
+    try {
+      await service().selectModel({ sessionId, ...next })
+      pickedBy.set(sessionId, { selection: next, was: recorded(agent) })
+    } catch (error) {
+      const effortRejected = next.reasoningEffort !== undefined
+        && error?.code === 'session/model-unavailable'
+        && /reasoning effort/iu.test(String(error?.message ?? ''))
+      if (effortRejected) {
+        const fallback = { provider: next.provider, model: next.model }
+        phoneLog('reasoning effort dropped for incompatible model', { sessionId, provider, model, effort: next.reasoningEffort }, 'warn')
+        if (fallback.provider === current.provider && fallback.model === current.model && current.reasoningEffort === undefined) return
+        await service().selectModel({ sessionId, ...fallback })
+        pickedBy.set(sessionId, { selection: fallback, was: recorded(agent) })
+        return
+      }
+      throw error
+    }
   }
 
   // DSH permission presets <-> Codex sandbox/approval: workspace-write and full access.
@@ -1040,13 +1108,16 @@ export function createDshRemoteControl({ controller, agents, permissions = () =>
     'model/list': async () => {
       const value = await loadCatalog()
       const defaultKey = value.default ? modelKey(value.default) : undefined
+      const groups = value.groups ?? []
+      const groupModalities = await Promise.all(groups.map(async group => new Map(await Promise.all((group.models ?? []).map(async model => {
+        // The phone only offers photo attachments for a model that says it reads images.
+        const info = await Promise.resolve(llm()?.resolveModelInfo?.(group.id, model.id)).catch(() => undefined)
+        return [model.id, (Array.isArray(info?.inputModalities) ? info.inputModalities : ['text']).filter(kind => kind === 'text' || kind === 'image')]
+      })))))
       const data = []
-      for (const group of value.groups ?? []) {
-        const modalities = new Map(await Promise.all((group.models ?? []).map(async model => {
-          // The phone only offers photo attachments for a model that says it reads images.
-          const info = await Promise.resolve(llm()?.resolveModelInfo?.(group.id, model.id)).catch(() => undefined)
-          return [model.id, (Array.isArray(info?.inputModalities) ? info.inputModalities : ['text']).filter(kind => kind === 'text' || kind === 'image')]
-        })))
+      for (let i = 0; i < groups.length; i++) {
+        const group = groups[i]
+        const modalities = groupModalities[i]
         for (const model of group.models ?? []) {
           const key = modelKey({ provider: group.id, model: model.id })
           const efforts = (model.reasoning?.efforts ?? []).map(effort => ({ reasoningEffort: effort.id, description: effort.name ?? effort.id }))

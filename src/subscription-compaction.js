@@ -24,10 +24,12 @@ export function createCompactionBridge({ enabled = () => false, threshold, accou
    if (!candidate) continue
    if (Number.isFinite(candidate.createdAt) && candidate.createdAt <= now() && now() - candidate.createdAt <= MAX_AGE_MS
     && candidate.scope === state.identity && candidate.prefix === historyHash(messages.slice(0, i)) && candidate.content === hash(messages[i].content)
-    && Array.isArray(candidate.items) && candidate.items[0]?.type === 'compaction' && typeof candidate.items[0].encrypted_content === 'string'
-    && candidate.digest === hash(candidate.items) && JSON.stringify(candidate.items).length <= MAX_BYTES) {
-    state.suffix = clone(candidate.items)
-    messages = [...messages.slice(0, i + 1).filter(m => m.role === 'system'), ...messages.slice(i + 1)]
+    && Array.isArray(candidate.items) && candidate.items[0]?.type === 'compaction' && typeof candidate.items[0].encrypted_content === 'string') {
+    const serialized = JSON.stringify(candidate.items)
+    if (serialized.length <= MAX_BYTES && candidate.digest === createHash('sha256').update(serialized).digest('hex')) {
+     state.suffix = JSON.parse(serialized)
+     messages = [...messages.slice(0, i + 1).filter(m => m.role === 'system'), ...messages.slice(i + 1)]
+    }
    }
    break
   }

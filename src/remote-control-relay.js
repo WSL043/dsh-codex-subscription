@@ -459,6 +459,7 @@ export function createRemoteControlRelay(options) {
         if (typeof ws.ping === 'function') {
           hearFrom()
           ping = setInterval(() => { sweepIdle(); try { ws.ping() } catch { /* the close handler follows */ } }, options.pingMs ?? PING_MS)
+          ping.unref?.()
         }
       })
       ws.on('pong', hearFrom)

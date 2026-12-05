@@ -72,10 +72,15 @@ export function ResetCreditControl({ rpc, t, credit, hasExhaustedQuota, onConsum
 
   useEffect(() => {
     if (challenge === undefined) { setResetCountdown(0); return undefined }
-    const update = () => setResetCountdown(Math.max(0, Math.ceil((challenge.readyAt - Date.now()) / 1_000)))
-    update()
-    const timer = window.setInterval(update, 250)
-    return () => window.clearInterval(timer)
+    let timer
+    const update = () => {
+      const remaining = Math.max(0, Math.ceil((challenge.readyAt - Date.now()) / 1_000))
+      setResetCountdown(remaining)
+      if (remaining === 0 && timer !== undefined) { window.clearInterval(timer); timer = undefined }
+      return remaining
+    }
+    if (update() > 0) timer = window.setInterval(update, 250)
+    return () => { if (timer !== undefined) window.clearInterval(timer) }
   }, [challenge])
 
   const prepareReset = () => {
