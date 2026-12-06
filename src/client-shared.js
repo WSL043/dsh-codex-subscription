@@ -76,6 +76,17 @@ const formatQuotaForecastView = (view, t, options) => {
 
 export const formatQuotaForecast = (forecast, t, options = {}) => formatQuotaForecastView(quotaForecastView(forecast, options), t, options)
 
+const NUMBER_FORMAT_CACHE = new Map()
+function cachedNumberFormat(key, locale, options) {
+  let fmt = NUMBER_FORMAT_CACHE.get(key)
+  if (!fmt) {
+    fmt = new Intl.NumberFormat(locale, options)
+    if (NUMBER_FORMAT_CACHE.size >= 64) NUMBER_FORMAT_CACHE.delete(NUMBER_FORMAT_CACHE.keys().next().value)
+    NUMBER_FORMAT_CACHE.set(key, fmt)
+  }
+  return fmt
+}
+
 export function formatQuotaForecastLines(forecast, t, options = {}) {
   const view = quotaForecastView(forecast, options)
   const locale = options.locale ?? uiLocale()
@@ -84,13 +95,14 @@ export function formatQuotaForecastLines(forecast, t, options = {}) {
     if (view.kind === 'idle' && view.spanMs >= 60_000) {
       const minutes = Math.round(view.spanMs / 60_000)
       const hours = minutes >= 120
-      const duration = new Intl.NumberFormat(locale, { style: 'unit', unit: hours ? 'hour' : 'minute', unitDisplay: 'long' })
+      const unit = hours ? 'hour' : 'minute'
+      const duration = cachedNumberFormat(`unit|${locale}|${unit}`, locale, { style: 'unit', unit, unitDisplay: 'long' })
         .format(hours ? Math.round(minutes / 60) : minutes)
       return [{ role: 'status', text: fill(t('quotaForecastIdleFor'), { duration }) }]
     }
     return [{ role: 'status', text: formatQuotaForecastView(view, t, options) }]
   }
-  const percent = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 })
+  const percent = cachedNumberFormat(`pct|${locale}`, locale, { style: 'percent', maximumFractionDigits: 0 })
   let text = t('quotaResetOutlookUncertain')
   if (risk.ifRunsOut) {
     const when = formatQuotaRunout({ kind: 'time', ...risk.ifRunsOut }, { ...options, t, locale })

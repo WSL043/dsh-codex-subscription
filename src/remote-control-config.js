@@ -19,7 +19,7 @@ export function createPhoneConfig(file) {
   try { if (file) value = JSON.parse(readFileSync(file, 'utf8')) } catch { /* a first run has none */ }
   if (value === null || typeof value !== 'object' || Array.isArray(value)) value = {}
   const save = () => { if (!file) return; try { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, JSON.stringify(value)) } catch { /* the defaults then last for this run */ } }
-  const FORBIDDEN = new Set(['__proto__', 'constructor', 'prototype'])
+  const FORBIDDEN = new Set(['__proto__', 'constructor', 'prototype', ...Object.getOwnPropertyNames(Object.prototype)])
   return {
     read: () => structuredClone(value),
     write(edits) {
@@ -28,7 +28,10 @@ export function createPhoneConfig(file) {
         const path = typeof edit?.keyPath === 'string' ? edit.keyPath.split('.').filter(Boolean) : []
         if (path.length === 0 || path.length > 6 || path.some(part => FORBIDDEN.has(part))) continue
         let node = value
-        for (const part of path.slice(0, -1)) { if (node[part] === null || typeof node[part] !== 'object') node[part] = {}; node = node[part] }
+        for (const part of path.slice(0, -1)) {
+          if (!Object.hasOwn(node, part) || node[part] === null || typeof node[part] !== 'object') node[part] = {}
+          node = node[part]
+        }
         if (edit.value === null || edit.value === undefined) delete node[path.at(-1)]
         else node[path.at(-1)] = edit.value
       }

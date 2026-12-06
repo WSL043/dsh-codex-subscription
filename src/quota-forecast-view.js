@@ -68,26 +68,49 @@ function shortHorizonView(forecast, { fetchedAt, now = Date.now(), resetsAt, rem
   return { kind: 'time', earliest, latest, provisional: forecast.provisional === true }
 }
 
+const FORMATTER_CACHE = new Map()
+function cachedFormatter(key, locale, options) {
+  let fmt = FORMATTER_CACHE.get(key)
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat(locale, options)
+    if (FORMATTER_CACHE.size >= 64) FORMATTER_CACHE.delete(FORMATTER_CACHE.keys().next().value)
+    FORMATTER_CACHE.set(key, fmt)
+  }
+  return fmt
+}
+
 export function formatQuotaRunout(view, { t, locale, now = Date.now(), timeZone }) {
   // Calendar days and day parts belong to the viewer's time zone, independently
   // of interface language. UTC day serials avoid 23/25-hour DST-day arithmetic.
-  const clock = new Intl.DateTimeFormat('en-US-u-ca-gregory-nu-latn', { timeZone, year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', hourCycle: 'h23' })
+  const tzKey = timeZone ?? ''
+  const clock = cachedFormatter(`clock|${tzKey}`, 'en-US-u-ca-gregory-nu-latn', { timeZone, year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', hourCycle: 'h23' })
   const local = time => {
-    const fields = Object.fromEntries(clock.formatToParts(time).filter(part => part.type !== 'literal').map(part => [part.type, Number(part.value)]))
-    return { day: Date.UTC(fields.year, fields.month - 1, fields.day), hour: fields.hour }
+    let year = 0, month = 1, day = 1, hour = 0
+    for (const part of clock.formatToParts(time)) {
+      if (part.type === 'year') year = Number(part.value)
+      else if (part.type === 'month') month = Number(part.value)
+      else if (part.type === 'day') day = Number(part.value)
+      else if (part.type === 'hour') hour = Number(part.value)
+    }
+    return { day: Date.UTC(year, month - 1, day), hour }
   }
   const today = local(now).day
   const render = (key, values) => Object.entries(values).reduce((text, [name, value]) => text.replace(`{${name}}`, value), t(key))
+  const locKey = locale ?? ''
+  const isZh = locale?.startsWith('zh') === true
+  const japanese = locale?.toLowerCase().split('-')[0] === 'ja'
   const weekday = time => {
-    const japanese = locale?.toLowerCase().split('-')[0] === 'ja'
-    const day = new Intl.DateTimeFormat(locale, { timeZone, weekday: japanese || locale?.startsWith('zh') ? 'short' : 'long' }).format(time)
+    const style = japanese || isZh ? 'short' : 'long'
+    const day = cachedFormatter(`wd|${locKey}|${tzKey}|${style}`, locale, { timeZone, weekday: style }).format(time)
     return japanese ? `${day}曜` : day
   }
   if (view.grain === 'day') return weekday(view.earliest)
   const when = time => {
     const date = local(time), gap = (date.day - today) / 86_400_000
     const day = view.grain === 'part' ? weekday(time) : gap === 0 ? t('paceDay_today') : gap === 1 ? t('paceDay_tomorrow')
-      : new Intl.DateTimeFormat(locale, gap > 1 && gap < 7 ? { timeZone, weekday: locale?.startsWith('zh') ? 'short' : 'long' } : { timeZone, month: 'numeric', day: 'numeric' }).format(time)
+      : gap > 1 && gap < 7
+        ? cachedFormatter(`wd|${locKey}|${tzKey}|${isZh ? 'short' : 'long'}`, locale, { timeZone, weekday: isZh ? 'short' : 'long' }).format(time)
+        : cachedFormatter(`md|${locKey}|${tzKey}`, locale, { timeZone, month: 'numeric', day: 'numeric' }).format(time)
     const part = date.hour < 5 ? 'early' : date.hour < 12 ? 'morning' : date.hour < 18 ? 'afternoon' : date.hour < 23 ? 'evening' : 'night'
     const partText = t(`pacePart_${part}`)
     const key = view.grain === 'part' ? (part === 'early' ? 'quotaOutlookEarly' : 'quotaOutlookPart')

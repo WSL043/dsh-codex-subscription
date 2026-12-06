@@ -1,17 +1,27 @@
 const VERSION_RE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z.-]+))?$/
+const PARSED_CACHE = new Map()
+const RANGE_CACHE = new Map()
 
-export function parseVersion(version) {
+function parseVersionCached(version) {
+  let cached = PARSED_CACHE.get(version)
+  if (cached) return cached
   const match = VERSION_RE.exec(version)
   if (match === null) throw new Error(`invalid semantic version: ${version}`)
-  return {
-    core: match.slice(1, 4).map(Number),
-    prerelease: match[4]?.split('.').map(value => /^\d+$/.test(value) ? Number(value) : value) ?? [],
+  cached = {
+    core: [Number(match[1]), Number(match[2]), Number(match[3])],
+    prerelease: match[4] ? match[4].split('.').map(value => (/^\d+$/.test(value) ? Number(value) : value)) : [],
   }
+  if (PARSED_CACHE.size >= 256) PARSED_CACHE.delete(PARSED_CACHE.keys().next().value)
+  PARSED_CACHE.set(version, cached)
+  return cached
 }
 
-export function compareVersions(left, right) {
-  const a = parseVersion(left)
-  const b = parseVersion(right)
+export function parseVersion(version) {
+  const cached = parseVersionCached(version)
+  return { core: cached.core.slice(), prerelease: cached.prerelease.slice() }
+}
+
+function compareParsed(a, b) {
   for (let index = 0; index < 3; index += 1) {
     if (a.core[index] !== b.core[index]) return a.core[index] - b.core[index]
   }
@@ -27,9 +37,17 @@ export function compareVersions(left, right) {
     if (typeof av === 'number' && typeof bv === 'number') return av - bv
     if (typeof av === 'number') return -1
     if (typeof bv === 'number') return 1
-    return av.localeCompare(bv)
+    return av < bv ? -1 : 1
   }
   return 0
+}
+
+export function compareVersions(left, right) {
+  if (left === right) {
+    parseVersionCached(left)
+    return 0
+  }
+  return compareParsed(parseVersionCached(left), parseVersionCached(right))
 }
 
 export function dshCompatibilityRange(manifest) {
@@ -39,19 +57,43 @@ export function dshCompatibilityRange(manifest) {
 
 // An accepted preview admits the rest of that release, including its RCs and final.
 export function dshReleaseRange(version) {
-  const { core } = parseVersion(version)
+  const { core } = parseVersionCached(version)
   return `>=${version} <${core[0]}.${core[1]}.${core[2] + 1}-0`
+}
+
+function compileRange(range) {
+  let compiled = RANGE_CACHE.get(range)
+  if (compiled) return compiled
+  const exact = new Set()
+  const intervals = []
+  for (const term of range.split('||')) {
+    const clause = term.trim()
+    if (!clause) continue
+    const interval = /^>=(\S+) <(\S+)$/u.exec(clause)
+    if (interval !== null && VERSION_RE.test(interval[1]) && VERSION_RE.test(interval[2])) {
+      intervals.push([parseVersionCached(interval[1]), parseVersionCached(interval[2])])
+    } else if (VERSION_RE.test(clause)) {
+      exact.add(clause)
+    }
+  }
+  compiled = { exact, intervals }
+  if (RANGE_CACHE.size >= 64) RANGE_CACHE.delete(RANGE_CACHE.keys().next().value)
+  RANGE_CACHE.set(range, compiled)
+  return compiled
 }
 
 // Published manifests use exact versions and bounded intervals. Interpret only
 // those forms so unknown declarations cannot silently skip an acceptance run.
 export function declaresDshCompatibility(manifest, version) {
   if (typeof version !== 'string' || !VERSION_RE.test(version)) return false
-  return dshCompatibilityRange(manifest).split('||').some(term => {
-    const clause = term.trim()
-    if (clause === version) return true
-    const interval = /^>=(\S+) <(\S+)$/u.exec(clause)
-    return interval !== null && interval.slice(1).every(bound => VERSION_RE.test(bound))
-      && compareVersions(version, interval[1]) >= 0 && compareVersions(version, interval[2]) < 0
-  })
+  const range = dshCompatibilityRange(manifest)
+  if (!range) return false
+  const { exact, intervals } = compileRange(range)
+  if (exact.has(version)) return true
+  if (intervals.length === 0) return false
+  const parsed = parseVersionCached(version)
+  for (let i = 0; i < intervals.length; i += 1) {
+    if (compareParsed(parsed, intervals[i][0]) >= 0 && compareParsed(parsed, intervals[i][1]) < 0) return true
+  }
+  return false
 }

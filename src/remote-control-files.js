@@ -14,25 +14,38 @@ const RESULTS = 50
 /** Subsequence match with a bonus for runs, word starts and the file name; undefined when the query is not in the text. */
 export function fuzzyScore(query, text) {
   const needle = query.toLowerCase()
+  const needleLen = needle.length
+  if (needleLen === 0) return { score: -Math.floor(Math.min(text.length, 200) / 10), indices: [] }
   const hay = text.toLowerCase()
-  const indices = []
-  let from = 0
-  let score = 0
-  let previous = -2
+  const firstAt = hay.indexOf(needle[0])
+  if (firstAt < 0) return undefined
+  const indices = new Array(needleLen)
   const nameStart = hay.lastIndexOf('/') + 1
-  for (const char of needle) {
-    const at = hay.indexOf(char, from)
-    if (at < 0) return undefined
-    indices.push(at)
-    score += 1 + (at === previous + 1 ? 5 : 0) + (at === 0 || '/_-. '.includes(hay[at - 1]) ? 4 : 0) + (at >= nameStart ? 2 : 0)
+  let at = firstAt
+  let previous = -2
+  let score = 0
+  for (let i = 0; i < needleLen; i += 1) {
+    if (i > 0) {
+      at = hay.indexOf(needle[i], previous + 1)
+      if (at < 0) return undefined
+    }
+    indices[i] = at
+    let bonus = 1
+    if (at === previous + 1) bonus += 5
+    if (at === 0) bonus += 4
+    else {
+      const prevCode = hay.charCodeAt(at - 1)
+      if (prevCode === 47 || prevCode === 95 || prevCode === 45 || prevCode === 46 || prevCode === 32) bonus += 4
+    }
+    if (at >= nameStart) bonus += 2
+    score += bonus
     previous = at
-    from = at + 1
   }
   return { score: score * 10 - Math.floor(Math.min(text.length, 200) / 10), indices }
 }
 
-const within = (folder, target) => {
-  const path = relative(resolve(folder), resolve(target))
+const withinResolved = (resolvedFolder, resolvedTarget) => {
+  const path = relative(resolvedFolder, resolvedTarget)
   return path === '' || (!path.startsWith('..') && !/^[A-Za-z]:/u.test(path))
 }
 
@@ -41,9 +54,12 @@ export async function searchFiles({ roots, query, folders, now = Date.now }) {
   const found = []
   const started = now()
   let seen = 0
+  const resolvedFolders = folders.map(folder => resolve(folder))
   for (const given of roots) {
     const root = localFolder(given)
-    if (!root || !folders.some(folder => within(folder, root))) continue
+    if (!root) continue
+    const resolvedRoot = resolve(root)
+    if (!resolvedFolders.some(folder => withinResolved(folder, resolvedRoot))) continue
     const queue = [[root, 0]]
     let head = 0
     while (head < queue.length && seen < MAX_ENTRIES && now() - started < BUDGET_MS) {

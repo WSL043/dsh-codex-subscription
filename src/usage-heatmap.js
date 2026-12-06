@@ -1,13 +1,22 @@
 const pad = value => String(value).padStart(2, '0')
 export const dayKey = date => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 
+const FIRST_WEEKDAY_CACHE = new Map()
+
 /** Monday-first for locales that start the week there; Intl knows, with Sunday as the fallback. */
 export function firstWeekday(locale) {
+  const key = locale ?? 'en-US'
+  const cached = FIRST_WEEKDAY_CACHE.get(key)
+  if (cached !== undefined) return cached
+  let result = 0
   try {
-    const info = new Intl.Locale(locale ?? 'en-US')
+    const info = new Intl.Locale(key)
     const day = (info.getWeekInfo?.() ?? info.weekInfo)?.firstDay
-    return Number.isInteger(day) ? day % 7 : 0
-  } catch { return 0 }
+    result = Number.isInteger(day) ? day % 7 : 0
+  } catch { result = 0 }
+  if (FIRST_WEEKDAY_CACHE.size >= 64) FIRST_WEEKDAY_CACHE.delete(FIRST_WEEKDAY_CACHE.keys().next().value)
+  FIRST_WEEKDAY_CACHE.set(key, result)
+  return result
 }
 
 /**

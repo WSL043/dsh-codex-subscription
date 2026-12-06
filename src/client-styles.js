@@ -54,28 +54,15 @@ export const STYLE = `
 .codexSubscriptionSearchChoices.codexSubscriptionQuotaModes{display:flex;flex:0 0 auto;gap:0;grid-template-columns:none}
 .codexSubscriptionWebProviderTrigger{max-width:100%}
 .codexSubscriptionWebProviderTrigger>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.codexSubscriptionSettingsDisclosure>summary{display:flex;align-items:center;gap:10px;min-height:28px;cursor:pointer;list-style:none;font-size:14px;font-weight:500}
-.codexSubscriptionSettingsDisclosure>summary::-webkit-details-marker{display:none}
 .codexSubscriptionSettingsDisclosure>summary>.codexSubscriptionPreferenceHint{margin-left:auto;font-weight:400}
-.codexSubscriptionSettingsDisclosure>summary>svg{flex:none;transition:transform .15s}
-.codexSubscriptionSettingsDisclosure[open]>summary>svg{transform:rotate(180deg)}
-.codexSubscriptionSettingsDisclosure>summary:focus-visible{outline:2px solid var(--dsw-alias-border-l3);outline-offset:4px;border-radius:4px}
-.codexSubscriptionSettingsDisclosureBody{padding-top:8px;margin-top:8px;border-top:1px solid var(--dsw-alias-border-l2)}
 .codexComposerQuota[data-warning=true]{color:var(--dsw-alias-state-error-primary)}
 .codexComposerQuota[data-warning=true] progress{accent-color:var(--dsw-alias-state-error-primary)}
 .codexComposerQuota[data-warning=true] progress::-webkit-progress-value{background:var(--dsw-alias-state-error-primary)}
-.codexQuotaWarning{margin:0 0 5px;color:var(--dsw-alias-state-error-primary);font-size:12px}
 .codexQuotaThresholds{display:flex;gap:14px;flex-wrap:wrap;font-size:12px}.codexQuotaThresholds label{display:flex;align-items:center;gap:5px}.codexQuotaThresholds input{width:64px}.codexQuotaThresholds [role=alert]{color:var(--dsw-alias-label-error)}
-.codexImageSettings{border-top:1px solid var(--dsw-alias-border-l2);padding-top:6px}
-.codexImageSettings>summary{font-weight:500}
 .codexImagePreference{align-items:flex-start;padding:10px 0}
 .codexImagePreference>.codexSubscriptionPreferenceCopy{flex:1;min-width:0}
 .codexImagePreference .codexSubscriptionPreferenceHint{max-width:none}
 .codexImagePreference>.codexSubscriptionContextTrigger{flex:none;max-width:55%}
-.codexImageDefaultsGroup{border-top:1px solid var(--dsw-alias-border-l2);margin-top:6px;padding-top:6px}
-.codexImageSettings>p{margin-top:8px;max-width:none}
-.codexSubscriptionSearchHead{display:flex;flex-direction:column;gap:1px}
-.codexSubscriptionSearchScope{font-size:11px;line-height:17px;color:var(--dsw-alias-label-tertiary)}
 .codexSubscription{display:flex;flex-direction:column;gap:10px;max-width:720px;color:var(--dsw-alias-label-primary);container-type:inline-size}
 .codexSubscription h2,.codexSubscription h3,.codexSubscription p{margin:0}
 .codexSubscriptionHead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -93,7 +80,6 @@ export const STYLE = `
 .codexSubscriptionPreferenceLabel{display:flex;align-items:center;gap:6px}
 .codexSubscriptionPreference>.codexSubscriptionPreferenceCopy{flex:1 1 240px}
 .codexSubscriptionPreferenceHint{max-width:none;font-size:11px;line-height:17px;color:var(--dsw-alias-label-tertiary)}
-.codexSubscriptionPreferenceStack{margin-top:6px;padding-top:10px;border-top:1px solid var(--dsw-alias-border-l2)}
 .codexSubscriptionPreferenceStack>.codexSubscriptionQuotaModes{flex:1 1 100%;margin-left:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
 .codexSubscriptionPreferenceStack .codexSubscriptionQuotaMode{min-height:30px;padding:4px 8px;text-align:center;white-space:normal;line-height:16px}
 .codexSubscriptionPreferenceLabel small{padding:0 6px;border-radius:999px;background:var(--dsw-alias-bg-module-platform);color:var(--dsw-alias-label-tertiary);font-size:10px;font-weight:500;line-height:16px}
@@ -303,17 +289,10 @@ export const STYLE = `
 /* Reserve the account buttons' natural width and let email/quota text shrink.
    Match the narrow layout's boundary exactly, including fractional CSS widths. */
 @container (width > 480px){.codexSubscriptionAccount>.codexSubscriptionActions{flex-wrap:nowrap;flex:0 0 auto}}
-.codexSubscriptionRuntime{font-size:12px;line-height:1.6;margin-top:12px;color:var(--dsw-alias-label-secondary)}
-.codexSubscriptionRuntime summary{cursor:pointer;width:fit-content;color:var(--dsw-alias-label-primary);border-radius:6px}
-.codexSubscriptionRuntime summary:focus-visible{outline:2px solid currentColor;outline-offset:4px}
-.codexSubscriptionRuntime p{margin:8px 0}
 .codexSubscriptionRuntime .codexSubscriptionPreference{flex-wrap:wrap;align-items:flex-start}
 .codexSubscriptionRuntime .codexSubscriptionPreference>span{flex:1;min-width:180px;font-size:12px;color:var(--dsw-alias-label-secondary)}
-.codexSubscriptionRuntime button{flex-shrink:0;white-space:nowrap}
-.codexSubscriptionRuntime code{display:block;overflow-wrap:anywhere;padding:8px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;user-select:text}
 @media(max-width:640px){.codexSubscriptionCard{padding:14px}}
 .codexSubscriptionHelp{font-size:12px;line-height:1.65;color:var(--dsw-alias-label-tertiary)}
-.codexSubscriptionBadge{flex:none;padding:3px 8px;border-radius:6px;background:var(--dsw-alias-bg-module-platform);font-size:11px;line-height:16px;color:var(--dsw-alias-label-secondary)}
 .codexImageSettings>.codexSubscriptionSectionHead{flex-direction:row;align-items:center}
 .codexSubscriptionSettingRows>.codexImagePreference+.codexImagePreference{border-top:1px solid var(--dsw-alias-border-l2)}
 .codexSubscriptionDiagnostics .codexSubscriptionSectionHead{align-items:flex-start;flex-direction:column;gap:12px}
@@ -328,7 +307,6 @@ export const STYLE = `
 .codexSubscriptionStorageMeter progress::-webkit-progress-value{background:var(--dsw-alias-label-secondary)}
 .codexSubscriptionConfirm{padding:12px;border:1px solid var(--dsw-alias-border-l2);border-radius:10px;font-size:12px;line-height:1.65}
 .codexSubscriptionConfirm p{margin-bottom:12px}
-.codexSubscriptionRuntime{padding-top:10px;border-top:1px solid var(--dsw-alias-border-l2);margin-top:2px}
 .codexSubscriptionRuntime details{margin-top:8px}.codexSubscriptionRuntime details[open]>summary{margin-bottom:10px}
 @container (max-width:480px){.codexSubscriptionPreference,.codexSubscriptionContextHead{flex-wrap:wrap}.codexSubscriptionPreferenceHint{max-width:none}.codexSubscriptionPreference>.codexSubscriptionPreferenceCopy{flex:1 1 220px}.codexSubscriptionQuotaModes{max-width:100%;flex-wrap:wrap}.codexSubscriptionQuotaMode{min-height:30px}.codexSubscriptionActions{flex-wrap:wrap}}
 @container (max-width:420px){.codexSettingsTabs{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(max-content,1fr);overflow-x:auto;scrollbar-width:none}.codexSettingsTabs button{padding:7px 10px;white-space:nowrap}}
@@ -394,7 +372,6 @@ a.codexVoiceCall{display:flex;align-items:center;justify-content:center;box-sizi
 .codexSubscriptionHistory>summary:focus-visible,.codexSubscriptionSearchOptions>summary:focus-visible,.codexSubscriptionRuntime summary:focus-visible,.codexSubscriptionDiagnostics details>summary:focus-visible,.codexImageDetails summary:focus-visible{outline:2px solid var(--dsw-alias-border-l3);outline-offset:0}
 .codexSubscriptionSearchOptions>summary>span{float:none;margin-left:auto;font-weight:400}
 .codexSubscriptionSearchOptions>summary::after{margin-left:6px}
-.codexSubscriptionRuntime summary{font-size:12px}
 
 /* Feature overview: one row per feature, a sentence, a switch and optional options */
 .codexFeatureOverview{display:flex;flex-direction:column;gap:0}
@@ -410,12 +387,7 @@ a.codexVoiceCall{display:flex;align-items:center;justify-content:center;box-sizi
 .codexFeatureMore{flex:none;display:inline-flex;align-items:center;gap:4px;min-width:68px;justify-content:flex-end;border:0;background:transparent;padding:4px 0 4px 6px;font:inherit;font-size:12px;color:var(--dsw-alias-label-secondary);cursor:pointer}
 .codexFeatureMore:hover{color:var(--dsw-alias-label-primary)}.codexFeatureMore[aria-expanded=true] svg{transform:rotate(180deg)}
 .codexFeatureMoreSpace{flex:none;min-width:68px}
-.codexFeatureOptions{display:flex;flex-direction:column;gap:8px;margin:0 0 10px;padding:8px 12px;border-radius:10px;background:var(--dsw-alias-bg-module-platform)}
-.codexFeatureScope{margin-top:6px;padding:6px 12px;border:1px dashed var(--dsw-alias-border-l3);border-radius:10px}
 .codexQuotaAlerts[data-disabled=true]>.codexSubscriptionPreference{opacity:.5}
-.codexScopeNote{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;border-radius:10px;background:var(--dsw-alias-bg-module-platform);font-size:12px;color:var(--dsw-alias-label-secondary)}
-.codexScopeNote[data-others-off=true]{background:color-mix(in srgb,var(--dsw-alias-bg-module-platform) 70%,#f5a30022)}
-.codexScopeNote button{border:0;background:transparent;font:inherit;color:var(--dsw-alias-label-primary);text-decoration:underline;cursor:pointer;flex:none}
 .codexAdvancedFold{padding:0}.codexAdvancedFold>summary{display:flex;align-items:center;gap:10px;padding:12px 16px;cursor:pointer;list-style:none;font-size:13px;font-weight:600}
 .codexAdvancedFold>summary::-webkit-details-marker{display:none}
 .codexAdvancedFold>summary>span{font-weight:400;font-size:12px;color:var(--dsw-alias-label-tertiary);margin-left:auto}
@@ -474,7 +446,6 @@ a.codexVoiceCall{display:flex;align-items:center;justify-content:center;box-sizi
 .codexSubscriptionNotices p{margin:0;padding:8px 12px;border-radius:10px;background:var(--dsw-alias-bg-module-platform)}
 .codexSubscriptionNotice{font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary)}
 .codexSubscriptionNotices button{margin-left:6px;border:0;background:transparent;padding:0;font:inherit;color:var(--dsw-alias-label-primary);text-decoration:underline;cursor:pointer}
-.codexSubscriptionPace{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-state-warning-primary,#b45309)}
 .codexSubscriptionForecast{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}
 .codexSubscriptionForecast p{margin:0}
 .codexQuotaDetail p,.codexSubscriptionForecast p{white-space:pre-line}
@@ -491,7 +462,6 @@ a.codexVoiceCall{display:flex;align-items:center;justify-content:center;box-sizi
 .codexFlat .codexAdvancedInline>summary{min-height:44px}
 .codexFlat details.codexAdvancedFold{display:block}
 .codexFlat :is(button,summary,a):focus-visible,.codexFlat label:has(:focus-visible){outline-color:var(--dsw-alias-brand-primary,#3964fe)}
-.codexSubscriptionPace{color:var(--dsw-alias-state-warn-label,#b45309)}
 .codexSubscriptionAccountQuota{color:var(--dsw-alias-label-secondary)}
 .codexFeatureLoadStatus{display:inline-flex;align-items:center;color:var(--dsw-alias-label-secondary);flex:none}
 .codexFeatureLoadStatus svg{width:16px;height:16px}

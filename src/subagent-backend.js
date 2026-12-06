@@ -4,7 +4,6 @@ import { resolveCodexOAuthProxy } from './oauth-network.js'
 import { compareVersions } from './dsh-compatibility.js'
 import { effectiveCodexSpeedMode } from './settings-contract.js'
 
-export const SUBAGENT_BACKEND_FIELD = 'subagentBackend'
 export const SUBAGENT_PROVIDER = 'codex-subscription-subagent'
 const MODES = new Set(['read-only', 'workspace-write', 'danger-full-access'])
 

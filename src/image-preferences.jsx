@@ -1,8 +1,6 @@
 import { SettingsLabel } from './client-hint.jsx'
-import { useState, useSyncExternalStore } from 'react'
-import { Button, Menu, IconChevronDownOutline14 } from './client-primitives.jsx'
-import { IMAGE_MODELS, imageModelLabel as modelLabel, isExperimentalImageModel } from './image-models.js'
-import { IMAGE_SETTING_GROUPS, imageGroupValue, imageGroupPatch } from './image-setting-groups.js'
+import { useState } from 'react'
+import { Menu, IconChevronDownOutline14 } from './client-primitives.jsx'
 
 export function ImageChoice({ t, label, hint, title, value, text, items, disabled, onSelect }) {
   const [open, setOpen] = useState(false)
@@ -20,34 +18,4 @@ export function ImageChoice({ t, label, hint, title, value, text, items, disable
         </button>
       } />
   </div>
-}
-export function ImagePreferences({ preference, t, section = 'image' }) {
-  const snapshot = useSyncExternalStore(preference.subscribe, preference.getSnapshot)
-  const disabled = snapshot.status !== 'ready' || !snapshot.writable || snapshot.saving
-  const active = snapshot.imageGeneration || snapshot.imageEditing
-  const sketch = section === 'sketch'
-  const title = t(sketch ? 'creativeSketch' : 'imageSettings')
-  return <section className="codexSubscriptionCard codexImageSettings" aria-label={title}>
-    <div className="codexSubscriptionSectionHead"><h3>{title}</h3><span className="codexSubscriptionBadge">{sketch ? 'Beta' : active ? modelLabel(snapshot.imageModel) : t('imageCapability_off')}</span></div>
-    <div className="codexSubscriptionSettingRows">
-    {Object.keys(IMAGE_SETTING_GROUPS).filter(group => group.startsWith('sketch') === sketch).map(group => {
-      const value = imageGroupValue(snapshot, group)
-      return <ImageChoice t={t} key={group} label={t(sketch ? `${group}Setting` : group)} hint={t(`${group}Hint`)}
-        value={value} text={t(value === 'mixed' ? 'imageGroupMixed' : `${group}_${value}`)}
-        disabled={disabled} items={['on', 'off'].map(id => ({ id, label: t(`${group}_${id}`) }))}
-        onSelect={id => { void preference.set(imageGroupPatch(group, id === 'on')) }} />
-    })}
-    {!sketch ? <div className="codexImageDefaultsGroup">
-      <ImageChoice t={t} label={t('imageModel')} hint={t('imageModelHint')} value={snapshot.imageModel} text={modelLabel(snapshot.imageModel)}
-        disabled={disabled || !active}
-        items={Object.keys(IMAGE_MODELS).map(id => ({ id, label: `${modelLabel(id)}${isExperimentalImageModel(id) ? ` · ${t('imageExperimental')}` : ''}` }))}
-        onSelect={imageModel => { void preference.set({ imageModel, imageQuality: 'auto' }) }} />
-      <ImageChoice t={t} label={t('imageQuality')} value={snapshot.imageQuality} text={t(`imageQuality_${snapshot.imageQuality}`)}
-        disabled={disabled || !active}
-        items={IMAGE_MODELS[snapshot.imageModel].map(id => ({ id, label: t(`imageQuality_${id}`) }))}
-        onSelect={imageQuality => { void preference.set({ imageQuality }) }} />
-    </div> : null}
-    </div>
-    {snapshot.error ? <div className="codexSubscriptionRecover" role="alert"><p className="codexSubscriptionError">{t('preferenceFailed')}</p><Button type="button" variant="outline" onClick={() => { void preference.retry() }}>{t('preferenceRetry')}</Button></div> : null}
-  </section>
 }

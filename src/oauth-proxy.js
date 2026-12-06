@@ -16,22 +16,37 @@ export function normalizeProxy(raw) {
   }
 }
 
+const stripBrackets = host => (host.startsWith('[') && host.endsWith(']') ? host.slice(1, -1) : host)
+const defaultPortOf = target => target.port || (target.protocol === 'http:' ? '80' : '443')
+
 export function bypassesProxy(hostname, port, rawNoProxy) {
   if (typeof rawNoProxy !== 'string' || rawNoProxy.trim() === '') return false
+  const targetHost = stripBrackets(String(hostname ?? '').toLowerCase())
   return rawNoProxy.split(/[\s,]+/u).some(raw => {
     const entry = raw.trim().toLowerCase()
     if (entry === '*') return true
     if (entry === '') return false
-    const match = /^(.*?)(?::(\d+))?$/u.exec(entry)
-    const host = match?.[1]?.replace(/^\./u, '')
-    const entryPort = match?.[2]
+    let host, entryPort
+    if (entry.startsWith('[')) {
+      const bracketed = /^\[([^\]]+)\](?::(\d+))?$/u.exec(entry)
+      if (!bracketed) return false
+      host = bracketed[1]
+      entryPort = bracketed[2]
+    } else if ((entry.match(/:/gu) ?? []).length > 1) {
+      // Bare IPv6 address (e.g. ::1) has multiple colons and no port suffix.
+      host = entry
+    } else {
+      const match = /^(.*?)(?::(\d+))?$/u.exec(entry)
+      host = match?.[1]?.replace(/^\./u, '')
+      entryPort = match?.[2]
+    }
     if (!host || (entryPort && entryPort !== port)) return false
-    return hostname === host || hostname.endsWith(`.${host}`)
+    return targetHost === host || targetHost.endsWith(`.${host}`)
   })
 }
 
 export function proxyFromEnvironment(env = process.env, target = new URL(`https://${CODEX_AUTH_HOST}/`)) {
-  if (bypassesProxy(target.hostname.toLowerCase(), target.port || '443', env.NO_PROXY ?? env.no_proxy)) return undefined
+  if (bypassesProxy(target.hostname.toLowerCase(), defaultPortOf(target), env.NO_PROXY ?? env.no_proxy)) return undefined
   return normalizeProxy(env.HTTPS_PROXY ?? env.https_proxy ?? env.ALL_PROXY ?? env.all_proxy)
 }
 
@@ -79,7 +94,7 @@ export async function resolveCodexOAuthProxy(options = {}) {
 export async function resolveCodexProxy(options = {}) {
   const target = options.target ?? new URL(`https://${CODEX_AUTH_HOST}/`)
   const env = options.env ?? process.env
-  if (bypassesProxy(target.hostname.toLowerCase(), target.port || '443', env.NO_PROXY ?? env.no_proxy)) {
+  if (bypassesProxy(target.hostname.toLowerCase(), defaultPortOf(target), env.NO_PROXY ?? env.no_proxy)) {
     return { url: undefined, source: 'bypass' }
   }
   const envProxy = proxyFromEnvironment(env, target)
