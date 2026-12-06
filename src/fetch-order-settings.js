@@ -5,7 +5,7 @@ const reloadRequired = (message, cause) => Object.assign(new Error(message, { ca
 const selectionStamp = row => JSON.stringify([row?.value?.fetchProvider, row?.user?.fetchProvider, row?.base?.fetchProvider])
 
 /** Own the effective fetch order and its migration to the shared DSH provider selection. */
-export function createFetchOrderSettings({ settings, forms, registry, codex, configuredId, managed, available }) {
+export function createFetchOrderSettings({ settings, forms, registry, codex, configuredId, managed, available, supportsManagedWeb = false }) {
   const describe = () => typeof forms.describe === 'function' ? forms.describe({ redactSecrets: true }) : []
   const webRow = () => describe().find(row => row.ns === 'web')
   const pluginRow = () => describe().find(row => row.ns === settings.id)
@@ -100,7 +100,13 @@ export function createFetchOrderSettings({ settings, forms, registry, codex, con
     status: () => ({ [FETCH_ORDER_FIELD]: order(), fetchSources: sources(), fetchOrderAvailable: available() }),
     update: next => serialize(() => persist(next)),
     initialize: () => serialize(async () => {
+      if (supportsManagedWeb && !managed()) return
       if (settings.get()[FETCH_ORDER_FIELD] !== undefined || forms.writable !== true || !available()) return
+      const selected = configuredId()
+      const legacy = settings.get().fetchProvider
+      const shouldPersist = [CODEX_FETCH_PROVIDER_ID, CODEX_FETCH_FALLBACK_PROVIDER_ID, FETCH_CHAIN_PROVIDER_ID].includes(selected)
+        || ['codex', 'codex-fallback'].includes(legacy)
+      if (managed() && !shouldPersist) return
       const current = order()
       if (current.length) await persist(current)
     }),

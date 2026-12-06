@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import { Hint, SettingsLabel } from './client-hint.jsx'
+import { Radios, SwitchRow } from './client-preferences-shared.jsx'
 import { Button, Switch, IconChevronRightOutline14 } from './client-primitives.jsx'
 import { usePreferenceSnapshot } from './client-shared.js'
 import { CapabilityPreferences } from './capability-preferences.jsx'
@@ -35,13 +36,6 @@ export function FeatureRow({ t, title, summary, beta, checked, onChange, disable
       {checked !== undefined ? <Switch checked={checked} label={title} disabled={disabled || Boolean(reason)} onChange={onChange} /> : null}
       {onMore ? <button type="button" className="codexFeatureMore" aria-label={`${title} · ${t('featureDetails')}`} onClick={onMore}><IconChevronRightOutline14 /></button> : <span className="codexFeatureMoreSpace" />}
     </div>
-  </div>
-}
-
-function SwitchRow({ t, title, hint, state, loaded, beta, checked, disabled, reason, onChange }) {
-  return <div className="codexSubscriptionPreference">
-    <div className="codexSubscriptionPreferenceCopy"><SettingsLabel description={state ? t(state === 'otherModels' ? 'otherModelsHint' : `${state}RowHint`) : hint}>{title}{beta ? <> <small>Beta</small></> : null}</SettingsLabel>{loaded && (state || reason || hint) ? <Hint>{reason ?? (state ? t(`state_${state}_${checked ? 'on' : 'off'}`) : hint)}</Hint> : null}</div>
-    <Switch checked={checked} label={title} disabled={disabled || Boolean(reason)} onChange={onChange} />
   </div>
 }
 
@@ -93,23 +87,14 @@ export function QuotaSettingsCard({ preference, t }) {
 }
 
 function OutputVerbosityPreference({ preference, t }) {
-  const radioId = useId()
   const snapshot = usePreferenceSnapshot(preference)
-  const writable = ready(snapshot)
   const values = [OUTPUT_VERBOSITY_DEFAULT, OUTPUT_VERBOSITY_LOW, OUTPUT_VERBOSITY_MEDIUM, OUTPUT_VERBOSITY_HIGH]
   const label = { [OUTPUT_VERBOSITY_DEFAULT]: 'verbosityDefault', [OUTPUT_VERBOSITY_LOW]: 'verbosityLow', [OUTPUT_VERBOSITY_MEDIUM]: 'verbosityMedium', [OUTPUT_VERBOSITY_HIGH]: 'verbosityHigh' }
   return <div className="codexSubscriptionPreference">
     <div className="codexSubscriptionPreferenceCopy"><SettingsLabel description={t('verbosityPageHint')}>{t('verbosityTitle')}</SettingsLabel></div>
-    <div className="codexSubscriptionQuotaModes" role="radiogroup" aria-label={t('verbosityTitle')} aria-busy={snapshot.saving || undefined}>
-      {values.map(value => <label key={value} className="codexSubscriptionQuotaMode"><input type="radio" name={`${radioId}-codex-output-verbosity`} checked={snapshot.outputVerbosity === value} disabled={!writable} onChange={() => { void preference.set({ [OUTPUT_VERBOSITY_FIELD]: value }) }} /><span>{t(label[value])}</span></label>)}
-    </div>
-  </div>
-}
-
-function Radios({ snapshot, preference, field, values, label, name, text, disabled, disabledValues = [] }) {
-  const radioId = useId()
-  return <div className="codexSubscriptionQuotaModes" role="radiogroup" aria-label={label} aria-busy={snapshot.saving || undefined}>
-    {values.map(value => <label key={value} className="codexSubscriptionQuotaMode"><input type="radio" name={`${radioId}-${name}`} checked={snapshot[field] === value} disabled={disabled || !snapshot.writable || disabledValues.includes(value)} onChange={() => { void preference.set({ [field]: value }) }} /><span>{text(value)}</span></label>)}
+    <Radios snapshot={snapshot} preference={preference} field={OUTPUT_VERBOSITY_FIELD} values={values}
+      name="codex-output-verbosity" label={t('verbosityTitle')} text={value => t(label[value])}
+      disabled={snapshot.status !== 'ready'} />
   </div>
 }
 

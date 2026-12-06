@@ -14,10 +14,15 @@ async function renderFailover({ locale = en } = {}) {
   const require = createRequire(import.meta.resolve('tsdown'))
   const { rolldown } = await import(pathToFileURL(require.resolve('rolldown')).href)
   const source = await readFile(new URL('../src/client-preferences.jsx', import.meta.url), 'utf8')
+  const sharedSource = await readFile(new URL('../src/client-preferences-shared.jsx', import.meta.url), 'utf8')
   const bundle = await rolldown({ input: 'preference', transform: { jsx: { runtime: 'automatic' } }, plugins: [{
     name: 'account-failover-preference-fixture',
-    resolveId(id, importer) { return !importer ? '\0preference' : { id, external: true } },
-    load(id) { return { code: source, moduleType: 'jsx' } },
+    resolveId(id, importer) {
+      if (!importer) return '\0preference'
+      if (id === './client-preferences-shared.jsx') return '\0shared'
+      return { id, external: true }
+    },
+    load(id) { return { code: id === '\0shared' ? sharedSource : source, moduleType: 'jsx' } },
   }] })
   let code
   try { code = (await bundle.generate({ format: 'cjs' })).output[0].code }
@@ -26,6 +31,7 @@ async function renderFailover({ locale = en } = {}) {
   const Switch = () => null
   const element = (type, props) => typeof type === 'function' && type !== Switch ? type(props) : ({ type, props })
   const dependencies = {
+    react: { useId: () => 'fixture', useEffect: () => {}, useRef: initial => ({ current: initial }), useState: initial => [initial, () => {}] },
     'react/jsx-runtime': { jsx: element, jsxs: element },
     './client-primitives.jsx': { Button: () => null, Switch, Input: () => null, Menu: () => null },
     './client-hint.jsx': {

@@ -1266,3 +1266,67 @@ test('committed native assistant success clears the actual account capacity stre
   assert.equal((await fail()).kind, 'downstream')
   assert.equal((await fail()).kind, 'retry')
 })
+
+test('plugin wires SSE proxy pool disposal and account-transition draining cleanly', async () => {
+  const host = fakeContext()
+  host.records.set('codex-subscription/accounts', failoverVault())
+  applyPlugin(host.ctx, host.config)
+  await host.settleEffects()
+
+  for (const label of [
+    'codex-subscription: model SSE proxy pool',
+    'codex-subscription: abort and drain quota recovery',
+    'codex-subscription: abort and drain account failover',
+    'codex-subscription: fetch router',
+    'codex-subscription: fetch lifetime',
+    'codex-subscription: image tool availability',
+    'codex-subscription: ChatGPT connectors',
+    'codex-subscription: official model catalog',
+  ]) {
+    assert.equal(typeof host.disposers.get(label), 'function', `expected disposer for ${label}`)
+  }
+
+  const signal = new AbortController().signal
+  const status = await host.request('status', {}, signal)
+  const replacement = status.value.accounts.find(account => !account.active)
+  assert.equal((await host.request('account/select', { id: replacement.id }, signal)).ok, true)
+  assert.equal((await host.request('logout', {}, signal)).ok, true)
+
+  await host.disposers.get('codex-subscription: model SSE proxy pool')()
+})
+
+test('combined preferences/update writes volatile fields before web fetchProvider HMR reload', async () => {
+  const host = fakeContext()
+  let webFetch = 'local'
+  let reloaded = false
+  host.config.webProvidersManagedByDsh = true
+  host.ctx.web.listProviders = () => ({ fetch: [{ id: 'local' }] })
+  host.ctx.settings.describe = () => [
+    { ns: 'web', revision: 1, value: { fetchProvider: webFetch }, base: { fetchProvider: 'local' }, user: {} },
+    { ns: 'codex-subscription', revision: 1, value: { ...host.config }, user: {} },
+  ]
+  const originalUpdate = host.ctx.settings.update
+  host.ctx.settings.update = async (id, patch) => {
+    if (id === 'web') {
+      webFetch = patch.fetchProvider
+      reloaded = true
+      return
+    }
+    if (reloaded) throw new Error('Plugin entry "codex-subscription" is no longer configurable')
+    return originalUpdate(id, patch)
+  }
+  const entry = [...host.ctx.loader.entries()][0]
+  entry.fiber.config.fetchProvider.get = () => webFetch
+  applyPlugin(host.ctx, host.config)
+  await host.settleEffects()
+
+  const signal = new AbortController().signal
+  const res = await host.request('preferences/update', {
+    otherModels: 'off',
+    fetchProviderOrder: ['codex-subscription-fetch', 'local'],
+  }, signal)
+  assert.equal(res.ok, true)
+  assert.equal(res.value.otherModels, 'off')
+  assert.deepEqual(res.value.fetchProviderOrder, ['codex-subscription-fetch', 'local'])
+  assert.equal(webFetch, 'codex-subscription-fetch-chain')
+})

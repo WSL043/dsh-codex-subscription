@@ -27,10 +27,16 @@ export function createFetchChainProvider({ order, resolveProvider, allowed = () 
     signal?.throwIfAborted()
     if (!allowed()) throw new WebError('Webpage reading order is no longer active', 'WEB_PROVIDER_UNAVAILABLE')
   }
-  const authorizeFetch = async (id, signal) => {
+  const authorizeFetch = async (id, signal, llmProvider) => {
     assertActive(signal)
-    await authorize(id)
+    try {
+      await authorize(id, llmProvider)
+    } catch (error) {
+      if (error?.code === 'WEB_PROVIDER_UNAVAILABLE') return false
+      throw error
+    }
     assertActive(signal)
+    return true
   }
 
   return Object.freeze({
@@ -43,7 +49,13 @@ export function createFetchChainProvider({ order, resolveProvider, allowed = () 
       let selectionFailure = false
       for (const id of ids) {
         if (!allowed()) return false
-        await authorize(id, llmProvider)
+        try { await authorize(id, llmProvider) }
+        catch (error) {
+          if (!allowed()) return false
+          if (error?.code !== 'WEB_PROVIDER_UNAVAILABLE') throw error
+          selectionFailure = true
+          continue
+        }
         if (!allowed()) return false
         const provider = resolveProvider(id)
         if (!allowed()) return false
@@ -54,7 +66,13 @@ export function createFetchChainProvider({ order, resolveProvider, allowed = () 
           continue
         }
         if (!allowed()) return false
-        await authorize(id, llmProvider)
+        try { await authorize(id, llmProvider) }
+        catch (error) {
+          if (!allowed()) return false
+          if (error?.code !== 'WEB_PROVIDER_UNAVAILABLE') throw error
+          selectionFailure = true
+          continue
+        }
         if (!allowed()) return false
         let ready
         try { ready = await provider.ready?.(llmProvider) ?? true }
@@ -77,7 +95,11 @@ export function createFetchChainProvider({ order, resolveProvider, allowed = () 
         report({ ...attempt })
       }
       for (const id of ids) {
-        await authorizeFetch(id, signal)
+        if (!await authorizeFetch(id, signal, request?.llmProvider)) {
+          assertActive(signal)
+          fail({ id, outcome: 'unavailable', code: 'WEB_PROVIDER_UNAVAILABLE' })
+          continue
+        }
         assertActive(signal)
         const provider = resolveProvider(id)
         assertActive(signal)
@@ -91,7 +113,11 @@ export function createFetchChainProvider({ order, resolveProvider, allowed = () 
           fail({ id, outcome: 'unavailable', code: 'WEB_PROVIDER_CONFIGURED_UNAVAILABLE' })
           continue
         }
-        await authorizeFetch(id, signal)
+        if (!await authorizeFetch(id, signal, request?.llmProvider)) {
+          assertActive(signal)
+          fail({ id, outcome: 'unavailable', code: 'WEB_PROVIDER_UNAVAILABLE' })
+          continue
+        }
         assertActive(signal)
         let result
         try { result = await provider.fetch(request, signal) }

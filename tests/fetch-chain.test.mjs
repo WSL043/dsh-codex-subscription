@@ -322,14 +322,61 @@ for (const method of ['ready', 'fetch']) {
   }
 }
 
-test('authorization is checked again for every later provider rather than caught as a service failure', async () => {
-  const denied = failure('WEB_PROVIDER_UNAVAILABLE')
+test('non-unavailable authorize errors on a later provider still reject without advancing', async () => {
+  const denied = failure('WEB_PROVIDER_ERROR')
   const { provider, resolved, calls } = fixture([
     atom('first', { fetch: async () => { throw failure('WEB_FETCH_TIMEOUT') } }), atom('denied'), atom('later'),
   ], { authorize: id => { if (id === 'denied') throw denied } })
   await assert.rejects(provider.fetch(request), error => error === denied)
   assert.deepEqual(resolved, ['first'])
   assert.equal(calls.length, 1)
+})
+
+test('fetch skips sources whose authorize throws WEB_PROVIDER_UNAVAILABLE and records fallback (#286)', async () => {
+  const seenRoutes = []
+  const { provider, resolved, calls, reports } = fixture([
+    atom('codex-subscription-fetch', { fetch: () => assert.fail('disallowed source must not fetch') }),
+    atom('http'),
+  ], {
+    authorize: (id, llmProvider) => {
+      seenRoutes.push([id, llmProvider])
+      if (id === 'codex-subscription-fetch' && llmProvider !== 'openai-codex') throw failure('WEB_PROVIDER_UNAVAILABLE')
+    },
+  })
+  const result = await provider.fetch({ ...request, llmProvider: 'deepseek' })
+  assert.deepEqual(seenRoutes, [
+    ['codex-subscription-fetch', 'deepseek'],
+    ['http', 'deepseek'],
+    ['http', 'deepseek'],
+  ])
+  assert.deepEqual(resolved, ['http'])
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0][0], 'http')
+  assert.equal(result.body.content, '[Reader fallback: codex-subscription-fetch (WEB_PROVIDER_UNAVAILABLE); used provider http.]\n\nPage body')
+  assert.deepEqual(reports, [
+    { id: 'codex-subscription-fetch', outcome: 'unavailable', code: 'WEB_PROVIDER_UNAVAILABLE' },
+    { id: 'http', outcome: 'success', statusCode: 200 },
+  ])
+})
+
+test('fetch skips pre-fetch authorize WEB_PROVIDER_UNAVAILABLE and fails with WEB_FETCH_CHAIN_FAILED if no source succeeds (#286)', async () => {
+  let checks = 0
+  const { provider, resolved, reports } = fixture([
+    atom('codex-subscription-fetch', { fetch: () => assert.fail('disallowed source must not fetch') }),
+  ], {
+    authorize: id => {
+      checks++
+      if (id === 'codex-subscription-fetch' && checks === 2) throw failure('WEB_PROVIDER_UNAVAILABLE')
+    },
+  })
+  await assert.rejects(provider.fetch({ ...request, llmProvider: 'deepseek' }), error => {
+    assert.ok(error instanceof WebError)
+    assert.equal(error.code, 'WEB_FETCH_CHAIN_FAILED')
+    assert.equal(error.message, 'Webpage reading order failed: codex-subscription-fetch (WEB_PROVIDER_UNAVAILABLE)')
+    return true
+  })
+  assert.deepEqual(resolved, ['codex-subscription-fetch'])
+  assert.deepEqual(reports, [{ id: 'codex-subscription-fetch', outcome: 'unavailable', code: 'WEB_PROVIDER_UNAVAILABLE' }])
 })
 
 test('ready follows configured order and forwards the model route without fetching', async () => {
@@ -370,8 +417,42 @@ test('ready only falls through known service errors; unknown credential and poli
   }
 })
 
-test('a later ready source cannot override authorization denied by an earlier source', async () => {
+test('ready skips WEB_PROVIDER_UNAVAILABLE from authorize and checks later configured sources (#286)', async () => {
   const denied = failure('WEB_PROVIDER_UNAVAILABLE')
+  for (const stage of ['pre-resolve', 'pre-ready']) {
+    let authorizations = 0
+    let codexReadyCalls = 0
+    const { provider, resolved } = fixture([
+      atom('codex-subscription-fetch', { ready: async () => { codexReadyCalls++; return false } }),
+      atom('http', { ready: async llmProvider => llmProvider === 'deepseek' }),
+    ], {
+      authorize: (id, llmProvider) => {
+        if (id !== 'codex-subscription-fetch' || llmProvider === 'openai-codex') return
+        authorizations++
+        if ((stage === 'pre-resolve' && authorizations === 1) || (stage === 'pre-ready' && authorizations === 2)) {
+          throw denied
+        }
+      },
+    })
+    assert.equal(await provider.ready('deepseek'), true)
+    assert.deepEqual(resolved, stage === 'pre-resolve' ? ['http'] : ['codex-subscription-fetch', 'http'])
+    assert.equal(codexReadyCalls, 0)
+  }
+
+  const allUnready = fixture([
+    atom('codex-subscription-fetch'),
+    atom('http', { ready: async () => false }),
+  ], { authorize: id => { if (id === 'codex-subscription-fetch') throw denied } })
+  assert.equal(await allUnready.provider.ready('deepseek'), true)
+
+  const onlyCodex = fixture([atom('codex-subscription-fetch')], {
+    authorize: id => { if (id === 'codex-subscription-fetch') throw denied },
+  })
+  assert.equal(await onlyCodex.provider.ready('deepseek'), true)
+})
+
+test('non-unavailable authorize errors during ready still reject without advancing', async () => {
+  const denied = failure('AUTHORIZATION_DENIED')
   const { provider, resolved } = fixture([
     atom('first', { ready: async () => false }), atom('codex-subscription-fetch', { ready: async () => false }), atom('http'),
   ], { authorize: id => { if (id === 'codex-subscription-fetch') throw denied } })

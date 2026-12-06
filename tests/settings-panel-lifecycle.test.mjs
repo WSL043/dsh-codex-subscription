@@ -43,6 +43,15 @@ function nodes(tree, predicate) {
   return [...(predicate(tree) ? [tree] : []), ...nodes(tree.props?.children, predicate)]
 }
 const named = name => Object.assign(() => null, { displayName: name })
+function expandComponents(tree, predicate) {
+  if (Array.isArray(tree)) return tree.map(child => expandComponents(child, predicate))
+  if (!tree || typeof tree !== 'object') return tree
+  if (typeof tree.type === 'function' && predicate(tree)) {
+    return expandComponents(tree.type(tree.props), predicate)
+  }
+  if (!tree.props || tree.props.children === undefined) return tree
+  return { ...tree, props: { ...tree.props, children: expandComponents(tree.props.children, predicate) } }
+}
 let fixtureCounter = 0
 async function component(file, name, props, additions = {}, invoke = (fn, value) => fn(value), globals = {}) {
   const fixtureId = `settings-fixture-${++fixtureCounter}`
@@ -75,14 +84,21 @@ async function component(file, name, props, additions = {}, invoke = (fn, value)
     './client-shared.js': shared, './rpc-contract.js': { CHANNEL: 'fixture' },
     './client-recovery.js': { recoveryCall: (rpc, endpoint, payload) => rpc.call('fixture', endpoint, payload) },
     ...additions }
-  const module = { exports: {} }
-  new vm.Script(await codeFor(file), { filename: file }).runInNewContext({
-    module, exports: module.exports, console, window, document, Date, queueMicrotask,
-    setTimeout: (...args) => setTimeout(...args), clearTimeout: id => clearTimeout(id),
-    setInterval: (...args) => setInterval(...args), clearInterval: id => clearInterval(id),
-    require: id => dependencies[id] ?? new Proxy({}, { get: (_target, key) => named(String(key)) }),
-    ...globals,
-  })
+  const runCompiled = (targetFile, compiledCode) => {
+    const mod = { exports: {} }
+    new vm.Script(compiledCode, { filename: targetFile }).runInNewContext({
+      module: mod, exports: mod.exports, console, window, document, Date, queueMicrotask,
+      setTimeout: (...args) => setTimeout(...args), clearTimeout: id => clearTimeout(id),
+      setInterval: (...args) => setInterval(...args), clearInterval: id => clearInterval(id),
+      require: id => dependencies[id] ?? new Proxy({}, { get: (_target, key) => named(String(key)) }),
+      ...globals,
+    })
+    return mod.exports
+  }
+  if (!Object.hasOwn(dependencies, './client-preferences-shared.jsx') && (file === 'client-preferences.jsx' || file === 'client-pages.jsx')) {
+    dependencies['./client-preferences-shared.jsx'] = runCompiled('client-preferences-shared.jsx', await codeFor('client-preferences-shared.jsx'))
+  }
+  const module = { exports: runCompiled(file, await codeFor(file)) }
   const render = (patch = {}) => {
     currentProps = { ...currentProps, ...patch }
     let passes = 0
@@ -632,8 +648,9 @@ test('both settings entries keep independent HTML radio groups and the same sele
     './client-shared.js': { usePreferenceSnapshot: () => ({ status: 'ready', writable: true, quickQuotaMode: settingsContract.QUICK_QUOTA_MODE_FORECAST }) },
   }
   const props = { preference: {}, t: key => key }
-  const first = await component('client-preferences.jsx', 'QuickQuotaPreference', props, additions)
-  const second = await component('client-preferences.jsx', 'QuickQuotaPreference', props, additions)
+  const expandRadios = (fn, value) => expandComponents(fn(value), node => node.type?.name === 'Radios')
+  const first = await component('client-preferences.jsx', 'QuickQuotaPreference', props, additions, expandRadios)
+  const second = await component('client-preferences.jsx', 'QuickQuotaPreference', props, additions, expandRadios)
   const radios = host => nodes(host.tree, node => node.type === 'input' && node.props.type === 'radio')
   try {
     const firstName = radios(first)[0].props.name
@@ -666,7 +683,7 @@ async function connectorPreferenceView(preference, locale = en, retryAccount) {
     './client-shared.js': { usePreferenceSnapshot: current => current.getSnapshot(), accountStatusErrorText, maskEmail },
     './client-primitives.jsx': { Menu: menuType, Button: buttonType, IconChevronDownOutline14: named('Chevron') },
   }, (render, props) => {
-    const modeTree = render(props)
+    const modeTree = expandComponents(render(props), node => node.type?.name === 'Radios')
     const selector = nodes(modeTree, node => typeof node.type === 'function' && node.props.accountSnapshot !== undefined)[0]
     return selector ? [modeTree, selector.type(selector.props)] : modeTree
   })
@@ -869,7 +886,7 @@ test('legacy interop composition keeps connector controls usable without an acco
   }, (render, props) => {
     const tree = render(props)
     const card = nodes(tree, node => node.type === 'section' && node.props['aria-label'] === en.connectors)[0]
-    return card.props.children.type(card.props.children.props)
+    return expandComponents(card.props.children.type(card.props.children.props), node => node.type?.name === 'Radios')
   })
   try {
     const status = () => nodes(host.tree, node => node.props.role === 'status')[0].props.children

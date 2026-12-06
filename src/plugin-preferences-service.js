@@ -1,0 +1,182 @@
+import { readCapabilitySettings } from './capability-settings.js'
+import { FETCH_ORDER_FIELD } from './fetch-order.js'
+import { normalizeReasoningCache } from './preference-fields.js'
+import {
+  ACCOUNT_FAILOVER_FIELD,
+  AUTO_QUOTA_RETRY_FIELD,
+  CONNECTOR_ACCOUNT_FIELD,
+  CONNECTORS_FIELD,
+  CONTEXT_MODE_FIELD,
+  CUSTOM_CONTEXT_MODEL_CAPS,
+  CUSTOM_CONTEXT_MODEL_DEFAULTS,
+  CUSTOM_CONTEXT_MODEL_FIELDS,
+  CUSTOM_CONTEXT_WINDOW_FIELD,
+  CUSTOM_INSTRUCTIONS_FIELD,
+  DEFAULT_CONNECTOR_ACCOUNT,
+  DEFAULT_REASONING_EFFORT_FIELD,
+  DISABLED_MODELS_FIELD,
+  FETCH_PROVIDER_CODEX,
+  FETCH_PROVIDER_CODEX_FALLBACK,
+  FETCH_PROVIDER_FIELD,
+  INPUT_IMAGE_DETAIL_FIELD,
+  LEGACY_QUICK_QUOTA_FIELD,
+  OUTPUT_VERBOSITY_FIELD,
+  QUICK_QUOTA_MODE_FIELD,
+  REASONING_SUMMARY_FIELD,
+  RETRY_POLICY_FIELD,
+  SEARCH_PROVIDER_FIELD,
+  SPEED_MODE_FIELD,
+  SPEED_SHORTCUT_FIELD,
+  STREAM_IDLE_TIMEOUT_MINUTES_FIELD,
+  VOICE_CALL_FIELD,
+  VOICE_LANGUAGE_FIELD,
+  VOICE_VOICE_FIELD,
+  contextModelGroups,
+  normalizeAccountFailover,
+  normalizeAutoQuotaRetry,
+  normalizeComposerModelPicker,
+  normalizeConnectorMode,
+  normalizeContextMode,
+  normalizeCustomContextWindow,
+  normalizeDefaultReasoningEffort,
+  normalizeDisabledModels,
+  normalizeFetchProvider,
+  normalizeInputImageDetail,
+  normalizeOutputVerbosity,
+  normalizeQuickQuotaMode,
+  normalizeReasoningSummary,
+  normalizeRetryPolicy,
+  normalizeSpeedShortcut,
+  normalizeStreamIdleTimeoutMinutes,
+  normalizeVoiceCall,
+  normalizeVoiceLanguage,
+  normalizeVoiceVoice,
+  supportsCodexFastMode,
+} from './settings-contract.js'
+import { normalizeSubagentEffort, normalizeSubagentModel } from './subagent-defaults.js'
+import { inspectSubagentRuntime } from './subagent-runtime.js'
+
+export function createPluginPreferencesService({
+  ctx,
+  settings,
+  modelCatalog,
+  subagentCatalog,
+  subagentCli,
+  getSubagentBackend,
+  subagentDefaults,
+  provider,
+  ultra,
+  accountVault,
+  webSettings,
+  nativeWebSettings,
+  fetchRoutingAvailable,
+  fetchOrderSettings,
+  runWithWebSyncLock,
+  ensureWebSettingsReady,
+}) {
+  return {
+    status: () => {
+      const models = modelCatalog.getModels()
+      const subagentBackend = getSubagentBackend()
+      const fetchRouted = fetchRoutingAvailable()
+      return {
+        [DISABLED_MODELS_FIELD]: normalizeDisabledModels(settings.get()[DISABLED_MODELS_FIELD]),
+        [AUTO_QUOTA_RETRY_FIELD]: normalizeAutoQuotaRetry(settings.get()[AUTO_QUOTA_RETRY_FIELD]),
+        [ACCOUNT_FAILOVER_FIELD]: normalizeAccountFailover(settings.get()[ACCOUNT_FAILOVER_FIELD]),
+        compactionMode: settings.get().compactionMode ?? 'dsh',
+        reasoningCache: normalizeReasoningCache(settings.get().reasoningCache),
+        [DEFAULT_REASONING_EFFORT_FIELD]: normalizeDefaultReasoningEffort(settings.get()[DEFAULT_REASONING_EFFORT_FIELD]),
+        connectionMode: settings.get().connectionMode ?? 'sse',
+        reviewModel: settings.get().reviewModel ?? 'session',
+        remoteControl: settings.get().remoteControl ?? 'off',
+        composerPredictions: settings.get().composerPredictions === 'on' ? 'on' : 'off',
+        composerModelPicker: normalizeComposerModelPicker(settings.get().composerModelPicker),
+        otherModels: settings.get().otherModels === 'off' ? 'off' : 'on',
+        subagentBackend: settings.get().subagentBackend ?? 'dsh',
+        subagentDefaultModel: normalizeSubagentModel(settings.get().subagentDefaultModel),
+        subagentDefaultEffort: normalizeSubagentEffort(settings.get().subagentDefaultEffort),
+        subagentModels: subagentDefaults.list(),
+        subagentBackendAvailable: subagentBackend !== undefined,
+        subagentRuntimeInstalled: inspectSubagentRuntime(undefined, subagentCli).installed,
+        ...readCapabilitySettings(settings.get()),
+        [QUICK_QUOTA_MODE_FIELD]: normalizeQuickQuotaMode(
+          settings.get()[QUICK_QUOTA_MODE_FIELD],
+          settings.get()[LEGACY_QUICK_QUOTA_FIELD],
+        ),
+        [SEARCH_PROVIDER_FIELD]: settings.get()[SEARCH_PROVIDER_FIELD],
+        [FETCH_PROVIDER_FIELD]: normalizeFetchProvider(settings.get()[FETCH_PROVIDER_FIELD]),
+        ...(nativeWebSettings() ? {
+          webProvidersManagedByDsh: true,
+          webSearchFallbackProvider: settings.get().webSearchFallbackProvider,
+          webFetchFallbackProvider: settings.get().webFetchFallbackProvider,
+        } : {}),
+        fetchRoutingAvailable: fetchRouted,
+        ...fetchOrderSettings?.status(),
+        [SPEED_MODE_FIELD]: settings.get()[SPEED_MODE_FIELD],
+        [SPEED_SHORTCUT_FIELD]: normalizeSpeedShortcut(settings.get()[SPEED_SHORTCUT_FIELD]),
+        [CUSTOM_INSTRUCTIONS_FIELD]: settings.get()[CUSTOM_INSTRUCTIONS_FIELD] ?? '',
+        [OUTPUT_VERBOSITY_FIELD]: normalizeOutputVerbosity(settings.get()[OUTPUT_VERBOSITY_FIELD]),
+        [INPUT_IMAGE_DETAIL_FIELD]: normalizeInputImageDetail(settings.get()[INPUT_IMAGE_DETAIL_FIELD]),
+        [REASONING_SUMMARY_FIELD]: normalizeReasoningSummary(settings.get()[REASONING_SUMMARY_FIELD]),
+        [VOICE_CALL_FIELD]: normalizeVoiceCall(settings.get()[VOICE_CALL_FIELD]),
+        [VOICE_VOICE_FIELD]: normalizeVoiceVoice(settings.get()[VOICE_VOICE_FIELD]),
+        [VOICE_LANGUAGE_FIELD]: normalizeVoiceLanguage(settings.get()[VOICE_LANGUAGE_FIELD]),
+        [RETRY_POLICY_FIELD]: normalizeRetryPolicy(settings.get()[RETRY_POLICY_FIELD]),
+        [CONNECTORS_FIELD]: normalizeConnectorMode(settings.get()[CONNECTORS_FIELD]),
+        [CONNECTOR_ACCOUNT_FIELD]: settings.get()[CONNECTOR_ACCOUNT_FIELD] ?? DEFAULT_CONNECTOR_ACCOUNT,
+        [STREAM_IDLE_TIMEOUT_MINUTES_FIELD]: normalizeStreamIdleTimeoutMinutes(settings.get()[STREAM_IDLE_TIMEOUT_MINUTES_FIELD]),
+        [CONTEXT_MODE_FIELD]: normalizeContextMode(settings.get()[CONTEXT_MODE_FIELD]),
+        [CUSTOM_CONTEXT_WINDOW_FIELD]: normalizeCustomContextWindow(settings.get()[CUSTOM_CONTEXT_WINDOW_FIELD]),
+        ...Object.fromEntries(Object.entries(CUSTOM_CONTEXT_MODEL_FIELDS).map(([modelKey, field]) => [field, normalizeCustomContextWindow(settings.get()[field] ?? CUSTOM_CONTEXT_MODEL_DEFAULTS[modelKey], CUSTOM_CONTEXT_MODEL_CAPS[modelKey])])),
+        contextModels: contextModelGroups(models),
+        availableModels: models.map(({ id, name }) => ({ id, name })),
+        catalogStatus: modelCatalog.status(),
+        verbosityModels: provider.getModels().filter(model => modelCatalog.metadata(model.id)?.supportVerbosity ?? model.id !== 'gpt-5.3-codex-spark').map(model => model.id),
+        ultrafastModels: provider.getModels().filter(model => modelCatalog.metadata(model.id)?.supportsUltrafast === true).map(model => model.id),
+        ultraModels: provider.getModels().filter(model => ultra.supported(model.id)).map(model => model.id),
+        fastModels: provider.getModels().filter(model => modelCatalog.metadata(model.id)?.supportsFast ?? supportsCodexFastMode(model.id)).map(model => model.id),
+        writable: ctx.settings.writable,
+      }
+    },
+    update: async patch => {
+      const subagentBackend = getSubagentBackend()
+      const fetchRouted = fetchRoutingAvailable()
+      if (patch.subagentDefaultModel && !subagentDefaults.list().some(model => model.id === patch.subagentDefaultModel)) {
+        throw new Error('Codex subtask model is unavailable or disallowed')
+      }
+      const connectorAccount = patch[CONNECTOR_ACCOUNT_FIELD]
+      if (connectorAccount && (await accountVault.readAccount(connectorAccount)) === undefined) {
+        const error = new Error('The selected ChatGPT connector account is not signed in')
+        error.code = 'connector-account-unavailable'
+        throw error
+      }
+      await ensureWebSettingsReady?.()
+      if (nativeWebSettings() && (Object.hasOwn(patch, SEARCH_PROVIDER_FIELD) || Object.hasOwn(patch, FETCH_PROVIDER_FIELD))) {
+        throw new Error('Select the provider in DSH Web Search and Fetch settings')
+      }
+      if ([FETCH_PROVIDER_CODEX, FETCH_PROVIDER_CODEX_FALLBACK].includes(patch[FETCH_PROVIDER_FIELD]) && !fetchRouted) throw new Error('This DSH version does not support Codex webpage reading')
+      if (Object.hasOwn(patch, 'subagentBackend')) {
+        if (!subagentBackend) throw new Error('DSH subagent services are unavailable')
+        await subagentBackend.select(patch.subagentBackend)
+        if (patch.subagentBackend === 'codex') await subagentCatalog.refresh().catch(() => {})
+      }
+      const applyMutation = async () => {
+        const rest = { ...patch }
+        delete rest.subagentBackend
+        const hasFetchOrder = Object.hasOwn(rest, FETCH_ORDER_FIELD)
+        const fetchOrder = rest[FETCH_ORDER_FIELD]
+        if (hasFetchOrder) delete rest[FETCH_ORDER_FIELD]
+        const hasFetchProvider = Object.hasOwn(rest, FETCH_PROVIDER_FIELD)
+        const fetchProvider = rest[FETCH_PROVIDER_FIELD]
+        if (Object.keys(rest).length) await settings.update(rest)
+        if (hasFetchOrder) {
+          await webSettings?.migrate()
+          await fetchOrderSettings.update(fetchOrder)
+        } else if (hasFetchProvider && settings.get()[FETCH_ORDER_FIELD] !== undefined) {
+          await fetchOrderSettings.update(fetchOrderSettings.legacyOrder(fetchProvider))
+        }
+      }
+      await (runWithWebSyncLock ? runWithWebSyncLock(applyMutation) : applyMutation())
+    },
+  }
+}

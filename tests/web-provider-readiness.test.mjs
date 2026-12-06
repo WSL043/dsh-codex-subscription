@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { WebRuntime } from '@deepseek-ai/dsh-web'
-import { createCodexFetchProvider, createCodexFetchRouter } from '../src/codex-fetch.js'
+import { WebError, WebRuntime } from '@deepseek-ai/dsh-web'
+import { createCodexFetchProvider, createCodexFetchRouter, CODEX_FETCH_PROVIDER_ID } from '../src/codex-fetch.js'
+import { createFetchChainProvider } from '../src/fetch-chain.js'
 import { createCodexSearchProvider, createCodexAutoSearchProvider } from '../src/codex-search.js'
 import { createDshSearchProvider } from '../src/dsh-search.js'
 import { createSearchRouter, gateSearchProvider } from '../src/search-router.js'
@@ -64,4 +65,35 @@ test('native host step checks consume subscription readiness before execution', 
   const host = { selectFetchProvider: () => provider, selectSearchProvider: () => provider }
   assert.equal(await WebRuntime.prototype.fetchReady.call(host, 'openai-codex'), false)
   assert.equal(await WebRuntime.prototype.searchReady.call(host, 'openai-codex'), false)
+})
+
+test('fetch chain readiness skips codex-subscription-fetch when otherModels is off on non-Codex turns (#286)', async () => {
+  let order = [CODEX_FETCH_PROVIDER_ID, 'http']
+  const nativeHttp = {
+    id: 'http',
+    available: () => true,
+    ready: async () => true,
+    fetch: async request => ({ url: request.url, statusCode: 200, body: { kind: 'text', content: 'Native OK' }, truncated: false }),
+  }
+  const codexFetch = createCodexFetchProvider({
+    allowed: llmProvider => llmProvider === 'openai-codex',
+    readCredential: async () => undefined,
+  })
+  const chain = createFetchChainProvider({
+    order: () => order,
+    resolveProvider: id => id === CODEX_FETCH_PROVIDER_ID ? codexFetch : nativeHttp,
+    authorize: (id, llmProvider) => {
+      if (id === CODEX_FETCH_PROVIDER_ID && llmProvider !== 'openai-codex') {
+        throw new WebError('Codex webpage reading is disabled for this model', 'WEB_PROVIDER_UNAVAILABLE')
+      }
+    },
+  })
+  const host = { selectFetchProvider: () => chain }
+  assert.equal(await WebRuntime.prototype.fetchReady.call(host, 'deepseek'), true)
+  const result = await chain.fetch({ url: 'https://example.com/', llmProvider: 'deepseek' })
+  assert.equal(result.body.content, '[Reader fallback: codex-subscription-fetch (WEB_PROVIDER_UNAVAILABLE); used provider http.]\n\nNative OK')
+
+  order = [CODEX_FETCH_PROVIDER_ID]
+  assert.equal(await WebRuntime.prototype.fetchReady.call(host, 'deepseek'), true)
+  await assert.rejects(chain.fetch({ url: 'https://example.com/', llmProvider: 'deepseek' }), error => error.code === 'WEB_FETCH_CHAIN_FAILED')
 })

@@ -6,7 +6,7 @@ const deliveryTests = new Set([
   'support-intake', 'issue-intake-behavior', 'readme-languages',
   'client-chunks', 'client-optional-slot', 'settings-panel-lifecycle', 'subscription-settings-entry', 'sketch-workspace-loading',
   'composer-prediction-preferences', 'account-failover-preference', 'upstream-compatibility',
-  'fetch-order-ui', 'fetch-fallback-ui',
+  'fetch-order-ui', 'fetch-fallback-ui', 'dsh-host-support',
 ])
 
 /** New tests default to behavior, so adding a suite cannot silently skip CI. */

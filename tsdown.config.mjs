@@ -1,5 +1,5 @@
 import { dirname, resolve } from 'node:path'
-import { stat, utimes } from 'node:fs/promises'
+import { readdir, rm, stat, utimes } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, Rolldown } from 'tsdown'
 
@@ -130,6 +130,26 @@ function featureRebuildNotice() {
   }
 }
 
+let cleanPromise
+function cleanOutDirOnce() {
+  return {
+    name: 'dsh-clean-out-dir-once',
+    async buildStart() {
+      cleanPromise ??= (async () => {
+        const outDir = resolve(root, 'lib')
+        let entries = []
+        try {
+          entries = await readdir(outDir)
+        } catch (error) {
+          if (error?.code !== 'ENOENT') throw error
+        }
+        await Promise.all(entries.map(name => rm(resolve(outDir, name), { recursive: true, force: true })))
+      })()
+      await cleanPromise
+    },
+  }
+}
+
 function clientBundle(entry, fileName, chunk) {
   return {
     name: `${id}/${fileName}`,
@@ -144,7 +164,7 @@ function clientBundle(entry, fileName, chunk) {
       'qrcode/lib/core/qrcode.js': fileURLToPath(import.meta.resolve('qrcode/lib/core/qrcode.js')),
     },
     deps: { neverBundle: clientExternal },
-    plugins: [...(chunk ? [featureRebuildNotice()] : [featureImports()]), portableSourcePaths()],
+    plugins: [cleanOutDirOnce(), ...(chunk ? [featureRebuildNotice()] : [featureImports()]), portableSourcePaths()],
     define: { 'process.env.NODE_ENV': JSON.stringify(process.env.NODE_ENV ?? 'production') },
     outputOptions: {
       codeSplitting: false,
@@ -162,11 +182,11 @@ export default defineConfig([
     name: id,
     entry: { index: 'src/index.js' },
     outDir: 'lib', format: ['esm'], platform: 'node', target: 'es2024',
-    fixedExtension: false, dts: false, clean: true,
+    fixedExtension: false, dts: false, clean: false,
     deps: { alwaysBundle: ['@deepseek-ai/dsh-home-paths'], neverBundle: hostExternal },
     // Use Node's resolver for the build-only package, including pnpm's long paths on Windows.
     alias: { '@deepseek-ai/dsh-home-paths': fileURLToPath(import.meta.resolve('@deepseek-ai/dsh-home-paths')) },
-    plugins: [portableSourcePaths()],
+    plugins: [cleanOutDirOnce(), portableSourcePaths()],
   },
   clientBundle('src/client.jsx', 'client.js', false),
   ...clientFeatures.map(feature => clientBundle(feature.entry, feature.fileName, true)),

@@ -1,12 +1,24 @@
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { CODEX_AUTO_SEARCH_PROVIDER_ID, CODEX_SEARCH_PROVIDER_ID } from './codex-search.js'
 import { DSH_SEARCH_PROVIDER_ID } from './dsh-search.js'
 import { CODEX_FETCH_PROVIDER_ID, CODEX_FETCH_FALLBACK_PROVIDER_ID } from './codex-fetch.js'
 import { FETCH_CHAIN_PROVIDER_ID, FETCH_ORDER_FIELD, isCompositeFetchProvider, validateFetchOrder } from './fetch-order.js'
 
 const WEB = 'web'
+const BUNDLE_NAME = 'dsh-codex-subscription'
+const FIBER_ACTIVE_STATE = 2
 const subscriptionSearchIds = new Set([CODEX_SEARCH_PROVIDER_ID, CODEX_AUTO_SEARCH_PROVIDER_ID, DSH_SEARCH_PROVIDER_ID])
+const subscriptionFetchIds = new Set([CODEX_FETCH_PROVIDER_ID, CODEX_FETCH_FALLBACK_PROVIDER_ID, FETCH_CHAIN_PROVIDER_ID])
 const isNativeSearch = id => typeof id === 'string' && id !== '' && !subscriptionSearchIds.has(id)
 const isNativeFetch = id => typeof id === 'string' && id !== '' && id !== CODEX_FETCH_PROVIDER_ID && !isCompositeFetchProvider(id)
+const isProviderRegistered = (registry, id, baseId) => {
+  if (typeof id !== 'string' || !id) return false
+  if (id === baseId) return true
+  if (typeof registry?.has === 'function') return registry.has(id)
+  if (typeof registry?.get === 'function') return registry.get(id) !== undefined
+  return true
+}
 
 function nativeDefaults(row, legacy) {
   const values = {}
@@ -81,5 +93,86 @@ export function createWebProviderSettings(ctx, settings) {
     if (currentPlugin) await settings.update({ webProvidersManagedByDsh: true }, currentPlugin.revision)
   }
 
-  return { managed, migrate, nativeSearch, nativeFetch, remember }
+  function restoreOnBundleRemoval() {
+    const profileDir = ctx.get?.('profileContext')?.dir
+    if (typeof profileDir !== 'string' || !profileDir) return Promise.resolve(false)
+    if (forms.writable !== true) return Promise.resolve(false)
+    if (ctx.root?.fiber?.state !== FIBER_ACTIVE_STATE) return Promise.resolve(false)
+
+    const restore = async () => {
+      let pkg
+      try {
+        pkg = JSON.parse(await readFile(join(profileDir, 'package.json'), 'utf8'))
+      } catch {
+        return false
+      }
+      const bundles = pkg?.dsh?.profile?.bundles
+      if (!Array.isArray(bundles) || bundles.includes(BUNDLE_NAME)) return false
+      if (forms.writable !== true || ctx.root?.fiber?.state !== FIBER_ACTIVE_STATE) return false
+
+      const webRow = web()
+      if (!webRow) return false
+
+      const patch = {}
+      const unsets = []
+
+      const currentFetch = webRow.value?.fetchProvider
+      if (subscriptionFetchIds.has(currentFetch)) {
+        const baseFetch = webRow.base?.fetchProvider
+        const fallbackFetch = nativeFetch()
+        const targetFetch = isProviderRegistered(ctx.web?.fetchProviders, fallbackFetch, baseFetch)
+          ? fallbackFetch
+          : (isNativeFetch(baseFetch) ? baseFetch : undefined)
+        if (targetFetch !== undefined && targetFetch !== currentFetch) {
+          if (targetFetch === baseFetch && typeof forms.mutate === 'function') {
+            unsets.push({ op: 'unset', path: ['fetchProvider'] })
+          } else {
+            patch.fetchProvider = targetFetch
+          }
+        } else if (typeof forms.mutate === 'function') {
+          unsets.push({ op: 'unset', path: ['fetchProvider'] })
+        }
+      }
+
+      const currentSearch = webRow.value?.searchProvider
+      if (subscriptionSearchIds.has(currentSearch)) {
+        const baseSearch = webRow.base?.searchProvider
+        const fallbackSearch = nativeSearch()
+        const targetSearch = isProviderRegistered(ctx.web?.searchProviders, fallbackSearch, baseSearch)
+          ? fallbackSearch
+          : (isNativeSearch(baseSearch) ? baseSearch : undefined)
+        if (targetSearch !== undefined && targetSearch !== currentSearch) {
+          if (targetSearch === baseSearch && typeof forms.mutate === 'function') {
+            unsets.push({ op: 'unset', path: ['searchProvider'] })
+          } else {
+            patch.searchProvider = targetSearch
+          }
+        } else if (typeof forms.mutate === 'function') {
+          unsets.push({ op: 'unset', path: ['searchProvider'] })
+        }
+      }
+
+      if (Object.keys(patch).length === 0 && unsets.length === 0) return false
+      if (Object.keys(patch).length > 0) {
+        await forms.update(WEB, patch, webRow.revision)
+      }
+      if (unsets.length > 0) {
+        const latestWeb = Object.keys(patch).length > 0 ? web() : webRow
+        if (!latestWeb) return false
+        await forms.mutate(WEB, unsets, latestWeb.revision)
+      }
+      return true
+    }
+
+    const warn = error => {
+      ctx.logger?.warn?.('could not restore Web providers after bundle removal: %s', error?.message ?? error)
+      return false
+    }
+    const run = () => restore().catch(warn)
+    const hmr = ctx.get?.('hmr')
+    if (typeof hmr?.executing?.exit === 'function') return hmr.executing.exit(run)
+    return run()
+  }
+
+  return { managed, migrate, nativeSearch, nativeFetch, remember, restoreOnBundleRemoval }
 }

@@ -32,10 +32,18 @@ async function renderPreference({ locale = en, componentFile = 'composer-predict
   const { rolldown } = await import(pathToFileURL(require.resolve('rolldown')).href)
   const source = await readFile(new URL('../src/' + componentFile, import.meta.url), 'utf8') + "\nexport { SettingsLabel, Hint } from './client-hint.jsx'"
   const helpSource = await readFile(new URL('../src/client-hint.jsx', import.meta.url), 'utf8')
+  const sharedSource = await readFile(new URL('../src/client-preferences-shared.jsx', import.meta.url), 'utf8')
   const bundle = await rolldown({ input: 'preference', transform: { jsx: { runtime: 'automatic' } }, plugins: [{
     name: 'input-prediction-preference-fixture',
-    resolveId(id, importer) { return !importer ? '\0preference' : id === './client-hint.jsx' ? '\0help' : { id, external: true } },
-    load(id) { return { code: id === '\0help' ? helpSource : source, moduleType: 'jsx' } },
+    resolveId(id, importer) {
+      if (!importer) return '\0preference'
+      if (id === './client-hint.jsx') return '\0help'
+      if (id === './client-preferences-shared.jsx') return '\0shared'
+      return { id, external: true }
+    },
+    load(id) {
+      return { code: id === '\0help' ? helpSource : id === '\0shared' ? sharedSource : source, moduleType: 'jsx' }
+    },
   }] })
   let code
   try { code = (await bundle.generate({ format: 'cjs' })).output[0].code }
@@ -43,7 +51,7 @@ async function renderPreference({ locale = en, componentFile = 'composer-predict
   let snapshot = { status: 'ready', writable: true, saving: false }
   const Switch = () => null, Tooltip = () => null, element = (type, props) => typeof type === 'function' && type !== Switch && type !== Tooltip ? type(props) : ({ type, props })
   const dependencies = {
-    react: { useEffect: () => {}, useState: () => [snapshot.availability, () => {}] },
+    react: { useId: () => 'fixture', useEffect: () => {}, useState: () => [snapshot.availability, () => {}] },
     'react/jsx-runtime': { jsx: element, jsxs: element },
     './client-primitives.jsx': { Switch, Tooltip },
     './client-shared.js': { usePreferenceSnapshot: () => snapshot, fill: (text, values) => text.replace('{models}', values.models) },

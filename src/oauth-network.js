@@ -1,7 +1,13 @@
-import { execFile } from 'node:child_process'
 import { createDiagnosticEvents } from './diagnostic-events.js'
 import { createModelAttempt } from './model-attempt.js'
 import { diagnosticLog } from './diagnostic-log.js'
+import { createModelSseProxyPool } from './model-sse-proxy-pool.js'
+import {
+  normalizeProxy,
+  proxyFromEnvironment,
+  resolveCodexOAuthProxy,
+  resolveCodexProxy,
+} from './oauth-proxy.js'
 import { request as httpsRequest } from 'node:https'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { promisify } from 'node:util'
@@ -9,9 +15,10 @@ import { zstdDecompress } from 'node:zlib'
 
 import { HttpsProxyAgent } from 'https-proxy-agent'
 import WebSocket from 'ws'
-import { getGlobalDispatcher, ProxyAgent } from 'undici'
+import { getGlobalDispatcher } from 'undici'
 
-const execFileAsync = promisify(execFile)
+export { proxyFromEnvironment, resolveCodexOAuthProxy } from './oauth-proxy.js'
+
 const decompressZstd = promisify(zstdDecompress)
 const CODEX_AUTH_HOST = 'auth.openai.com'
 const CODEX_SUBSCRIPTION_HOST = 'chatgpt.com'
@@ -35,95 +42,6 @@ let scopedFetch
 let baseWebSocket
 let scopedWebSocket
 let activeWebSocketScopes = 0
-
-function normalizeProxy(raw) {
-  if (typeof raw !== 'string' || raw.trim() === '') return undefined
-  const value = raw.trim().includes('://') ? raw.trim() : `http://${raw.trim()}`
-  try {
-    const url = new URL(value)
-    if (!['http:', 'https:'].includes(url.protocol) || url.hostname === '') return undefined
-    return url.toString()
-  } catch {
-    return undefined
-  }
-}
-
-function bypassesProxy(hostname, port, rawNoProxy) {
-  if (typeof rawNoProxy !== 'string' || rawNoProxy.trim() === '') return false
-  return rawNoProxy.split(/[\s,]+/u).some(raw => {
-    const entry = raw.trim().toLowerCase()
-    if (entry === '*') return true
-    if (entry === '') return false
-    const match = /^(.*?)(?::(\d+))?$/u.exec(entry)
-    const host = match?.[1]?.replace(/^\./u, '')
-    const entryPort = match?.[2]
-    if (!host || (entryPort && entryPort !== port)) return false
-    return hostname === host || hostname.endsWith(`.${host}`)
-  })
-}
-
-export function proxyFromEnvironment(env = process.env, target = new URL(`https://${CODEX_AUTH_HOST}/`)) {
-  if (bypassesProxy(target.hostname.toLowerCase(), target.port || '443', env.NO_PROXY ?? env.no_proxy)) return undefined
-  return normalizeProxy(env.HTTPS_PROXY ?? env.https_proxy ?? env.ALL_PROXY ?? env.all_proxy)
-}
-
-function selectWindowsProxy(value) {
-  if (typeof value !== 'string') return undefined
-  const entries = value.split(';').map(item => item.trim()).filter(Boolean)
-  const https = entries.find(item => /^https=/iu.test(item))
-  const http = entries.find(item => /^http=/iu.test(item))
-  const selected = (https ?? http ?? entries.find(item => !item.includes('=')))?.replace(/^[^=]+=/u, '')
-  return normalizeProxy(selected)
-}
-
-async function windowsSystemProxy(options = {}) {
-  const run = options.execFile ?? execFileAsync
-  const reg = `${process.env.SystemRoot ?? 'C:\\Windows'}\\System32\\reg.exe`
-  const key = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings'
-  try {
-    const enabled = await run(reg, ['query', key, '/v', 'ProxyEnable'], { windowsHide: true, encoding: 'utf8', timeout: 10_000, signal: options.signal })
-    if (!/REG_DWORD\s+0x1\b/iu.test(enabled.stdout)) return undefined
-    const configured = await run(reg, ['query', key, '/v', 'ProxyServer'], { windowsHide: true, encoding: 'utf8', timeout: 10_000, signal: options.signal })
-    const match = /^\s*ProxyServer\s+REG_\w+\s+(.+)$/imu.exec(configured.stdout)
-    return selectWindowsProxy(match?.[1])
-  } catch {
-    return undefined
-  }
-}
-
-async function macSystemProxy(options = {}) {
-  const run = options.execFile ?? execFileAsync
-  try {
-    const result = await run('/usr/sbin/scutil', ['--proxy'], { encoding: 'utf8', timeout: 10_000, signal: options.signal })
-    if (!/^\s*HTTPSEnable\s*:\s*1\s*$/imu.test(result.stdout)) return undefined
-    const host = /^\s*HTTPSProxy\s*:\s*(\S+)\s*$/imu.exec(result.stdout)?.[1]
-    const port = /^\s*HTTPSPort\s*:\s*(\d+)\s*$/imu.exec(result.stdout)?.[1]
-    return normalizeProxy(host && port ? `${host}:${port}` : undefined)
-  } catch {
-    return undefined
-  }
-}
-
-export async function resolveCodexOAuthProxy(options = {}) {
-  return (await resolveCodexProxy(options)).url
-}
-
-async function resolveCodexProxy(options = {}) {
-  const target = options.target ?? new URL(`https://${CODEX_AUTH_HOST}/`)
-  const env = options.env ?? process.env
-  if (bypassesProxy(target.hostname.toLowerCase(), target.port || '443', env.NO_PROXY ?? env.no_proxy)) {
-    return { url: undefined, source: 'bypass' }
-  }
-  const envProxy = proxyFromEnvironment(env, target)
-  if (envProxy) return { url: envProxy, source: 'environment' }
-  const platform = options.platform ?? process.platform
-  const system = platform === 'win32'
-    ? await windowsSystemProxy(options)
-    : platform === 'darwin'
-      ? await macSystemProxy(options)
-      : undefined
-  return system ? { url: system, source: 'system' } : { url: undefined, source: 'direct' }
-}
 
 function bodyBytes(body) {
   if (body === undefined || body === null) return undefined
@@ -274,24 +192,17 @@ async function fetchInCodexScope(scope, fetchBeforeScope, input, init) {
       // below fetch, not in a competing HTTP implementation ahead of it.
       if (!route.url || init?.dispatcher) response = await fetchBeforeScope(input, init)
       else {
-        const proxy = new ProxyAgent(route.url)
+        const proxyPool = scopedOptions.modelProxyPool ?? scope.ensureTemporaryModelProxyPool()
         const signal = init?.signal ?? input?.signal
-        const abort = () => { void proxy.destroy(signal.reason).catch(() => {}) }
-        signal?.addEventListener('abort', abort, { once: true })
-        if (signal?.aborted) abort()
         const fallback = getGlobalDispatcher()
         const dispatcher = { dispatch(options, handler) {
           // A middleware may hand the request to a local service. Do not send
           // that service through the external proxy or claim its upstream route.
           if (String(options.origin) !== target.origin) return fallback.dispatch(options, handler)
           scopedOptions.onRoute?.(route.source)
-          return proxy.dispatch(options, handler)
+          return proxyPool.dispatch(route.url, options, handler, signal ?? options?.signal)
         } }
-        try { response = await fetchBeforeScope(input, { ...init, dispatcher }) }
-        finally {
-          signal?.removeEventListener('abort', abort)
-          void proxy.close().catch(() => {})
-        }
+        response = await fetchBeforeScope(input, { ...init, dispatcher })
       }
     } else response = await (route.url === undefined && !scopedOptions.standardHttps ? fetchBeforeScope(input, init) : proxyFetch(input, init, route.url, dedicatedProxy ? { ca: scopedOptions.modelSseCa } : {}))
   } catch (error) {
@@ -394,10 +305,18 @@ export async function withCodexNetwork(run, options = {}) {
     globalThis.fetch = scopedFetch
   }
   if (!requestFetch) activeScopes += 1
+  let temporaryModelProxyPool
   const scope = {
     options,
     allowedHosts: options.hosts ?? CODEX_HOSTS,
     resolved: new Map(),
+    ensureTemporaryModelProxyPool() {
+      temporaryModelProxyPool ??= createModelSseProxyPool({
+        createProxyAgent: options.createProxyAgent,
+        onProtocol: options.onModelProxyProtocol,
+      })
+      return temporaryModelProxyPool
+    },
   }
   try {
     const fetch = requestFetch
@@ -405,6 +324,7 @@ export async function withCodexNetwork(run, options = {}) {
       : undefined
     return await networkScope.run(scope, () => requestFetch ? run(fetch) : run())
   } finally {
+    if (temporaryModelProxyPool) void temporaryModelProxyPool.close().catch(() => {})
     if (options.websocket && --activeWebSocketScopes === 0) {
       if (globalThis.WebSocket === scopedWebSocket) globalThis.WebSocket = baseWebSocket
       baseWebSocket = undefined
@@ -439,6 +359,10 @@ export function createCodexNetworkTransport(options = {}) {
   const attempts = new Map()
   const now = options.now ?? Date.now
   const evidence = createDiagnosticEvents({ now })
+  const modelProxyPool = options.modelProxyPool ?? createModelSseProxyPool({
+    createProxyAgent: options.createProxyAgent,
+    onProtocol: options.onModelProxyProtocol,
+  })
   const remember = (area, value) => {
     const before = attempts.get(area)
     attempts.set(area, value); evidence.record(area, value)
@@ -461,6 +385,7 @@ export function createCodexNetworkTransport(options = {}) {
       const explicitProxy = modelRequest ? (scoped.env ?? process.env)[MODEL_SSE_PROXY_ENV]?.trim() : undefined
       const value = await withCodexNetwork(operation, {
         ...scoped,
+        ...(modelRequest ? { modelProxyPool } : {}),
         modelSseProxy: explicitProxy,
         onRoute: source => { route = source; routed = true; connection.onRoute?.(source) },
         transformResponse(response, target) {
@@ -500,5 +425,7 @@ export function createCodexNetworkTransport(options = {}) {
       ...connection, signal: init?.signal ?? (input instanceof Request ? input.signal : undefined) ?? connection?.signal,
     }),
     snapshot: () => Object.fromEntries([...attempts].map(([area, value]) => [area, { ...value }])),
+    drainModelProxyPool: () => modelProxyPool.drain(),
+    dispose: () => modelProxyPool.destroy(),
   })
 }

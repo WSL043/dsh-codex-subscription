@@ -4,7 +4,7 @@ import { createFetchOrderSettings } from '../src/fetch-order-settings.js'
 import { CODEX_FETCH_PROVIDER_ID, CODEX_FETCH_FALLBACK_PROVIDER_ID } from '../src/codex-fetch.js'
 import { FETCH_CHAIN_PROVIDER_ID, FETCH_ORDER_FIELD } from '../src/fetch-order.js'
 
-function setup({ selected = CODEX_FETCH_PROVIDER_ID, config: initial = {}, managed = true, writable = true, supported = true, failWeb = false, failRestore = false, afterOrderWrite } = {}) {
+function setup({ selected = CODEX_FETCH_PROVIDER_ID, config: initial = {}, managed = true, supportsManagedWeb = false, writable = true, supported = true, failWeb = false, failRestore = false, afterOrderWrite } = {}) {
   const config = { fetchProvider: 'codex', webFetchFallbackProvider: 'http', ...initial }
   const web = { ns: 'web', revision: 1, value: { fetchProvider: selected }, base: { fetchProvider: 'http' } }
   const plugin = { ns: 'codex-subscription', revision: 1 }
@@ -41,7 +41,7 @@ function setup({ selected = CODEX_FETCH_PROVIDER_ID, config: initial = {}, manag
       delete config[FETCH_ORDER_FIELD]; plugin.revision++
     },
   }
-  const controller = createFetchOrderSettings({ settings, forms, registry, codex, configuredId: () => web.value.fetchProvider, managed: () => managed, available: () => supported })
+  const controller = createFetchOrderSettings({ settings, forms, registry, codex, configuredId: () => web.value.fetchProvider, managed: () => managed, available: () => supported, supportsManagedWeb })
   return { controller, config, web, plugin, registry, writes, forms }
 }
 
@@ -202,4 +202,29 @@ test('invalid or recursive orders are rejected before writing any configuration'
     await assert.rejects(h.controller.update(next))
   }
   assert.deepEqual(h.writes, [])
+})
+
+test('fresh install on a native fetchProvider does not hijack web.fetchProvider (#286)', async () => {
+  for (const selected of ['http', 'deepseek-fetch-api']) {
+    for (const fetchProvider of ['dsh', undefined]) {
+      const h = setup({ selected, config: { fetchProvider, webFetchFallbackProvider: undefined } })
+      await h.controller.initialize()
+      assert.deepEqual(h.writes, [])
+      assert.equal(h.config[FETCH_ORDER_FIELD], undefined)
+      assert.equal(h.web.value.fetchProvider, selected)
+      assert.deepEqual(h.controller.order(), [selected])
+    }
+  }
+  const h = setup({ selected: 'http', config: { fetchProvider: 'dsh', webFetchFallbackProvider: undefined } })
+  await h.controller.update(['http', CODEX_FETCH_PROVIDER_ID])
+  assert.deepEqual(h.config[FETCH_ORDER_FIELD], ['http', CODEX_FETCH_PROVIDER_ID])
+  assert.equal(h.web.value.fetchProvider, FETCH_CHAIN_PROVIDER_ID)
+})
+
+test('supportsManagedWeb blocks pre-migration initialize() before fiber state=2 (#286)', async () => {
+  const h = setup({ selected: 'http', managed: false, supportsManagedWeb: true, config: { fetchProvider: undefined, webFetchFallbackProvider: undefined } })
+  await h.controller.initialize()
+  assert.deepEqual(h.writes, [])
+  assert.equal(h.config[FETCH_ORDER_FIELD], undefined)
+  assert.equal(h.web.value.fetchProvider, 'http')
 })

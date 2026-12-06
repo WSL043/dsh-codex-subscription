@@ -1,4 +1,5 @@
 import { Hint, SettingsLabel } from './client-hint.jsx'
+import { Radios, SwitchRow } from './client-preferences-shared.jsx'
 import { CapabilityPreferences } from './capability-preferences.jsx'
 import { WebProviderSettings, useWebProviderForm } from './client-web-provider-settings.jsx'
 import { DefaultModelPreference } from './default-model-preferences.jsx'
@@ -14,45 +15,38 @@ import { reconcileContextDrafts } from './context-draft-state.js'
 import { draftStep, toggleModelId } from './picker-draft.js'
 import { accountStatusErrorText, fill, maskEmail, usePreferenceSnapshot } from './client-shared.js'
 export function QuickQuotaPreference({ preference, t }) {
-  const radioId = useId()
   const snapshot = usePreferenceSnapshot(preference)
   const writable = snapshot.status === 'ready' && snapshot.writable === true
-  const choice = (value, label) => <label className="codexSubscriptionQuotaMode"><input type="radio" name={`${radioId}-codex-subscription-quota-mode`} checked={snapshot.quickQuotaMode === value} disabled={!writable} onChange={() => { void preference.set({ [QUICK_QUOTA_MODE_FIELD]: value }) }} /><span>{label}</span></label>
+  const labels = { [QUICK_QUOTA_MODE_OFF]: 'quickQuotaOff', [QUICK_QUOTA_MODE_PERCENT]: 'quickQuotaPercent', [QUICK_QUOTA_MODE_BAR]: 'quickQuotaBar' }
   return <div className="codexSubscriptionPreference">
     <div className="codexSubscriptionPreferenceCopy"><SettingsLabel description={snapshot.quickQuotaMode === QUICK_QUOTA_MODE_FORECAST ? t('quickQuotaForecastHint') : undefined}>{t('quickQuotaSetting')}</SettingsLabel></div>
-    <div className="codexSubscriptionQuotaModes" data-saving={snapshot.saving || undefined} aria-busy={snapshot.saving || undefined} role="radiogroup" aria-label={t('quickQuotaSetting')}>
-      {choice(QUICK_QUOTA_MODE_OFF, t('quickQuotaOff'))}
-      {choice(QUICK_QUOTA_MODE_PERCENT, t('quickQuotaPercent'))}
-      {choice(QUICK_QUOTA_MODE_BAR, t('quickQuotaBar'))}
-      {choice(QUICK_QUOTA_MODE_FORECAST, <>{t('quickQuotaForecast')} <small>{t('quickQuotaBeta')}</small></>)}
-    </div>
+    <Radios snapshot={snapshot} preference={preference} field={QUICK_QUOTA_MODE_FIELD}
+      values={[QUICK_QUOTA_MODE_OFF, QUICK_QUOTA_MODE_PERCENT, QUICK_QUOTA_MODE_BAR, QUICK_QUOTA_MODE_FORECAST]}
+      name="codex-subscription-quota-mode" label={t('quickQuotaSetting')} disabled={!writable}
+      text={value => value === QUICK_QUOTA_MODE_FORECAST ? <>{t('quickQuotaForecast')} <small>{t('quickQuotaBeta')}</small></> : t(labels[value])} />
   </div>
 }
 
 export function AutoQuotaRetryPreference({ preference, t }) {
   const snapshot = usePreferenceSnapshot(preference)
   const writable = snapshot.status === 'ready' && snapshot.writable === true
-  return <div className="codexSubscriptionPreference">
-    <div className="codexSubscriptionPreferenceCopy"><SettingsLabel description={t('autoQuotaRetryHint')}>{t('autoQuotaRetry')}</SettingsLabel>{snapshot.status === 'ready' ? <Hint>{t(`state_autoQuotaRetry_${snapshot.autoQuotaRetry ? 'on' : 'off'}`)}</Hint> : null}</div>
-    <Switch checked={snapshot.autoQuotaRetry} label={t('autoQuotaRetry')} disabled={!writable} onChange={next => { void preference.set({ [AUTO_QUOTA_RETRY_FIELD]: next }) }} />
-  </div>
+  return <SwitchRow t={t} title={t('autoQuotaRetry')} description={t('autoQuotaRetryHint')} state="autoQuotaRetry"
+    loaded={snapshot.status === 'ready'} checked={snapshot.autoQuotaRetry} disabled={!writable}
+    onChange={next => { void preference.set({ [AUTO_QUOTA_RETRY_FIELD]: next }) }} />
 }
 
 export function AccountFailoverPreference({ preference, t }) {
   const snapshot = usePreferenceSnapshot(preference)
   const writable = snapshot.status === 'ready' && snapshot.writable === true
-  return <div className="codexSubscriptionPreference">
-    <div className="codexSubscriptionPreferenceCopy"><SettingsLabel description={t('accountFailoverHint')}>{t('accountFailover')}</SettingsLabel>{snapshot.status === 'ready' ? <Hint>{t(`state_accountFailover_${snapshot.accountFailover ? 'on' : 'off'}`)}</Hint> : null}</div>
-    <Switch checked={snapshot.accountFailover} label={t('accountFailover')} disabled={!writable} onChange={next => { void preference.set({ [ACCOUNT_FAILOVER_FIELD]: next }) }} />
-  </div>
+  return <SwitchRow t={t} title={t('accountFailover')} description={t('accountFailoverHint')} state="accountFailover"
+    loaded={snapshot.status === 'ready'} checked={snapshot.accountFailover} disabled={!writable}
+    onChange={next => { void preference.set({ [ACCOUNT_FAILOVER_FIELD]: next }) }} />
 }
 
 export function SearchProviderPreference({ preference, t, webSettingsContext }) {
-  const radioId = useId()
   const snapshot = usePreferenceSnapshot(preference)
   const web = useWebProviderForm(webSettingsContext)
   const writable = snapshot.status === 'ready' && snapshot.writable === true
-  const choice = (value, label) => <label className="codexSubscriptionQuotaMode"><input type="radio" name={`${radioId}-codex-subscription-search-provider`} checked={snapshot.searchProvider === value} disabled={!writable} onChange={() => { void preference.set({ [SEARCH_PROVIDER_FIELD]: value }) }} /><span>{label}</span></label>
   const hint = snapshot.searchProvider === SEARCH_PROVIDER_DSH ? 'searchDshHint' : snapshot.searchProvider === SEARCH_PROVIDER_CODEX ? 'searchCodexHint' : 'searchAutoHint'
   if (snapshot.webProvidersManagedByDsh) return <div className="codexSubscriptionSearch">
     <WebProviderSettings ctx={webSettingsContext} t={t} />
@@ -62,37 +56,35 @@ export function SearchProviderPreference({ preference, t, webSettingsContext }) 
   return <div className="codexSubscriptionSearch">
     <div className="codexSubscriptionPreference">
       <div className="codexSubscriptionPreferenceCopy"><SettingsLabel description={t(hint)}>{t('searchTitle')}</SettingsLabel>{snapshot.status === 'ready' ? <Hint>{t(`searchState_${snapshot.searchProvider}`)}</Hint> : null}</div>
-    <div className="codexSubscriptionSearchChoices codexSubscriptionQuotaModes" data-saving={snapshot.saving || undefined} aria-busy={snapshot.saving || undefined} role="radiogroup" aria-label={t('searchTitle')}>
-      {choice(SEARCH_PROVIDER_AUTO, t('searchAuto'))}
-      {choice(SEARCH_PROVIDER_DSH, 'DSH')}
-      {choice(SEARCH_PROVIDER_CODEX, 'Codex')}
-    </div>
+      <Radios snapshot={snapshot} preference={preference} field={SEARCH_PROVIDER_FIELD}
+        values={[SEARCH_PROVIDER_AUTO, SEARCH_PROVIDER_DSH, SEARCH_PROVIDER_CODEX]}
+        className="codexSubscriptionSearchChoices codexSubscriptionQuotaModes"
+        name="codex-subscription-search-provider" label={t('searchTitle')} disabled={!writable}
+        text={value => value === SEARCH_PROVIDER_DSH ? 'DSH' : value === SEARCH_PROVIDER_CODEX ? 'Codex' : t('searchAuto')} />
     </div>
     <CapabilityPreferences preference={preference} t={t} section="search" />
   </div>
 }
 
 export function InputImageDetailPreference({ preference, t }) {
-  const radioId = useId()
   const snapshot = usePreferenceSnapshot(preference)
   const writable = snapshot.status === 'ready' && snapshot.writable === true
   return <div className="codexSubscriptionPreference">
     <div className="codexSubscriptionPreferenceCopy"><SettingsLabel description={t('inputImageDetailHint')}>{t('inputImageDetail')}</SettingsLabel></div>
-    <div className="codexSubscriptionQuotaModes" data-saving={snapshot.saving || undefined} aria-busy={snapshot.saving || undefined} role="radiogroup" aria-label={t('inputImageDetail')}>
-      {INPUT_IMAGE_DETAILS.map(value => <label key={value} className="codexSubscriptionQuotaMode"><input type="radio" name={`${radioId}-codex-input-image-detail`} checked={snapshot.inputImageDetail === value} disabled={!writable} onChange={() => { void preference.set({ [INPUT_IMAGE_DETAIL_FIELD]: value }) }} /><span>{t(`inputImageDetail_${value}`)}</span></label>)}
-    </div>
+    <Radios snapshot={snapshot} preference={preference} field={INPUT_IMAGE_DETAIL_FIELD} values={INPUT_IMAGE_DETAILS}
+      name="codex-input-image-detail" label={t('inputImageDetail')} disabled={!writable}
+      text={value => t(`inputImageDetail_${value}`)} />
   </div>
 }
 
 export function ReasoningSummaryPreference({ preference, t }) {
-  const radioId = useId()
   const snapshot = usePreferenceSnapshot(preference)
   const writable = snapshot.status === 'ready' && snapshot.writable === true
   return <div className="codexSubscriptionPreference">
     <div className="codexSubscriptionPreferenceCopy"><SettingsLabel description={t('reasoningSummaryHint')}>{t('reasoningSummary')}</SettingsLabel></div>
-    <div className="codexSubscriptionQuotaModes" data-saving={snapshot.saving || undefined} aria-busy={snapshot.saving || undefined} role="radiogroup" aria-label={t('reasoningSummary')}>
-      {REASONING_SUMMARIES.map(value => <label key={value} className="codexSubscriptionQuotaMode"><input type="radio" name={`${radioId}-codex-reasoning-summary`} checked={snapshot.reasoningSummary === value} disabled={!writable} onChange={() => { void preference.set({ [REASONING_SUMMARY_FIELD]: value }) }} /><span>{t(`reasoningSummary_${value}`)}</span></label>)}
-    </div>
+    <Radios snapshot={snapshot} preference={preference} field={REASONING_SUMMARY_FIELD} values={REASONING_SUMMARIES}
+      name="codex-reasoning-summary" label={t('reasoningSummary')} disabled={!writable}
+      text={value => t(`reasoningSummary_${value}`)} />
   </div>
 }
 
@@ -101,30 +93,31 @@ export function ReasoningCachePreference({ preference, t }) {
   const writable = snapshot.status === 'ready' && snapshot.writable === true
   const blocked = snapshot.compactionMode === 'cloud' || snapshot.retryPolicy === 'unlimited'
   const hint = snapshot.compactionMode === 'cloud' ? 'reasoningCacheCloud' : snapshot.retryPolicy === 'unlimited' ? 'reasoningCacheRetry' : 'reasoningCacheHint'
-  return <div className="codexSubscriptionPreference">
-    <div className="codexSubscriptionPreferenceCopy"><SettingsLabel description={t('reasoningCacheHint')}>{t('reasoningCache')}</SettingsLabel>{snapshot.status === 'ready' ? <Hint>{t(blocked ? hint : `state_reasoningCache_${snapshot.reasoningCache}`)}</Hint> : null}</div>
-    <Switch checked={snapshot.reasoningCache === 'on'} label={t('reasoningCache')} disabled={!writable || snapshot.saving || blocked && snapshot.reasoningCache !== 'on'} onChange={next => { void preference.set({ reasoningCache: next ? 'on' : 'off' }) }} />
-  </div>
+  return <SwitchRow t={t} title={t('reasoningCache')} description={t('reasoningCacheHint')}
+    loaded={snapshot.status === 'ready'} checked={snapshot.reasoningCache === 'on'}
+    disabled={!writable || snapshot.saving || blocked && snapshot.reasoningCache !== 'on'}
+    stateText={t(blocked ? hint : `state_reasoningCache_${snapshot.reasoningCache}`)}
+    onChange={next => { void preference.set({ reasoningCache: next ? 'on' : 'off' }) }} />
 }
 
 export function CompactionPreference({ preference, t }) {
   const snapshot = usePreferenceSnapshot(preference)
   const enabled = snapshot.compactionMode === 'cloud'
-  return <div className="codexSubscriptionPreference">
-    <div className="codexSubscriptionPreferenceCopy"><SettingsLabel description={t('compactionHint')}>{t('compactionTitle')} <small>Beta</small></SettingsLabel>{snapshot.status === 'ready' ? <Hint>{t(`state_compaction_${enabled ? 'on' : 'off'}`)}</Hint> : null}</div>
-    <Switch checked={enabled} label={t('compactionTitle')} disabled={snapshot.status !== 'ready' || !snapshot.writable || snapshot.saving} onChange={next => { void preference.set({ compactionMode: next ? 'cloud' : 'dsh' }) }} />
-  </div>
+  return <SwitchRow t={t} title={t('compactionTitle')} beta description={t('compactionHint')}
+    loaded={snapshot.status === 'ready'} checked={enabled}
+    disabled={snapshot.status !== 'ready' || !snapshot.writable || snapshot.saving}
+    stateText={t(`state_compaction_${enabled ? 'on' : 'off'}`)}
+    onChange={next => { void preference.set({ compactionMode: next ? 'cloud' : 'dsh' }) }} />
 }
 
 export function RetryPolicyPreference({ preference, t }) {
-  const radioId = useId()
   const snapshot = usePreferenceSnapshot(preference)
   const writable = snapshot.status === 'ready' && snapshot.writable === true
   return <div className="codexSubscriptionPreference">
     <div className="codexSubscriptionPreferenceCopy"><SettingsLabel description={t('retryPolicyHint')}>{t('retryPolicy')}</SettingsLabel></div>
-    <div className="codexSubscriptionQuotaModes" data-saving={snapshot.saving || undefined} aria-busy={snapshot.saving || undefined} role="radiogroup" aria-label={t('retryPolicy')}>
-      {RETRY_POLICIES.map(value => <label key={value} className="codexSubscriptionQuotaMode"><input type="radio" name={`${radioId}-codex-retry-policy`} checked={snapshot.retryPolicy === value} disabled={!writable} onChange={() => { void preference.set({ [RETRY_POLICY_FIELD]: value }) }} /><span>{t(`retryPolicy_${value}`)}</span></label>)}
-    </div>
+    <Radios snapshot={snapshot} preference={preference} field={RETRY_POLICY_FIELD} values={RETRY_POLICIES}
+      name="codex-retry-policy" label={t('retryPolicy')} disabled={!writable}
+      text={value => t(`retryPolicy_${value}`)} />
   </div>
 }
 
@@ -207,9 +200,10 @@ export function ConnectorsPreference({ preference, t, accountSnapshot, retryAcco
   return <>
     <div className="codexSubscriptionPreference codexSubscriptionConnectors">
       <div className="codexSubscriptionPreferenceCopy">{label}</div>
-      <div className="codexSubscriptionQuotaModes" data-saving={snapshot.saving || undefined} aria-busy={snapshot.saving || undefined} role="radiogroup" aria-label={t('connectors')} aria-describedby={`${radioId}-mode`}>
-        {CONNECTOR_MODES.map(choice => <label key={choice} className="codexSubscriptionQuotaMode"><input type="radio" name={`${radioId}-codex-connectors`} checked={mode === choice} disabled={!writable} onChange={() => { if (writable && choice !== mode) void preference.set({ [CONNECTORS_FIELD]: choice }) }} /><span>{t(`connectors_${choice}`)}</span></label>)}
-      </div>
+      <Radios snapshot={snapshot} preference={preference} field={CONNECTORS_FIELD} values={CONNECTOR_MODES}
+        name="codex-connectors" label={t('connectors')} ariaDescribedBy={`${radioId}-mode`}
+        disabled={snapshot.saving} text={choice => t(`connectors_${choice}`)}
+        onSelect={choice => { if (writable && choice !== mode) void preference.set({ [CONNECTORS_FIELD]: choice }) }} />
       <span id={`${radioId}-mode`} className="codexSubscriptionModeNote" data-danger={mode === 'write' || undefined} role="status">{modeDescription}</span>
       {snapshot.saving ? <span className="codexSubscriptionModeNote" role="status">{t('connectorSettingsSaving')}</span> : null}
     </div>
@@ -218,14 +212,13 @@ export function ConnectorsPreference({ preference, t, accountSnapshot, retryAcco
 }
 
 export function StreamIdleTimeoutPreference({ preference, t }) {
-  const radioId = useId()
   const snapshot = usePreferenceSnapshot(preference)
   const writable = snapshot.status === 'ready' && snapshot.writable === true
   return <div className="codexSubscriptionPreference">
     <div className="codexSubscriptionPreferenceCopy"><SettingsLabel description={t('streamIdleTimeoutHint')}>{t('streamIdleTimeoutTitle')}</SettingsLabel></div>
-    <div className="codexSubscriptionQuotaModes" data-saving={snapshot.saving || undefined} aria-busy={snapshot.saving || undefined} role="radiogroup" aria-label={t('streamIdleTimeoutTitle')}>
-      {STREAM_IDLE_TIMEOUT_MINUTES.map(value => <label key={value} className="codexSubscriptionQuotaMode"><input type="radio" name={`${radioId}-codex-stream-idle-timeout`} checked={snapshot.streamIdleTimeoutMinutes === value} disabled={!writable} onChange={() => { void preference.set({ [STREAM_IDLE_TIMEOUT_MINUTES_FIELD]: value }) }} /><span>{t(`streamIdleTimeout_${value}`)}</span></label>)}
-    </div>
+    <Radios snapshot={snapshot} preference={preference} field={STREAM_IDLE_TIMEOUT_MINUTES_FIELD} values={STREAM_IDLE_TIMEOUT_MINUTES}
+      name="codex-stream-idle-timeout" label={t('streamIdleTimeoutTitle')} disabled={!writable}
+      text={value => t(`streamIdleTimeout_${value}`)} />
   </div>
 }
 
@@ -336,7 +329,6 @@ export function ModelCatalogStatus({ preference, t, title }) {
 }
 
 export function PreferencesCard({ preference, rpc, t, defaultModel, accountSnapshot, retryAccount, section = "display" }) {
-  const radioId = useId()
   const snapshot = usePreferenceSnapshot(preference)
   return <div className={section === 'advanced' || section === 'interop' ? 'codexSubscriptionAdvancedPreferences' : 'codexSubscriptionCard codexSubscriptionPreferencesCard'} data-others-off={section === 'interop' && snapshot.otherModels === 'off' ? 'true' : undefined}>
     {snapshot.restartRequired ? <p className="codexSubscriptionError" role="status">{t('settingsRestartRequired')}</p> : null}
@@ -364,9 +356,8 @@ export function PreferencesCard({ preference, rpc, t, defaultModel, accountSnaps
       <section className="codexSubscriptionCard codexSubscriptionPreferencesCard" aria-label={t('connectionTitle')}>
         <div className="codexSubscriptionPreference">
           <div className="codexSubscriptionPreferenceCopy"><SettingsLabel description={t('connectionHint')}>{t('connectionTitle')} <small>Beta</small></SettingsLabel>{snapshot.compactionMode === 'cloud' && snapshot.connectionMode === 'websocket' ? <Hint>{t('state_connection_cloud')}</Hint> : null}</div>
-          <div className="codexSubscriptionQuotaModes" role="radiogroup" aria-label={t('connectionTitle')} aria-busy={snapshot.saving || undefined}>
-            {['sse', 'websocket'].map(value => <label key={value} className="codexSubscriptionQuotaMode"><input type="radio" name={`${radioId}-codex-connection-mode`} checked={snapshot.connectionMode === value} disabled={!snapshot.writable} onChange={() => { void preference.set({ connectionMode: value }) }} /><span>{value === 'sse' ? 'SSE' : 'WebSocket'}</span></label>)}
-          </div>
+          <Radios snapshot={snapshot} preference={preference} field="connectionMode" values={['sse', 'websocket']}
+            name="codex-connection-mode" label={t('connectionTitle')} text={value => value === 'sse' ? 'SSE' : 'WebSocket'} />
         </div>
         <div className="codexSubscriptionDivider" />
         <StreamIdleTimeoutPreference preference={preference} t={t} />
@@ -378,9 +369,8 @@ export function PreferencesCard({ preference, rpc, t, defaultModel, accountSnaps
       <section className="codexSubscriptionCard codexSubscriptionPreferencesCard" aria-label={t('otherModelsTitle')}>
         <div className="codexSubscriptionPreference">
           <div className="codexSubscriptionPreferenceCopy"><SettingsLabel description={t('otherModelsHint')}>{t('otherModelsTitle')}</SettingsLabel></div>
-          <div className="codexSubscriptionQuotaModes" role="radiogroup" aria-label={t('otherModelsTitle')} aria-busy={snapshot.saving || undefined}>
-            {['on', 'off'].map(value => <label key={value} className="codexSubscriptionQuotaMode"><input type="radio" name={`${radioId}-codex-other-models`} checked={snapshot.otherModels === value} disabled={!snapshot.writable} onChange={() => { void preference.set({ otherModels: value }) }} /><span>{t(`otherModels_${value}`)}</span></label>)}
-          </div>
+          <Radios snapshot={snapshot} preference={preference} field="otherModels" values={['on', 'off']}
+            name="codex-other-models" label={t('otherModelsTitle')} text={value => t(`otherModels_${value}`)} />
         </div>
       </section>
       <section className="codexSubscriptionCard codexSubscriptionPreferencesCard" data-governed="true" aria-label={t('searchSectionTitle')}>
@@ -395,17 +385,17 @@ export function PreferencesCard({ preference, rpc, t, defaultModel, accountSnaps
       <section className="codexSubscriptionCard codexSubscriptionPreferencesCard" aria-label={t('reviewModelTitle')}>
         <div className="codexSubscriptionPreference">
           <div className="codexSubscriptionPreferenceCopy"><SettingsLabel description={t('reviewModelHint')}>{t('reviewModelTitle')} <small>Beta</small></SettingsLabel></div>
-          <div className="codexSubscriptionQuotaModes" role="radiogroup" aria-label={t('reviewModelTitle')} aria-busy={snapshot.saving || undefined}>
-            {['session', 'official'].map(value => <label key={value} className="codexSubscriptionQuotaMode"><input type="radio" name={`${radioId}-codex-review-model`} checked={snapshot.reviewModel === value} disabled={!snapshot.writable} onChange={() => { void preference.set({ reviewModel: value }) }} /><span>{t(`reviewModel_${value}`)}</span></label>)}
-          </div>
+          <Radios snapshot={snapshot} preference={preference} field="reviewModel" values={['session', 'official']}
+            name="codex-review-model" label={t('reviewModelTitle')} text={value => t(`reviewModel_${value}`)} />
         </div>
       </section>
       <section className="codexSubscriptionCard codexSubscriptionPreferencesCard" aria-label={t('subagentBackendTitle')}>
       <div className="codexSubscriptionPreference">
         <div className="codexSubscriptionPreferenceCopy"><SettingsLabel description={t('subagentBackendHint')}>{t('subagentBackendTitle')} <small>Beta</small></SettingsLabel>{!snapshot.subagentBackendAvailable ? <Hint>{t('subagentBackendUnavailable')}</Hint> : null}</div>
-        <div className="codexSubscriptionQuotaModes" role="radiogroup" aria-label={t('subagentBackendTitle')} aria-busy={snapshot.saving || undefined}>
-          {['dsh', 'codex'].map(value => <label key={value} className="codexSubscriptionQuotaMode"><input type="radio" name={`${radioId}-codex-subagent-backend`} checked={snapshot.subagentBackend === value} disabled={!snapshot.writable || !snapshot.subagentBackendAvailable || (value === 'codex' && !snapshot.subagentRuntimeInstalled)} onChange={() => { void preference.set({ subagentBackend: value }) }} /><span>{t(`subagentBackend_${value}`)}</span></label>)}
-        </div>
+        <Radios snapshot={snapshot} preference={preference} field="subagentBackend" values={['dsh', 'codex']}
+          name="codex-subagent-backend" label={t('subagentBackendTitle')} text={value => t(`subagentBackend_${value}`)}
+          disabled={!snapshot.subagentBackendAvailable}
+          disabledValues={snapshot.subagentRuntimeInstalled ? [] : ['codex']} />
       </div>
       <RuntimeManagement rpc={rpc} preference={preference} t={t} />
       </section>

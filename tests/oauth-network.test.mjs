@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import { readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
+import http2 from 'node:http2'
+import net from 'node:net'
 import test from 'node:test'
+import { ProxyAgent } from 'undici'
 
 import {
   createCodexNetworkTransport,
@@ -434,4 +439,67 @@ test('a host middleware failure is not bypassed or replayed', async () => {
     requestFetch: true, fallbackFetch: () => { calls++; throw failure },
   }), error => error === failure)
   assert.equal(calls, 1)
+})
+
+test('network transport exposes drainModelProxyPool and dispose for account isolation and teardown', { timeout: 10_000 }, async t => {
+  const cert = readFileSync(new URL('./fixtures/model-sse-tls/loopback-cert.pem', import.meta.url), 'utf8')
+  const key = readFileSync(new URL('./fixtures/model-sse-tls/loopback-key.pem', import.meta.url), 'utf8')
+  let responses = 0
+  const upstream = http2.createSecureServer({ key, cert, allowHTTP1: true }, (req, res) => {
+    req.resume()
+    res.writeHead(200, { 'content-type': 'text/plain' })
+    res.end(`reply-${++responses}`)
+  })
+  upstream.listen(0, '127.0.0.1')
+  await once(upstream, 'listening')
+  t.after(() => new Promise(resolve => { upstream.closeAllConnections?.(); upstream.close(resolve) }))
+
+  let tunnels = 0
+  const proxy = createServer()
+  const sockets = new Set()
+  proxy.on('connect', (request, clientSocket, head) => {
+    tunnels += 1
+    assert.equal(request.url, 'chatgpt.com:443')
+    sockets.add(clientSocket)
+    clientSocket.once('close', () => sockets.delete(clientSocket))
+    const tunnel = net.connect(upstream.address().port, '127.0.0.1', () => {
+      clientSocket.write('HTTP/1.1 200 Connection Established\r\n\r\n')
+      if (head?.length) tunnel.write(head)
+      tunnel.pipe(clientSocket)
+      clientSocket.pipe(tunnel)
+    })
+    tunnel.on('error', () => clientSocket.destroy())
+    clientSocket.on('error', () => tunnel.destroy())
+  })
+  proxy.listen(0, '127.0.0.1')
+  await once(proxy, 'listening')
+  t.after(() => new Promise(resolve => {
+    for (const s of sockets) s.destroy()
+    proxy.closeAllConnections?.()
+    proxy.close(resolve)
+  }))
+
+  const network = createCodexNetworkTransport({
+    env: { HTTPS_PROXY: `http://127.0.0.1:${proxy.address().port}` },
+    createProxyAgent: uri => new ProxyAgent({
+      uri,
+      requestTls: { allowH2: true, ca: cert, servername: 'localhost' },
+      connections: 4,
+      keepAliveTimeout: 60_000,
+      keepAliveMaxTimeout: 60_000,
+    }),
+  })
+  t.after(() => network.dispose())
+  const send = () => network.run('model', fetch => fetch('https://chatgpt.com/backend-api/codex/responses', {
+    method: 'POST', body: '{}',
+  }), { requestFetch: true })
+
+  assert.equal(await (await send()).text(), 'reply-1')
+  assert.equal(await (await send()).text(), 'reply-2')
+  assert.equal(tunnels, 1)
+  await network.drainModelProxyPool()
+  assert.equal(await (await send()).text(), 'reply-3')
+  assert.equal(tunnels, 2)
+  await network.dispose()
+  await assert.rejects(send(), error => (error?.cause?.message ?? error?.message) === 'Codex model SSE proxy pool is closed')
 })
