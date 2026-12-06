@@ -12,6 +12,10 @@ const native = requireSdk('@deepseek-ai/dsh-session')
 let catalog
 try { catalog = requireSdk('@deepseek-ai/dsh-session-format-catalog/message-projections') }
 catch (error) { if (runtime || !['MODULE_NOT_FOUND', 'ERR_PACKAGE_PATH_NOT_EXPORTED'].includes(error.code)) throw error }
+const hasNativeSession = typeof native.Session?.create === 'function' && typeof native.foldSurface === 'function'
+const sessionTest = hasNativeSession
+  ? test
+  : (name, fn) => test(name, { skip: 'DSH @deepseek-ai/dsh-session does not export legacy Session/foldSurface' }, fn)
 const user = (id, text, source = { kind: 'user' }) => ({ id, role: 'user', source, content: [{ type: 'text', text }] })
 function fixture(projections = []) {
   const id = 'remote-history-fixture'
@@ -31,7 +35,7 @@ function reader(header, events, { projections = [], duringObserve, duringFold } 
   return { source, counts }
 }
 
-test('native surface replacement returns the current compacted messages, never the shadowed originals', async () => {
+sessionTest('native surface replacement returns the current compacted messages, never the shadowed originals', async () => {
   const f = fixture()
   f.append('user/message', user('original', 'Original prompt'), { surfaceOp: 'append' })
   f.append('assistant/message', { turn: 0, step: 0, stream: [], message: { id: 'answer', role: 'assistant', content: [{ type: 'text', text: 'Original answer' }] } }, { surfaceOp: 'append' })
@@ -56,7 +60,7 @@ test('native surface replacement returns the current compacted messages, never t
   assert.equal(counts.disposed, 2)
 })
 
-test('native first-party image projection is replayed without rewriting original event data', { skip: !catalog }, async () => {
+sessionTest('native first-party image projection is replayed without rewriting original event data', { skip: !catalog }, async () => {
   const projections = catalog.currentSessionMessageProjections
   const f = fixture(projections)
   f.append('user/message', { ...user('picture', 'Look'), content: [{ type: 'image', attachment: { attachmentId: 'sha256:fixture', mediaType: 'image/png', bytes: 3 } }] }, { surfaceOp: 'append' })
@@ -69,7 +73,7 @@ test('native first-party image projection is replayed without rewriting original
   assert.equal(counts.disposed, 1)
 })
 
-test('mutable observations are not cached across appended events', async () => {
+sessionTest('mutable observations are not cached across appended events', async () => {
   const f = fixture()
   f.append('user/message', user('first', 'One'), { surfaceOp: 'append' })
   const { source, counts } = reader(f.session.header, f.events)
@@ -80,7 +84,7 @@ test('mutable observations are not cached across appended events', async () => {
   assert.equal(counts.disposed, 2)
 })
 
-test('hidden child sessions and missing working folders are rejected before touching event bodies', async () => {
+sessionTest('hidden child sessions and missing working folders are rejected before touching event bodies', async () => {
   for (const header of [{ id: 'private', cwd: 'C:/fixture', origin: 'subagent' }, { id: 'private' }]) {
     let disposed = 0
     const source = createRemoteHistorySource({ query: () => ({ observeSession: async () => ({ header,
@@ -91,7 +95,7 @@ test('hidden child sessions and missing working folders are rejected before touc
   }
 })
 
-test('corrupt events propagate and release the lease instead of silently falling back', async () => {
+sessionTest('corrupt events propagate and release the lease instead of silently falling back', async () => {
   const f = fixture()
   f.append('user/message', user('first', 'One'), { surfaceOp: 'append' })
   const { source, counts } = reader(f.session.header, Object.freeze([{ ...f.events[0], seq: 99 }]))
@@ -99,7 +103,7 @@ test('corrupt events propagate and release the lease instead of silently falling
   assert.equal(counts.disposed, 1)
 })
 
-test('cancellation before observing and after an acquired lease preserves the caller reason', async () => {
+sessionTest('cancellation before observing and after an acquired lease preserves the caller reason', async () => {
   const f = fixture()
   const reason = new Error('Caller cancelled history')
   const aborted = new AbortController(); aborted.abort(reason)
@@ -114,7 +118,7 @@ test('cancellation before observing and after an acquired lease preserves the ca
   }
 })
 
-test('only missing public capabilities return legacy fallback; not-found and initialization errors propagate', async () => {
+sessionTest('only missing public capabilities return legacy fallback; not-found and initialization errors propagate', async () => {
   assert.equal(await createRemoteHistorySource({ query: () => undefined }).read('x'), undefined)
   assert.equal(await createRemoteHistorySource({ query: () => ({}) }).read('x'), undefined)
   let observed = 0

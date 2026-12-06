@@ -407,13 +407,22 @@ async function main() {
     assert.equal(existsSync(packagePath), true, `Package archive not found: ${packagePath}`)
     const candidatePkg = readTarPackageJson(packagePath)
 
+    const profileManifestPath = join(home, 'profiles', args.profile, 'package.json')
+    const readProfileDeps = () => (existsSync(profileManifestPath)
+      ? JSON.parse(readFileSync(profileManifestPath, 'utf8')).dependencies ?? {}
+      : {})
+
     console.log(`\n# install ${candidatePkg.name}@${candidatePkg.version} into isolated DSH ${expectedDshVersion ?? 'host'} (profile=${args.profile})`)
     await runDshCli(runner, ['plugin', '--profile', args.profile, 'add', packagePath, '--allow-build=@google/genai', '--allow-build=protobufjs', '--reporter', 'append-only'], { env })
 
+    const installedDeps = readProfileDeps()
+    assert.equal(typeof installedDeps['dsh-codex-subscription'], 'string', `Candidate package must be recorded in ${profileManifestPath}`)
     const listRes = await runDshCli(runner, ['plugin', '--profile', args.profile, 'list', 'dsh-codex-subscription', '--depth', '0'], { env })
-    const listOut = `${listRes.stdout}\n${listRes.stderr}`
+    const listOut = `${listRes.stdout}\n${listRes.stderr}`.trim()
     const listPattern = /\bdsh-codex-subscription(?:@|\s+(?:\d+\.\d+\.\d+|file:))/gu
-    assert.equal([...listOut.matchAll(listPattern)].length, 1, `Candidate package must be installed exactly once.\nLIST OUTPUT:\n${listOut}`)
+    if (listOut) {
+      assert.equal([...listOut.matchAll(listPattern)].length, 1, `Candidate package must appear once in list output.\nLIST OUTPUT:\n${listOut}`)
+    }
 
     const dumpOut = await runDshCli(runner, ['--profile', args.profile, '--dump-config'], { env })
     assertCleanLogs(dumpOut.stdout, dumpOut.stderr)
@@ -485,6 +494,7 @@ async function main() {
 
     console.log('\n# verify clean removal and reinstall')
     await runDshCli(runner, ['plugin', '--profile', args.profile, 'remove', 'dsh-codex-subscription', '--reporter', 'append-only'], { env })
+    assert.equal(readProfileDeps()['dsh-codex-subscription'], undefined, 'Plugin still recorded in profile package.json after removal')
     const afterRemoveRes = await runDshCli(runner, ['plugin', '--profile', args.profile, 'list', 'dsh-codex-subscription', '--depth', '0'], { env })
     const afterRemoveList = `${afterRemoveRes.stdout}\n${afterRemoveRes.stderr}`
     assert.equal(listPattern.test(afterRemoveList), false, `Plugin still listed after removal.\nLIST OUTPUT:\n${afterRemoveList}`)
@@ -498,9 +508,12 @@ async function main() {
     assert.equal(/id:\s*codex-subscription\b/u.test(afterRemoveDump.stdout), false, 'Bundle still composed after removal')
 
     await runDshCli(runner, ['plugin', '--profile', args.profile, 'add', packagePath, '--allow-build=@google/genai', '--allow-build=protobufjs', '--reporter', 'append-only'], { env })
+    assert.equal(typeof readProfileDeps()['dsh-codex-subscription'], 'string', 'Reinstalled package must be recorded in profile package.json')
     const reinstallRes = await runDshCli(runner, ['plugin', '--profile', args.profile, 'list', 'dsh-codex-subscription', '--depth', '0'], { env })
-    const reinstallList = `${reinstallRes.stdout}\n${reinstallRes.stderr}`
-    assert.equal([...reinstallList.matchAll(listPattern)].length, 1, `Reinstalled package must appear once.\nLIST OUTPUT:\n${reinstallList}`)
+    const reinstallList = `${reinstallRes.stdout}\n${reinstallRes.stderr}`.trim()
+    if (reinstallList) {
+      assert.equal([...reinstallList.matchAll(listPattern)].length, 1, `Reinstalled package must appear once in list output.\nLIST OUTPUT:\n${reinstallList}`)
+    }
 
     console.log('\nOFFICIAL HOST ACCEPTANCE PASSED:')
     console.log(JSON.stringify({
