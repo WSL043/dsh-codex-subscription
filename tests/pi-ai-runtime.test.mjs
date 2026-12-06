@@ -5,16 +5,25 @@ import test from 'node:test'
 import {
   PI_AI_RUNTIME_VERSIONS,
   createModels,
+  isSupportedPiAiVersion,
   openaiCodexProvider,
   openaiCodexSubscriptionProvider,
+  verifyPiAiRuntimeContract,
 } from '../src/pi-ai-runtime.js'
 
-test('Codex transport is resolved from the DSH pi-ai adapter at the audited version', () => {
+test('Codex transport is resolved from the DSH pi-ai adapter at a supported version and satisfies runtime contract', () => {
   const entry = import.meta.resolve('@earendil-works/pi-ai')
   const actual = JSON.parse(readFileSync(new URL('../package.json', entry), 'utf8')).version
-  assert.ok(PI_AI_RUNTIME_VERSIONS.includes(actual), `Unaudited runtime: ${actual}`)
+  assert.ok(isSupportedPiAiVersion(actual), `Unsupported pi-ai runtime: ${actual}`)
   assert.equal(typeof createModels, 'function')
   assert.equal(typeof openaiCodexProvider, 'function')
+  assert.equal(verifyPiAiRuntimeContract({ createModelsFn: createModels, providerFactory: openaiCodexProvider }), true)
+  for (const version of [...PI_AI_RUNTIME_VERSIONS, '1.8.1', '1.9.0', '1.12.3']) {
+    assert.equal(isSupportedPiAiVersion(version), true, version)
+  }
+  for (const version of ['0.80.0', '1.0.0', '1.9.0-alpha.1', '2.0.0', '', undefined]) {
+    assert.equal(isSupportedPiAiVersion(version), false, String(version))
+  }
 })
 
 test('Codex requests keep their own user-agent when the host sends one', async () => {

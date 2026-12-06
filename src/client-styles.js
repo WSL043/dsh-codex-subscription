@@ -534,5 +534,11 @@ a.codexVoiceCall{display:flex;align-items:center;justify-content:center;box-sizi
 .dcsLightbox img{max-width:100%;max-height:100%;object-fit:contain}
 .dcsLightboxDownload{position:absolute;inset-block-end:24px;inset-inline-end:24px;padding:8px 12px;border-radius:8px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary)}
 .dcsLightbox button{position:absolute;inset-block-start:calc(var(--dsh-frame-chrome-top,0px) + 16px);inset-inline-end:16px;display:grid;place-items:center;width:36px;height:36px;padding:0;border:1px solid var(--dsw-alias-border-l2);border-radius:999px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);cursor:pointer}
+.codexSubscriptionHealthList{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin:12px 0 0;padding:0;list-style:none}
+.codexSubscriptionHealthItem{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm,8px);background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1));font-size:12px;line-height:1.4}
+.codexSubscriptionHealthLabel{color:var(--dsw-alias-label-secondary)}
+.codexSubscriptionHealthValue{color:var(--dsw-alias-label-primary);font-weight:500}
+.codexSubscriptionHealthItem[data-status=warn]{border-color:var(--dsw-alias-state-warning-primary,#d97706)}
+.codexSubscriptionHealthItem[data-status=warn] .codexSubscriptionHealthValue{color:var(--dsw-alias-state-warning-primary,#d97706)}
 @media(prefers-reduced-motion:reduce){.dcsSwitch>span{transition:none}}
 `

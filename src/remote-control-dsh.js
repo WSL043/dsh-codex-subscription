@@ -4,8 +4,6 @@
 // the DSH web client uses: listing, creating, prompting, model selection.
 
 import { randomUUID } from 'node:crypto'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname } from 'node:path'
 import { RpcError, invalidParams } from './remote-control-host.js'
 import { homeFolderAnswer, runGit } from './remote-control-git.js'
 import { phoneGitProbe, runPhoneGitProbe } from './remote-control-git-probes.js'
@@ -15,7 +13,9 @@ import { createVoiceContextRecorder } from './voice-context.js'
 import { needsScreenAnswer } from './voice-questions.js'
 import { diagnosticLog } from './diagnostic-log.js'
 import { phoneLog } from './remote-control-log.js'
-import { phoneModelUpgrade, phoneRateLimits } from './remote-control-capabilities.js'
+import { phoneRateLimits } from './remote-control-capabilities.js'
+import { createCatalogManager, modeOfTier } from './remote-control-catalog.js'
+import { REALTIME_VOICES, createPhoneConfig, permissionPresetFromParams, projectOf, sandboxFor } from './remote-control-config.js'
 import { historyIndex, historyPage, historySummaryItem, initialHistoryCursor } from './remote-history-page.js'
 import { withRemoteImageOutput } from './remote-control-image-output.js'
 import { createRemoteImageUploads } from './remote-image-uploads.js'
@@ -54,6 +54,7 @@ import {
 } from './remote-control-tools.js'
 
 export {
+  createPhoneConfig,
   localFolder,
   samePath,
   dataImage,
@@ -80,40 +81,6 @@ const PHONE_RETURN_MS = 120_000
 // How long after it last had a thread open a reconnecting phone is assumed to still want it.
 const ADOPT_WITHIN_MS = 600_000
 
-// The voices Codex itself offers per realtime version (codex-rs/protocol RealtimeVoicesList::builtin). The phone shows the
-// list for the version it starts (v3 for the live voice), so every list has to be present.
-const V1_VOICES = ['juniper', 'maple', 'spruce', 'ember', 'vale', 'breeze', 'arbor', 'sol', 'cove']
-const REALTIME_VOICES = {
-  v1: V1_VOICES,
-  v2: ['alloy', 'ash', 'ballad', 'coral', 'echo', 'sage', 'shimmer', 'verse', 'marin', 'cedar'],
-  v3: [...V1_VOICES, 'aube', 'bubbie', 'haetsal', 'hanul', 'himari', 'leher', 'miko', 'neer', 'porto', 'rindo', 'rio', 'rivage', 'selva', 'sonna', 'tinta', 'viola'],
-  defaultV1: 'cove', defaultV2: 'marin',
-}
-
-/** The phone's saved defaults, nested like a config file and kept across restarts. */
-export function createPhoneConfig(file) {
-  let value = {}
-  try { if (file) value = JSON.parse(readFileSync(file, 'utf8')) } catch { /* a first run has none */ }
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) value = {}
-  const save = () => { if (!file) return; try { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, JSON.stringify(value)) } catch { /* the defaults then last for this run */ } }
-  const FORBIDDEN = new Set(['__proto__', 'constructor', 'prototype'])
-  return {
-    read: () => structuredClone(value),
-    write(edits) {
-      if (!Array.isArray(edits)) return
-      for (const edit of edits.slice(0, 50)) {
-        const path = typeof edit?.keyPath === 'string' ? edit.keyPath.split('.').filter(Boolean) : []
-        if (path.length === 0 || path.length > 6 || path.some(part => FORBIDDEN.has(part))) continue
-        let node = value
-        for (const part of path.slice(0, -1)) { if (node[part] === null || typeof node[part] !== 'object') node[part] = {}; node = node[part] }
-        if (edit.value === null || edit.value === undefined) delete node[path.at(-1)]
-        else node[path.at(-1)] = edit.value
-      }
-      save()
-    },
-  }
-}
-
 export function createDshRemoteControl({ controller, agents, permissions = () => undefined, workspaces = () => undefined, attachments = () => undefined, remoteImages = undefined, imagePublishMs = 20000, usage = () => undefined, usageProfile = () => undefined, projections = () => undefined, skills = () => undefined, commands = () => undefined, llm = () => undefined, modelMetadata = () => undefined, historySource = undefined, speed = undefined, trace = () => {}, phoneReturnMs = PHONE_RETURN_MS, userAgent, appServerUserAgent = userAgent, configFile = undefined, voice = undefined }) {
   const subscribers = new Map() // threadId -> Set<notify>
   const threadSources = new Map() // threadId -> the source the phone named when it created the thread ("user", "realtime_voice", ...)
@@ -121,7 +88,7 @@ export function createDshRemoteControl({ controller, agents, permissions = () =>
   const queues = new Map() // threadId -> QueuedSubmission[]
   const starting = new Map() // synchronous admission reservations, before the first await
   const imageUploads = createRemoteImageUploads()
-  let catalog, closed = false
+  let closed = false
 
   const service = () => {
     const value = controller()
@@ -162,17 +129,6 @@ export function createDshRemoteControl({ controller, agents, permissions = () =>
     if (!result?.agent) throw notFound(id)
     return result.agent
   }
-  let loadingCatalog
-  const loadCatalog = async () => {
-    if (loadingCatalog) return loadingCatalog
-    loadingCatalog = Promise.resolve(service().modelCatalog()).then(value => {
-      catalog = value
-      return value
-    }).finally(() => {
-      loadingCatalog = undefined
-    })
-    return loadingCatalog
-  }
   // The model of a conversation is the last model/selection event in its log; a freshly loaded agent reports DSH's
   // newest default instead. A pick the log has not recorded yet (DSH applies it at the next turn) is remembered here.
   const pickedBy = new Map() // threadId -> { selection, was } (was: what the log said when it was picked)
@@ -206,18 +162,18 @@ export function createDshRemoteControl({ controller, agents, permissions = () =>
       ? { provider: agent.options.provider, model: agent.options.model, reasoningEffort: agent.options.reasoningEffort }
       : undefined
   }
+  const {
+    ensureCatalog,
+    selection,
+    shownTier,
+    applySpeed,
+    releaseTurnSpeed,
+    applySelection,
+    listModels,
+  } = createCatalogManager({ service, llm, modelMetadata, speed, recorded, pickedBy, phoneLog })
   // DSH 0.2.1-alpha.3 and later can change a conversation's working directory; the last
   // working-directory/change event wins over the project the conversation started in.
   const directoryOf = session => sessionDetails(session)?.cwd ?? session?.meta?.cwd
-  const sameSelection = (a, b) => a?.provider === b?.provider && a?.model === b?.model && a?.reasoningEffort === b?.reasoningEffort
-  const selection = agent => {
-    const saved = recorded(agent)
-    const remembered = pickedBy.get(agent?.session?.id)
-    if (remembered && sameSelection(saved, remembered.was)) return remembered.selection
-    // A model DSH no longer offers (a retired one) would leave the phone's picker on nothing: show the default instead.
-    const offered = !saved || !catalog?.groups || catalog.groups.some(group => group.id === saved.provider && (group.models ?? []).some(model => model.id === saved.model))
-    return offered ? saved ?? catalog?.default : catalog?.default
-  }
   const settings = (agent, cwd) => {
     const current = selection(agent)
     const preset = agent?.session ? presetOf(agent.session) : undefined
@@ -255,11 +211,6 @@ export function createDshRemoteControl({ controller, agents, permissions = () =>
   // DSH workspaces are the phone's projects: a named folder with its conversations.
   const workspaceList = () => { try { return workspaces()?.list?.() ?? [] } catch { return [] } }
   const projectIdOf = sessionId => workspaceList().find(entry => entry.sessionIds?.includes(sessionId))?.id ?? null
-  const projectOf = (entry, position) => ({
-    id: String(entry.id), name: entry.title || String(entry.path).split(/[\/]/u).filter(Boolean).at(-1) || 'Workspace',
-    roots: [{ path: entry.path }], metadata: {}, position, createdAt: seconds(entry.createdAt), updatedAt: seconds(entry.updatedAt),
-    recencyAt: entry.sessionIds?.length ? seconds(entry.updatedAt) : null,
-  })
 
   /** Data URLs for the images in a conversation (newest first, bounded), so the phone can show them. */
   const imageUrlsOf = async (messages, parentSignal) => {
@@ -341,7 +292,7 @@ export function createDshRemoteControl({ controller, agents, permissions = () =>
     phoneLog('history restore started', { threadId: id })
     const agent = await agentFor(id)
     if (notify) subscribe(id, notify)
-    await (catalog ? undefined : loadCatalog().catch(() => undefined))
+    await ensureCatalog()
     const session = agent.session
     const messages = session.deriveMessages()
     const live = active.get(id)
@@ -454,7 +405,7 @@ export function createDshRemoteControl({ controller, agents, permissions = () =>
     const value = { ...await readThreadMetadata(id, signal), historyMode: 'paginated' }
     const agent = await agentFor(id)
     if (notify) subscribe(id, notify)
-    await (catalog ? undefined : loadCatalog().catch(() => undefined))
+    await ensureCatalog()
     signal?.throwIfAborted()
     const session = agent.session
     const cwd = directoryOf(session) ?? value.cwd
@@ -508,110 +459,10 @@ export function createDshRemoteControl({ controller, agents, permissions = () =>
       return item ? [{ turnId: entry.turnId, item, startedAt: null, completedAt: null }] : []
     }) }
   }
-  // The phone's service tier maps to the Codex speed preference of this DSH session.
-  const TIER_OF = { fast: 'priority', ultrafast: 'ultrafast' }
-  const MODE_OF = { priority: 'fast', fast: 'fast', ultrafast: 'ultrafast', default: 'standard' }
-  const tiersOf = (provider, model) => { try { return speed?.tiers?.(provider, model) ?? [] } catch { return [] } }
-  const shownTier = session => {
-    if (!session) return null
-    try { return TIER_OF[speed?.current?.(session)] ?? null } catch { return null }
-  }
-  /** Default or null means standard speed; an absent or unknown tier leaves the setting alone. */
-  const modeOfTier = tier => tier === null ? 'standard' : typeof tier === 'string' && Object.hasOwn(MODE_OF, tier) ? MODE_OF[tier] : undefined
-  const applySpeed = async (tier, session) => {
-    const mode = modeOfTier(tier)
-    if (mode === undefined || !speed?.set || mode === speed.current?.(session)) return
-    await speed.set(mode, session)
-  }
-  const releaseTurnSpeed = running => {
-    const release = running?.releaseSpeed
-    if (typeof release !== 'function') return
-    running.releaseSpeed = undefined
-    try { release() } catch { phoneLog('turn speed release failed', { turnId: running.turn.id }, 'warn') }
-  }
-  const EFFORT_ORDER = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']
-  const findCatalogModel = (value, provider, modelId) => value?.groups
-    ?.find(group => group.id === provider)?.models
-    ?.find(model => model.id === modelId)
-  const clampEffort = (requested, supported, defaultEffort) => {
-    const targetRank = EFFORT_ORDER.indexOf(requested)
-    if (targetRank >= 0) {
-      let best, bestDist = Infinity
-      for (const id of supported) {
-        const rank = EFFORT_ORDER.indexOf(id)
-        if (rank < 0) continue
-        const dist = Math.abs(rank - targetRank)
-        if (dist < bestDist) { best = id; bestDist = dist }
-      }
-      if (best !== undefined) return best
-    }
-    return defaultEffort && supported.includes(defaultEffort) ? defaultEffort : supported[0]
-  }
-  const resolveReasoningEffort = (modelEntry, requestedEffort, currentEffort, sameModel) => {
-    if (!modelEntry) return requestedEffort ?? (sameModel ? currentEffort : undefined)
-    const supported = Array.isArray(modelEntry.reasoning?.efforts)
-      ? modelEntry.reasoning.efforts.map(entry => entry?.id).filter(id => typeof id === 'string' && id.length > 0)
-      : []
-    if (supported.length === 0) return undefined
-    if (requestedEffort) {
-      return supported.includes(requestedEffort)
-        ? requestedEffort
-        : clampEffort(requestedEffort, supported, modelEntry.reasoning?.defaultEffort)
-    }
-    if (sameModel && currentEffort && supported.includes(currentEffort)) return currentEffort
-    if (!sameModel) {
-      const fallback = modelEntry.reasoning?.defaultEffort
-      return fallback && supported.includes(fallback) ? fallback : undefined
-    }
-    return undefined
-  }
-  /** Apply a model or effort the phone picked; align effort with target model capabilities. */
-  const applySelection = async (agent, sessionId, params) => {
-    const picked = parseModelKey(params?.model)
-    const effort = typeof params?.effort === 'string' && params.effort.trim() ? params.effort.trim() : undefined
-    if (!picked && effort === undefined) return
-    const current = selection(agent) ?? {}
-    const provider = picked?.provider ?? current.provider
-    const model = picked?.model ?? current.model
-    if (!provider || !model) return
-    const sameModel = provider === current.provider && model === current.model
-    let currentCatalog = catalog ?? await loadCatalog().catch(() => undefined)
-    let modelEntry = findCatalogModel(currentCatalog, provider, model)
-    if (!modelEntry && currentCatalog) {
-      currentCatalog = await loadCatalog().catch(() => currentCatalog)
-      modelEntry = findCatalogModel(currentCatalog, provider, model)
-    }
-    const reasoningEffort = resolveReasoningEffort(modelEntry, effort, current.reasoningEffort, sameModel)
-    const next = { provider, model, ...(reasoningEffort !== undefined ? { reasoningEffort } : {}) }
-    if (next.provider === current.provider && next.model === current.model && next.reasoningEffort === current.reasoningEffort) return
-    try {
-      await service().selectModel({ sessionId, ...next })
-      pickedBy.set(sessionId, { selection: next, was: recorded(agent) })
-    } catch (error) {
-      const effortRejected = next.reasoningEffort !== undefined
-        && error?.code === 'session/model-unavailable'
-        && /reasoning effort/iu.test(String(error?.message ?? ''))
-      if (effortRejected) {
-        const fallback = { provider: next.provider, model: next.model }
-        phoneLog('reasoning effort dropped for incompatible model', { sessionId, provider, model, effort: next.reasoningEffort }, 'warn')
-        if (fallback.provider === current.provider && fallback.model === current.model && current.reasoningEffort === undefined) return
-        await service().selectModel({ sessionId, ...fallback })
-        pickedBy.set(sessionId, { selection: fallback, was: recorded(agent) })
-        return
-      }
-      throw error
-    }
-  }
-
   // DSH permission presets <-> Codex sandbox/approval: workspace-write and full access.
   const presetOf = session => { try { return permissions()?.current?.(session) } catch { return undefined } }
-  const sandboxFor = (preset, cwd) => preset === 'danger-full-access' || preset === 'auto'
-    ? { type: 'dangerFullAccess' }
-    : { type: 'workspaceWrite', writableRoots: cwd ? [cwd] : [], networkAccess: false, excludeTmpdirEnvVar: false, excludeSlashTmp: false }
   const applyPermissions = (agent, params) => {
-    const type = params?.sandboxPolicy?.type ?? (typeof params?.sandbox === 'string' ? params.sandbox : undefined)
-    const preset = type === 'dangerFullAccess' || type === 'danger-full-access' ? 'danger-full-access'
-      : type === 'workspaceWrite' || type === 'workspace-write' ? 'workspace-write' : undefined
+    const preset = permissionPresetFromParams(params)
     if (!preset || !agent?.session || presetOf(agent.session) === preset) return
     permissions()?.set?.(agent.session, preset)
   }
@@ -869,32 +720,7 @@ export function createDshRemoteControl({ controller, agents, permissions = () =>
     }),
     'account/read': async () => ({ account: { type: 'chatgpt', email: null, planType: (await usage()?.read?.().catch(() => undefined))?.planType ?? 'unknown' }, requiresOpenaiAuth: false }),
     'modelProvider/capabilities/read': () => ({ imageGeneration: false, namespaceTools: false, webSearch: false }),
-    'model/list': async () => {
-      const value = await loadCatalog()
-      const defaultKey = value.default ? modelKey(value.default) : undefined
-      const groups = value.groups ?? []
-      const groupModalities = await Promise.all(groups.map(async group => new Map(await Promise.all((group.models ?? []).map(async model => {
-        // The phone only offers photo attachments for a model that says it reads images.
-        const info = await Promise.resolve(llm()?.resolveModelInfo?.(group.id, model.id)).catch(() => undefined)
-        return [model.id, (Array.isArray(info?.inputModalities) ? info.inputModalities : ['text']).filter(kind => kind === 'text' || kind === 'image')]
-      })))))
-      const data = []
-      for (let i = 0; i < groups.length; i++) {
-        const group = groups[i]
-        const modalities = groupModalities[i]
-        for (const model of group.models ?? []) {
-          const key = modelKey({ provider: group.id, model: model.id })
-          const efforts = (model.reasoning?.efforts ?? []).map(effort => ({ reasoningEffort: effort.id, description: effort.name ?? effort.id }))
-          const supported = efforts.length > 0 ? efforts : [{ reasoningEffort: 'medium', description: 'Default' }]
-          data.push({
-            id: key, model: key, displayName: model.name ?? model.id, description: group.name ?? '', hidden: false, isDefault: key === defaultKey,
-            supportedReasoningEfforts: supported, defaultReasoningEffort: model.reasoning?.defaultEffort ?? supported[0].reasoningEffort,
-            inputModalities: modalities.get(model.id)?.length ? modalities.get(model.id) : ['text'], supportsPersonality: false, additionalSpeedTiers: tiersOf(group.id, model.id).map(tier => tier.id), ...phoneModelUpgrade(modelMetadata(group.id, model.id), target => modelKey({ provider: group.id, model: target })), availabilityNux: null, serviceTiers: tiersOf(group.id, model.id), defaultServiceTier: null,
-          })
-        }
-      }
-      return { data, nextCursor: null }
-    },
+    'model/list': () => listModels(),
     'configRequirements/read': () => ({ requirements: { allowedSandboxModes: ['workspace-write', 'danger-full-access'], allowedApprovalPolicies: ['on-request', 'never'], allowRemoteControl: true } }),
     'thread/settings/update': async params => {
       const agent = await agentFor(params?.threadId)

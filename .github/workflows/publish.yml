@@ -267,6 +267,16 @@ jobs:
           }
           Write-Host "Accepting official DSH $version"
           .\.github\scripts\accept-official-release.ps1 -PackagePath $package -DshRunner pnpm -DshVersion $version
+      - name: Run isolated official host & Chrome CDP acceptance (latest)
+        if: matrix.channel == 'latest'
+        shell: powershell
+        run: |
+          $package = (Get-ChildItem -LiteralPath .candidate -Filter '*.tgz' -File | Select-Object -First 1).FullName
+          if (-not $package) { throw 'Candidate package artifact was not downloaded.' }
+          $version = (& pnpm view '@deepseek-ai/dsh@latest' version --json | Out-String).Trim().Trim('"')
+          if ($version -notmatch '^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$') { throw 'Could not resolve the official DSH version.' }
+          Write-Host "Running end-to-end official host & Chrome CDP acceptance on DSH $version"
+          node scripts/accept-official-host.mjs --package $package --dsh-version $version
 
   release:
     needs: [preflight, verify, windows, official-acceptance]

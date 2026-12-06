@@ -470,3 +470,34 @@ export function openaiCodexSubscriptionProvider({
 }
 
 export const PI_AI_RUNTIME_VERSIONS = Object.freeze(['0.82.1', '0.85.1', '0.87.1', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.5.1', '1.5.2', '1.6.0', '1.6.1', '1.7.0', '1.8.0'])
+
+/** Accept audited legacy 0.x releases and any stable 1.x (>=1.1.0) release whose runtime contract passes. */
+export function isSupportedPiAiVersion(version) {
+  if (typeof version !== 'string' || version.length === 0) return false
+  if (PI_AI_RUNTIME_VERSIONS.includes(version)) return true
+  const match = /^(\d+)\.(\d+)\.(\d+)$/u.exec(version)
+  if (!match) return false
+  const major = Number(match[1])
+  const minor = Number(match[2])
+  return major === 1 && minor >= 1
+}
+
+/** Verify the public pi-ai surface this plugin relies on so minor upgrades fail loudly only on real breaks. */
+export function verifyPiAiRuntimeContract({
+  createModelsFn,
+  providerFactory = createOpenAICodexProvider,
+  isContextOverflowFn = isContextOverflow,
+} = {}) {
+  if (typeof providerFactory !== 'function') throw new Error('pi-ai contract broken: openaiCodexProvider is not a function')
+  if (typeof isContextOverflowFn !== 'function') throw new Error('pi-ai contract broken: isContextOverflow is not a function')
+  if (createModelsFn !== undefined && typeof createModelsFn !== 'function') throw new Error('pi-ai contract broken: createModels is not a function')
+  const provider = providerFactory()
+  if (!provider || typeof provider !== 'object') throw new Error('pi-ai contract broken: provider factory returned non-object')
+  if (typeof provider.getModels !== 'function') throw new Error('pi-ai contract broken: provider.getModels is missing')
+  if (typeof provider.stream !== 'function') throw new Error('pi-ai contract broken: provider.stream is missing')
+  if (typeof provider.streamSimple !== 'function') throw new Error('pi-ai contract broken: provider.streamSimple is missing')
+  if (typeof provider.auth?.oauth?.refresh !== 'function') throw new Error('pi-ai contract broken: provider.auth.oauth.refresh is missing')
+  const models = provider.getModels()
+  if (!Array.isArray(models) || models.length === 0) throw new Error('pi-ai contract broken: provider.getModels() returned empty list')
+  return true
+}

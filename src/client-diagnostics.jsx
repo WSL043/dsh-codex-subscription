@@ -4,6 +4,13 @@ import { Button } from './client-primitives.jsx'
 import { SUPPORT_ISSUE_URL } from './client-shared.js'
 import { recoveryCall, clientDiagnostic } from './client-recovery.js'
 import { compactDiagnostic } from './diagnostic-compact.js'
+import { summarizeDiagnosticsHealth } from './diagnostic-health.js'
+
+function formatHealthStatus(t, item) {
+  const key = `diagnosticsHealth_${item.id}_${item.code}`
+  const label = t(key)
+  return item.count !== undefined ? label.replace('{count}', String(item.count)) : label
+}
 
 export function DiagnosticsCard({ rpc, t, diagnostics }) {
   const [report, setReport] = useState()
@@ -20,6 +27,7 @@ export function DiagnosticsCard({ rpc, t, diagnostics }) {
     }).finally(() => setBusy(false))
   }
   const text = report === undefined ? undefined : JSON.stringify(report, null, 2)
+  const health = report === undefined ? [] : summarizeDiagnosticsHealth(report)
   useEffect(() => {
     if (text === undefined) return
     const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
@@ -40,6 +48,12 @@ export function DiagnosticsCard({ rpc, t, diagnostics }) {
         <a className="codexSubscriptionLink" href={SUPPORT_ISSUE_URL} target="_blank" rel="noreferrer">{t('feedbackOpen')}</a>
       </div>
     </div>
+    {health.length > 0 ? <ul className="codexSubscriptionHealthList" aria-label={t('diagnosticsHealthTitle')}>
+      {health.map(item => <li key={item.id} className="codexSubscriptionHealthItem" data-status={item.status}>
+        <span className="codexSubscriptionHealthLabel">{t(`diagnosticsHealth_${item.id}`)}</span>
+        <span className="codexSubscriptionHealthValue">{formatHealthStatus(t, item)}</span>
+      </li>)}
+    </ul> : null}
     {text === undefined ? null : <details className="codexAdvancedFold codexAdvancedInline">
       <summary>{t('diagnosticsPreview')}</summary>
       <pre className="codexSubscriptionLog" tabIndex={0}>{text}</pre>
