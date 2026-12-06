@@ -336,8 +336,9 @@ export function svgToSketchCommands(text, { width, height, layer, existingIds = 
     const holder = gradientChain(target).find(node => node.children.some(child => child.name === 'stop'))
     if (!holder) throw Error(`Gradient ${target.attrs.id} has no stops`)
     let last = 0
+    const stopCssRe = { 'stop-opacity': /stop-opacity\s*:\s*([^;]+)/, 'stop-color': /stop-color\s*:\s*([^;]+)/ }
     return holder.children.filter(child => child.name === 'stop').map(stop => {
-      const css = name => stop.attrs[name] ?? new RegExp(name + '\\s*:\\s*([^;]+)').exec(stop.attrs.style ?? '')?.[1]
+      const css = name => stop.attrs[name] ?? stopCssRe[name]?.exec(stop.attrs.style ?? '')?.[1]
       const raw = String(stop.attrs.offset ?? '0').trim()
       const offset = Math.max(last, Math.min(1, raw.endsWith('%') ? Number.parseFloat(raw) / 100 : Number.parseFloat(raw) || 0))
       last = offset

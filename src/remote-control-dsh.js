@@ -929,7 +929,10 @@ export function createDshRemoteControl({ controller, agents, permissions = () =>
           created = typeof made === 'string' && made !== '' ? { sessionId: made } : await service().create({ cwd })
         }
       } else created = await service().create(cwd ? { cwd } : {})
-      if (typeof params?.threadSource === 'string' && params.threadSource !== '') threadSources.set(created.sessionId, params.threadSource.slice(0, 64))
+      if (typeof params?.threadSource === 'string' && params.threadSource !== '') {
+        threadSources.set(created.sessionId, params.threadSource.slice(0, 64))
+        if (threadSources.size > 500) threadSources.delete(threadSources.keys().next().value)
+      }
       const agent = await agentFor(created.sessionId)
       // A new chat that names no model starts with the model and effort the phone last saved.
       const saved = phoneConfig.read()
@@ -1228,6 +1231,7 @@ export function createDshRemoteControl({ controller, agents, permissions = () =>
   const onSessionEvent = (session, event) => {
     if (event.surfaceOp?.op === 'replace' || event.type === 'compaction/end') {
       historyBranches.set(session.id, randomUUID())
+      if (historyBranches.size > 500) historyBranches.delete(historyBranches.keys().next().value)
     }
     if (realtimeVoice?.tracksNativeWork(session.id)) {
       if (event.type === 'turn/start' || event.type === 'turn/end') realtimeVoice.nativeWork(session.id, event.type === 'turn/start')

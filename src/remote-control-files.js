@@ -45,8 +45,9 @@ export async function searchFiles({ roots, query, folders, now = Date.now }) {
     const root = localFolder(given)
     if (!root || !folders.some(folder => within(folder, root))) continue
     const queue = [[root, 0]]
-    while (queue.length > 0 && seen < MAX_ENTRIES && now() - started < BUDGET_MS) {
-      const [folder, depth] = queue.shift()
+    let head = 0
+    while (head < queue.length && seen < MAX_ENTRIES && now() - started < BUDGET_MS) {
+      const [folder, depth] = queue[head++]
       let entries
       try { entries = await readdir(folder, { withFileTypes: true }) } catch { continue }
       for (const entry of entries) {

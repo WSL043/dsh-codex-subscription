@@ -114,6 +114,7 @@ export function createCatalogManager({ service, llm, modelMetadata, speed, recor
     try {
       await service().selectModel({ sessionId, ...next })
       pickedBy.set(sessionId, { selection: next, was: recorded(agent) })
+      if (pickedBy.size > 500) pickedBy.delete(pickedBy.keys().next().value)
     } catch (error) {
       const effortRejected = next.reasoningEffort !== undefined
         && error?.code === 'session/model-unavailable'
@@ -124,6 +125,7 @@ export function createCatalogManager({ service, llm, modelMetadata, speed, recor
         if (fallback.provider === current.provider && fallback.model === current.model && current.reasoningEffort === undefined) return
         await service().selectModel({ sessionId, ...fallback })
         pickedBy.set(sessionId, { selection: fallback, was: recorded(agent) })
+        if (pickedBy.size > 500) pickedBy.delete(pickedBy.keys().next().value)
         return
       }
       throw error

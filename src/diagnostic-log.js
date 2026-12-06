@@ -21,17 +21,22 @@ function rotate(file) {
 
 export function createDiagnosticLog({ now = Date.now, limit = MAX_ENTRIES, fileLimit = FILE_LIMIT } = {}) {
   let entries = []
+  let start = 0
   let dropped = 0
   let sequence = 0
   let file
+  let fileSize = 0
   let lastWritten = ''
   const persist = entry => {
     if (file === undefined) return
     try {
-      let size
-      try { size = statSync(file).size } catch (error) { if (error.code !== 'ENOENT') throw error }
-      if (size >= fileLimit) rotate(file)
-      appendFileSync(file, `${JSON.stringify(entry)}\n`)
+      const line = `${JSON.stringify(entry)}\n`
+      if (fileSize >= fileLimit) {
+        rotate(file)
+        fileSize = 0
+      }
+      appendFileSync(file, line)
+      fileSize += Buffer.byteLength(line)
     } catch { /* the log must never break the plugin */ }
   }
   const log = (level, area, message, detail) => {
@@ -42,7 +47,7 @@ export function createDiagnosticLog({ now = Date.now, limit = MAX_ENTRIES, fileL
       const entry = { sequence: ++sequence, time: now(), level, area: String(area).slice(0, 24), message: text }
       if (detail !== undefined) entry.detail = sanitizeLogText(detail)
       const signature = `${level}|${entry.area}|${text}|${entry.detail ?? ''}`
-      const previous = entries.at(-1)
+      const previous = entries.length > start ? entries[entries.length - 1] : undefined
       // The same line repeating (a reconnect loop, a poll) is counted, not repeated.
       if (previous !== undefined && signature === lastWritten) {
         previous.count = (previous.count ?? 1) + 1
@@ -51,7 +56,14 @@ export function createDiagnosticLog({ now = Date.now, limit = MAX_ENTRIES, fileL
       }
       lastWritten = signature
       entries.push(entry)
-      if (entries.length > limit) { entries = entries.slice(-limit); dropped++ }
+      if (entries.length - start > limit) {
+        start++
+        dropped++
+        if (start >= limit) {
+          entries = entries.slice(start)
+          start = 0
+        }
+      }
       persist(entry)
     } catch { /* the log must never break the plugin */ }
   }
@@ -65,6 +77,7 @@ export function createDiagnosticLog({ now = Date.now, limit = MAX_ENTRIES, fileL
       try {
         mkdirSync(dirname(path), { recursive: true })
         file = path
+        try { fileSize = statSync(path).size } catch { fileSize = 0 }
         const earlierLimit = Math.floor(limit / 2)
         if (!earlierLimit) return
         let lines = []
@@ -82,11 +95,15 @@ export function createDiagnosticLog({ now = Date.now, limit = MAX_ENTRIES, fileL
               ? [{ ...value, sequence: ++sequence, area: String(value.area ?? '').slice(0, 24), message: sanitizeLogText(value.message), earlier: true }] : []
           } catch { return [] }
         })
-        entries = [...earlier, ...entries]
+        entries = [...earlier, ...entries.slice(start)]
+        start = 0
       } catch { file = file ?? path }
     },
-    snapshot: (max = 200) => ({ dropped, entries: entries.slice(-max).map(value => ({ ...value })) }),
-    clear() { entries = []; dropped = 0; lastWritten = '' },
+    snapshot: (max = 200) => {
+      const from = Math.max(start, entries.length - max)
+      return { dropped, entries: entries.slice(from).map(value => ({ ...value })) }
+    },
+    clear() { entries = []; start = 0; dropped = 0; lastWritten = '' },
   }
 }
 

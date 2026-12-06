@@ -2,7 +2,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { createHash } from 'node:crypto'
 import { compactionThreshold } from './context-budget.js'
-const clone = value => JSON.parse(JSON.stringify(value))
+const clone = value => structuredClone(value)
 const hash = value => createHash('sha256').update(JSON.stringify(value)).digest('hex')
 const key = 'codexCompactionV1'
 const historyHash = messages => hash(messages.map(({ source, ...message }) => ({ ...message, source: source && { kind: source.kind, provider: source.provider, model: source.model } })))
