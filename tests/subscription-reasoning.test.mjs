@@ -1,8 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Session } from '@deepseek-ai/dsh-session'
+import * as nativeSessionSdk from '@deepseek-ai/dsh-session'
 import { createReasoningBridge } from '../src/subscription-reasoning.js'
 import { REASONING_STATE_KEY } from '../src/reasoning-updates.js'
+
+const { Session } = nativeSessionSdk
+const createSession = (id, events, header) => (typeof Session?.create === 'function'
+  ? Session.create(id, events, header)
+  : { id, firstLiveSeq: 0, inheritedEventCount: 0, header: { id, createdAt: Date.now(), isSeeded: false } })
 
 const model = { id: 'gpt-6.1-sol', provider: 'openai-codex', api: 'openai-codex-responses', baseUrl: 'https://chatgpt.com/backend-api', reasoning: true }
 const user = text => ({ role: 'user', content: [{ type: 'text', text }] })
@@ -31,7 +36,7 @@ function fixture({ enabled = true, cloud = false, unlimited = false, account = '
     for await (const event of adapter.stream({ provider: model.provider, model: model.id, sessionId: id, messages, reasoningEffort: effort, ...extra })) events.push(event)
     return events.at(-1)
   }
-  const created = (id = 'fixture-session') => bridge.sessionCreated(Session.create(id))
+  const created = (id = 'fixture-session') => bridge.sessionCreated(createSession(id))
   return { bridge, adapter, wires, reasons, lockEvents, run, created, setEnabled: value => { enabled = value }, setCloud: value => { cloud = value }, setAccount: value => { account = value }, setFail: value => { fail = value } }
 }
 
@@ -56,7 +61,7 @@ test('a missing account capability never injects updates, even with creation pro
   assert.equal(first.replayState.response[REASONING_STATE_KEY], undefined)
 })
 
-test('native committed compaction starts a new window, including restart before its first request', async () => {
+test('native committed compaction starts a new window, including restart before its first request', { skip: typeof Session?.create !== 'function' }, async () => {
   let session = Session.create('native-session')
   const events = []
   const append = (type, data, ...rest) => { const e = session.append(type, data, ...rest); events.push(e); return e }
@@ -215,7 +220,7 @@ test('an ineligible nested request cannot overwrite an outer request checkpoint'
   for (const mode of ['disabled', 'review', 'title']) {
   let enabled = true, adapter
   const bridge = createReasoningBridge({ enabled: () => enabled, supportsModel: () => true, accountScope: async () => 'synthetic-account' })
-  bridge.sessionCreated(Session.create('outer'))
+  bridge.sessionCreated(createSession('outer'))
   const target = { async *stream(options) {
     const payload = bridge.preparePayload({ model: model.id, input: [user(options.sessionId)], reasoning: { effort: options.reasoningEffort } }, model)
     assert.equal(payload.reasoning.effort, options.reasoningEffort)

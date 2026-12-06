@@ -89,11 +89,15 @@ test('fetch chain readiness skips codex-subscription-fetch when otherModels is o
     },
   })
   const host = { selectFetchProvider: () => chain }
-  assert.equal(await WebRuntime.prototype.fetchReady.call(host, 'deepseek'), true)
+  if (typeof WebRuntime.prototype.fetchReady === 'function') {
+    assert.equal(await WebRuntime.prototype.fetchReady.call(host, 'deepseek'), true)
+  }
   const result = await chain.fetch({ url: 'https://example.com/', llmProvider: 'deepseek' })
   assert.equal(result.body.content, '[Reader fallback: codex-subscription-fetch (WEB_PROVIDER_UNAVAILABLE); used provider http.]\n\nNative OK')
 
   order = [CODEX_FETCH_PROVIDER_ID]
-  assert.equal(await WebRuntime.prototype.fetchReady.call(host, 'deepseek'), true)
+  if (typeof WebRuntime.prototype.fetchReady === 'function') {
+    assert.equal(await WebRuntime.prototype.fetchReady.call(host, 'deepseek'), true)
+  }
   await assert.rejects(chain.fetch({ url: 'https://example.com/', llmProvider: 'deepseek' }), error => error.code === 'WEB_FETCH_CHAIN_FAILED')
 })

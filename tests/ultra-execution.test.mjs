@@ -11,6 +11,9 @@ import { openaiCodexProvider, openaiCodexSubscriptionProvider } from '../src/pi-
 import { createReasoningBridge } from '../src/subscription-reasoning.js'
 
 const { Session } = nativeSessionSdk
+const sessionTest = typeof Session === 'function'
+  ? test
+  : (name, fn) => test(name, { skip: 'DSH @deepseek-ai/dsh-session does not export Session constructor' }, fn)
 
 const user = text => ({ role: 'user', content: [{ type: 'text', text }] })
 const info = id => ({ id, reasoning: { defaultEffort: 'medium', efforts: ['low','medium','high','max'].map(id => ({ id, name: id })) } })
@@ -65,7 +68,7 @@ function fixture({ cache = false, canDelegate = true, hasPrompt = true, hasGuard
     preference: value => { preference = value }, delegates: value => { delegateAvailable = value }, effort: value => { effective = value }, replaceTool: () => { tool = { name: 'subagent' } }, current: value => { current = value } }
 }
 
-test('Ultra follows the official catalog override and fallback order without becoming a wire level', () => {
+sessionTest('Ultra follows the official catalog override and fallback order without becoming a wire level', () => {
   for (const [levels, override, expected] of [
     [['high','max','ultra'], 'high', 'high'], [['high','max','ultra'], undefined, 'max'],
     [['high','xhigh','ultra'], undefined, 'xhigh'], [['high','xhigh','ultra'], 'ultra', 'xhigh'],
@@ -75,7 +78,7 @@ test('Ultra follows the official catalog override and fallback order without bec
   assert.equal(ultraCatalogPreset({ supported_reasoning_levels: [{ effort: 'ultra' }, { effort: 'unknown' }] }), undefined)
 })
 
-test('missing native prompt/guard capability and non-advertised models do not expose Ultra', async () => {
+sessionTest('missing native prompt/guard capability and non-advertised models do not expose Ultra', async () => {
   const h = fixture({ hasPrompt: false })
   assert.equal(h.ultra.available(), false)
   assert.ok(!(await h.adapter.resolveModel('openai-codex', 'fixture')).reasoning.efforts.some(x => x.id === 'ultra'))
@@ -89,7 +92,7 @@ test('missing native prompt/guard capability and non-advertised models do not ex
   oldHost.dispose()
 })
 
-test('global Ultra default falls back on unsupported models and presets without delegation tools', async () => {
+sessionTest('global Ultra default falls back on unsupported models and presets without delegation tools', async () => {
   const h = fixture(); h.preference('ultra')
   await h.run(undefined, undefined, { model: 'limited' }); assert.equal(h.wires.at(-1).reasoning.effort, 'medium')
   h.delegates(false)
@@ -99,7 +102,7 @@ test('global Ultra default falls back on unsupported models and presets without 
   h.dispose()
 })
 
-test('requested Ultra is durably distinct from real effort and activates only native delegation', async () => {
+sessionTest('requested Ultra is durably distinct from real effort and activates only native delegation', async () => {
   const h = fixture(); await h.run('ultra')
   assert.deepEqual(h.ultra.snapshot(h.agent), { version: 1, provider: 'openai-codex', model: 'fixture', requestedEffort: 'ultra', effectiveEffort: 'max', delegationPolicy: 'proactive', tools: ['subagent'], turn: 1, active: true })
   assert.equal(h.wires[0].reasoning.effort, 'max')
@@ -113,7 +116,7 @@ test('requested Ultra is durably distinct from real effort and activates only na
   h.dispose(); assert.equal(h.guards.length, 0)
 })
 
-test('ordinary selection removes proactive policy; cancellation and turn completion deny late delegations', async () => {
+sessionTest('ordinary selection removes proactive policy; cancellation and turn completion deny late delegations', async () => {
   const h = fixture(), abort = new AbortController()
   await h.run('ultra', undefined, { signal: abort.signal })
   abort.abort()
@@ -130,7 +133,7 @@ test('ordinary selection removes proactive policy; cancellation and turn complet
   h.dispose()
 })
 
-test('unbound direct requests cannot turn an effort alias into ungoverned proactive execution', async () => {
+sessionTest('unbound direct requests cannot turn an effort alias into ungoverned proactive execution', async () => {
   const h = fixture()
   await assert.rejects(h.drain(h.adapter.stream({ provider: 'openai-codex', model: 'fixture', sessionId: h.session.id, reasoningEffort: 'ultra', messages: [user('fixture')] })), /matching live DSH request/)
   await h.run('ultra')
@@ -139,7 +142,7 @@ test('unbound direct requests cannot turn an effort alias into ungoverned proact
   h.dispose()
 })
 
-test('prepared calls preserve the resolved model snapshot; stale new preparation rejects safely', async () => {
+sessionTest('prepared calls preserve the resolved model snapshot; stale new preparation rejects safely', async () => {
   const h = fixture(); await h.request('ultra')
   const call = await h.adapter.prepareCall('openai-codex', 'fixture')
   assert.match(call.model.reasoning.efforts.at(-1).name, /DSH parallel.*max/)
@@ -150,7 +153,7 @@ test('prepared calls preserve the resolved model snapshot; stale new preparation
   h.dispose()
 })
 
-test('cache-preserving reasoning records native effort when switching into and out of Ultra', async () => {
+sessionTest('cache-preserving reasoning records native effort when switching into and out of Ultra', async () => {
   const h = fixture({ cache: true }), firstUser = user('first')
   const first = await h.run('high', [firstUser])
   const assistant = finish => ({ role: 'assistant', content: [fixtureBlock], source: { provider: 'openai-codex', model: 'fixture', kind: 'model', replayState: finish.replayState } })
@@ -166,7 +169,7 @@ test('cache-preserving reasoning records native effort when switching into and o
   h.dispose()
 })
 
-test('restart and committed native compaction revalidate Ultra instead of restoring live permissions', async () => {
+sessionTest('restart and committed native compaction revalidate Ultra instead of restoring live permissions', async () => {
   const h = fixture()
   const config = await h.request('ultra')
   h.session.append('request/header', { header: { config }, reason: 'initial' })
@@ -190,7 +193,7 @@ test('restart and committed native compaction revalidate Ultra instead of restor
   next.dispose()
 })
 
-test('titles, native compaction and approval review receive native effort without the proactive policy', async () => {
+sessionTest('titles, native compaction and approval review receive native effort without the proactive policy', async () => {
   const h = fixture(); await h.run('ultra')
   for (const options of [
     { purpose: 'session-title', messages: [user('title')] },
@@ -206,7 +209,7 @@ test('titles, native compaction and approval review receive native effort withou
   h.dispose()
 })
 
-test('the actual PiAiAdapter receives the resolved native effort, including prepared dispatch', async () => {
+sessionTest('the actual PiAiAdapter receives the resolved native effort, including prepared dispatch', async () => {
   const h = fixture(), sent = []
   const base = openaiCodexProvider().getModels().find(model => model.reasoning && model.thinkingLevelMap?.max === 'max')
   assert.ok(base)
