@@ -299,19 +299,19 @@ async function runChromeUiVerification(url) {
 
     // The 5th tab is "Phone & more" where DiagnosticsCard lives.
     const moreTabChecks = await chrome.eval(`(async () => {
-      const diagBtn = [...document.querySelectorAll('.codexSubscriptionDiagnostics button')]
-        .find(el => !el.disabled && /Generate|生成|作成|Generar|Générer|Erstellen|Создать|Gerar/iu.test((el.textContent || '').trim()));
+      const diagBtn = document.querySelector('.codexSubscriptionDiagnostics .codexSubscriptionActions button');
       let healthItems = 0;
-      if (diagBtn) {
+      if (diagBtn && !diagBtn.disabled) {
         diagBtn.click();
-        for (let i = 0; i < 30; i += 1) {
+        for (let i = 0; i < 40; i += 1) {
           healthItems = document.querySelectorAll('.codexSubscriptionHealthItem').length;
           if (healthItems > 0) break;
           await new Promise(r => setTimeout(r, 200));
         }
       }
-      return { healthItems };
+      return { foundButton: Boolean(diagBtn), healthItems };
     })()`)
+    assert.equal(moreTabChecks.foundButton, true, 'Diagnostics Create report button did not render in More tab')
     assert.ok(moreTabChecks.healthItems >= 6, `Expected >=6 Diagnostics Quick Health Summary items, got ${moreTabChecks.healthItems}`)
 
     const pluginsPage = await chrome.eval(`(() => {
