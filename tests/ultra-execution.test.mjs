@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import * as nativeSessionSdk from '@deepseek-ai/dsh-session'
+import { Session, createTestSession } from './helpers/dsh-session-compat.mjs'
 import { PiAiAdapter } from '@deepseek-ai/dsh-llm-pi-ai'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
@@ -10,10 +10,9 @@ import { withDefaultReasoningEffort } from '../src/default-reasoning-effort.js'
 import { openaiCodexProvider, openaiCodexSubscriptionProvider } from '../src/pi-ai-runtime.js'
 import { createReasoningBridge } from '../src/subscription-reasoning.js'
 
-const { Session } = nativeSessionSdk
 const sessionTest = typeof Session === 'function'
   ? test
-  : (name, fn) => test(name, { skip: 'DSH @deepseek-ai/dsh-session does not export Session constructor' }, fn)
+  : (name, fn) => test(name, { skip: 'DSH session SDK does not export Session constructor' }, fn)
 
 const user = text => ({ role: 'user', content: [{ type: 'text', text }] })
 const info = id => ({ id, reasoning: { defaultEffort: 'medium', efforts: ['low','medium','high','max'].map(id => ({ id, name: id })) } })
@@ -23,7 +22,7 @@ const wireModel = { id: 'fixture', provider: 'openai-codex', api: 'openai-codex-
 function fixture({ cache = false, canDelegate = true, hasPrompt = true, hasGuard = true, restored } = {}) {
   const listeners = new Map(), guards = [], wires = []
   let preference = 'auto', current, delegateAvailable = canDelegate, effective = 'max', prompt, tool = { name: 'subagent' }
-  const session = restored ?? new Session('ultra-fixture')
+  const session = restored ?? createTestSession('ultra-fixture')
   const tools = { guard(fn) { guards.push(fn); return () => { const index = guards.indexOf(fn); if (index >= 0) guards.splice(index, 1) } }, get: (name, agent, toolSet) => toolSet ? toolSet.view(agent).get(name) : name === 'subagent' ? tool : undefined }
   if (!hasGuard) delete tools.guard
   const agent = { session, ctx: { tools } }; current = agent
@@ -174,7 +173,7 @@ sessionTest('restart and committed native compaction revalidate Ultra instead of
   const config = await h.request('ultra')
   h.session.append('request/header', { header: { config }, reason: 'initial' })
   const original = h.session.append('user/message', { turn: 0, ...user('original'), id: 'original', source: { kind: 'user' } }, { surfaceOp: 'append' })
-  const restored = new Session(h.session.id, h.session.snapshotEvents(), h.session.header)
+  const restored = createTestSession(h.session.id, h.session.snapshotEvents(), h.session.header)
   h.dispose()
   const next = fixture({ restored })
   assert.equal(restored.requestHeader().config.reasoningEffort, 'ultra')
@@ -235,10 +234,11 @@ if (process.env.DSH_REMOTE_HISTORY_RUNTIME) test('official DSH prompt refresh an
   const nativeExecutor = requireSdk('@deepseek-ai/dsh-tool-executor-native')
   const { createScope } = requireSdk('@deepseek-ai/dsh-scope')
   const nativeSession = requireSdk('@deepseek-ai/dsh-session')
+  const NativeSessionCtor = nativeSession.Session ?? requireSdk('@deepseek-ai/dsh-session-store').Session
   const ctx = new Context()
   const ownedPlugins = []
   for (const plugin of [SessionProjectionRegistry, SystemPrompt, AgentRegistry, ToolRuntime, nativeExecutor]) { const fiber = ctx.plugin(plugin); ownedPlugins.push(fiber); await fiber }
-  const agent = { id: 'ultra-native-fixture', session: new nativeSession.Session('ultra-native-fixture') }, owned = createScope(ctx, agent)
+  const agent = { id: 'ultra-native-fixture', session: new NativeSessionCtor('ultra-native-fixture') }, owned = createScope(ctx, agent)
   agent.ctx = owned.ctx
   let entered = 0, observed
   const definition = { name: 'ultra_fixture_tool', description: 'synthetic native guard test', parameters: {}, output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] }, execute(_args, exec) { entered++; observed = exec.agent; return 'synthetic' } }

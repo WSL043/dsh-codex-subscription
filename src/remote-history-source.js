@@ -19,10 +19,12 @@ export function createRemoteHistorySource({ query, loadModule = createRequire(im
     }
     const session = load('@deepseek-ai/dsh-session')
     if (!session) return undefined
+    const sessionStore = typeof session.foldSurface === 'function' ? session : load('@deepseek-ai/dsh-session-store')
+    const foldSurface = session.foldSurface ?? sessionStore?.foldSurface
     const catalog = load('@deepseek-ai/dsh-session-format-catalog/message-projections')
-    if (typeof session.foldSurface !== 'function' || typeof session.deriveEventMessage !== 'function'
+    if (typeof foldSurface !== 'function' || typeof session.deriveEventMessage !== 'function'
       || !Array.isArray(catalog?.currentSessionMessageProjections)) return undefined
-    sdk = { ...session, projections: catalog.currentSessionMessageProjections }
+    sdk = { ...session, foldSurface, projections: catalog.currentSessionMessageProjections }
     return sdk
   }
   return Object.freeze({

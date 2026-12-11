@@ -1,13 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import * as nativeSessionSdk from '@deepseek-ai/dsh-session'
+import { createTestSession } from './helpers/dsh-session-compat.mjs'
 import { createReasoningBridge } from '../src/subscription-reasoning.js'
 import { REASONING_STATE_KEY } from '../src/reasoning-updates.js'
 
-const { Session } = nativeSessionSdk
-const createSession = (id, events, header) => (typeof Session?.create === 'function'
-  ? Session.create(id, events, header)
-  : { id, firstLiveSeq: 0, inheritedEventCount: 0, header: { id, createdAt: Date.now(), isSeeded: false } })
+const createSession = (id, events, header) => createTestSession(id, events, header)
 
 const model = { id: 'gpt-6.1-sol', provider: 'openai-codex', api: 'openai-codex-responses', baseUrl: 'https://chatgpt.com/backend-api', reasoning: true }
 const user = text => ({ role: 'user', content: [{ type: 'text', text }] })
@@ -61,8 +58,8 @@ test('a missing account capability never injects updates, even with creation pro
   assert.equal(first.replayState.response[REASONING_STATE_KEY], undefined)
 })
 
-test('native committed compaction starts a new window, including restart before its first request', { skip: typeof Session?.create !== 'function' }, async () => {
-  let session = Session.create('native-session')
+test('native committed compaction starts a new window, including restart before its first request', async () => {
+  let session = createSession('native-session')
   const events = []
   const append = (type, data, ...rest) => { const e = session.append(type, data, ...rest); events.push(e); return e }
   const addUser = (text, id) => append('user/message', { ...user(text), id, source: { kind: 'user' } }, { surfaceOp: 'append' })
@@ -84,7 +81,7 @@ test('native committed compaction starts a new window, including restart before 
   const end = append('compaction/end', { compactionId: 'compact-1', turn: null })
   f.bridge.sessionEvent(session, end)
   assert.equal(f.bridge.snapshot().pending, 0)
-  session = Session.create(session.id, events, session.header)
+  session = createSession(session.id, events, session.header)
   const restored = fixture({ resolveSession: native })
   const compacted = await restored.run(session.deriveMessages(), 'high', session.id)
   assert.equal(restored.wires[0].reasoning.effort, 'high')

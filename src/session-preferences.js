@@ -33,8 +33,15 @@ function publish(file, value, { create = false } = {}) {
   try {
     try { writeFileSync(fd, JSON.stringify({ version: 1, ...value }) + '\n'); fsyncSync(fd) }
     finally { closeSync(fd) }
-    if (!create) renameSync(temporary, file)
-    else {
+    if (!create) {
+      for (let attempt = 0; ; attempt += 1) {
+        try { renameSync(temporary, file); break }
+        catch (error) {
+          if (process.platform === 'win32' && (error.code === 'EPERM' || error.code === 'EBUSY') && attempt < 4) continue
+          throw error
+        }
+      }
+    } else {
       try { linkSync(temporary, file) }
       catch (error) { if (error.code !== 'EEXIST') throw error; return read(file) }
     }

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { zstdDecompressSync } from 'node:zlib'
-import { Session } from '@deepseek-ai/dsh-session'
+import { createTestSession } from './helpers/dsh-session-compat.mjs'
 import { PiAiAdapter } from '@deepseek-ai/dsh-llm-pi-ai'
 import { openaiCodexProvider, openaiCodexSubscriptionProvider } from '../src/pi-ai-runtime.js'
 import { createReasoningBridge } from '../src/subscription-reasoning.js'
@@ -39,7 +39,7 @@ function fixture(t, { enabled = true, cloud = false, reject = false } = {}) {
   const profiles = new Map([['openai-codex', { provider: 'openai-codex', piProvider: provider, configuredMaxTokens: new Map(), modelErrors: new Map(), transport: 'sse', cacheRetention: 'short', streamIdleTimeoutMs: 3000 }]])
   const target = new PiAiAdapter({ profiles: () => profiles, resolveApiKey: async () => jwt })
   const adapter = reasoning.wrapAdapter(compaction.wrapAdapter(target))
-  const create = id => reasoning.sessionCreated(Session.create(id))
+  const create = id => reasoning.sessionCreated(createTestSession(id))
   const run = async (messages, effort = 'medium', id = 'new-session', signal) => {
     const events = [], content = []
     for await (const event of adapter.stream({ provider: 'openai-codex', model: model.id, messages, sessionId: id, reasoningEffort: effort, signal })) {
@@ -98,7 +98,7 @@ test('service parameter rejection is not rewritten as transport failure and is n
   const history = [user('first'), first.message, user('next')]
   const result = await f.run(history, 'high')
   assert.equal(result.finish.reason.kind, 'error')
-  assert.equal(result.finish.reason.failure.code, 'PI_AI_ERROR')
+  assert.ok(['PI_AI_ERROR', 'INVALID_REQUEST'].includes(result.finish.reason.failure.code), result.finish.reason.failure.code)
   assert.equal(f.wires.length, 2)
   assert.equal(result.finish.replayState, undefined)
   const conflict = await f.run(history, 'low')

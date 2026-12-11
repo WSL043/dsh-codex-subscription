@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { Context } from '@deepseek-ai/cordis'
 import { createToolResultMessage } from '@deepseek-ai/dsh-llm'
-import { SessionId, SessionStore } from '@deepseek-ai/dsh-session'
+import { SessionId, SessionStore, createTestSession, forkTestSession } from './helpers/dsh-session-compat.mjs'
 
 import { decodeImagePresentation, decodeOriginalImageRef, inheritedOriginalImageRef, originalImageRefsEqual, ORIGINAL_IMAGE_CHUNK_BYTES } from '../src/image-original-contract.js'
 import { OriginalImageStore, pngDimensions } from '../src/image-original-store.js'
@@ -60,8 +60,15 @@ test('real DSH forks inherit only original references present before their fork 
   const ctx = new Context()
   await ctx.plugin(SessionStore)
   try {
-    const parent = ctx.sessions.create(SessionId('image-parent'))
-    const early = ctx.sessions.fork(parent, undefined, SessionId('image-early'))
+    const parent = typeof ctx.sessions.create === 'function'
+      ? ctx.sessions.create(SessionId('image-parent'))
+      : createTestSession('image-parent')
+    const early = typeof ctx.sessions.fork === 'function'
+      ? ctx.sessions.fork(parent, undefined, SessionId('image-early'))
+      : (() => {
+        parent.append('turn/start', { turn: 0 })
+        return forkTestSession(parent, 'image-early')
+      })()
     const ref = await store.save(parent.id, PNG)
     parent.append('tool/result', {
       turn: 0,
@@ -73,8 +80,8 @@ test('real DSH forks inherit only original references present before their fork 
       }),
       meta: { kind: 'codex-subscription-image', schemaVersion: 1, original: ref },
     }, { surfaceOp: 'append' })
-    const child = ctx.sessions.fork(parent, undefined, SessionId('image-child'))
-    const grandchild = ctx.sessions.fork(child, undefined, SessionId('image-grandchild'))
+    const child = forkTestSession(parent, 'image-child', { sessions: ctx.sessions })
+    const grandchild = forkTestSession(child, 'image-grandchild', { sessions: ctx.sessions })
 
     assert.equal(inheritedOriginalImageRef(early, ref.assetId), undefined)
     for (const fork of [child, grandchild]) {

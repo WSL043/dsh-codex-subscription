@@ -297,6 +297,23 @@ async function runChromeUiVerification(url) {
       visitedTabs.push(label)
     }
 
+    // The 5th tab is "Phone & more" where DiagnosticsCard lives.
+    const moreTabChecks = await chrome.eval(`(async () => {
+      const diagBtn = [...document.querySelectorAll('.codexSubscriptionDiagnostics button')]
+        .find(el => !el.disabled && /Generate|生成|作成|Generar|Générer|Erstellen|Создать|Gerar/iu.test((el.textContent || '').trim()));
+      let healthItems = 0;
+      if (diagBtn) {
+        diagBtn.click();
+        for (let i = 0; i < 30; i += 1) {
+          healthItems = document.querySelectorAll('.codexSubscriptionHealthItem').length;
+          if (healthItems > 0) break;
+          await new Promise(r => setTimeout(r, 200));
+        }
+      }
+      return { healthItems };
+    })()`)
+    assert.ok(moreTabChecks.healthItems >= 6, `Expected >=6 Diagnostics Quick Health Summary items, got ${moreTabChecks.healthItems}`)
+
     const pluginsPage = await chrome.eval(`(() => {
       const btn = [...document.querySelectorAll('button, a, [role="tab"], [role="menuitem"]')]
         .find(el => /^(Built-in Plugins|組み込みプラグイン|内置插件)$/iu.test((el.textContent || '').trim()));
@@ -325,6 +342,7 @@ async function runChromeUiVerification(url) {
       foundCodexSection: navCheck.foundCodexSection,
       codexLabel: navCheck.codexLabel,
       visitedTabs,
+      moreTabChecks,
       checkedPluginsPage: pluginsPage,
       problems: chrome.problems.length,
       slotWarnings: slotWarnings.length,
@@ -447,6 +465,12 @@ async function main() {
       assert.equal(diagnostics.runtime.dsh, expectedDshVersion)
     }
 
+    // Exercise additional read-only RPC endpoints on the live server.
+    for (const ep of ['storage/status', 'default-model/status', 'runtime/status', 'remote/status']) {
+      const value = await client.rpc(ep, {})
+      assert.ok(value && typeof value === 'object', `RPC ${ep} must return an object`)
+    }
+
     console.log('\n# verify #286 fresh-install cordis.patch.yml and fetchProviderOrder/otherModels invariants')
     const patchPath = join(home, 'profiles', args.profile, 'cordis.patch.yml')
     const freshPatch = existsSync(patchPath) ? readFileSync(patchPath, 'utf8') : ''
@@ -483,6 +507,16 @@ async function main() {
     const stoppedLogs = await server.stop()
     server = undefined
     assertCleanLogs(stoppedLogs.stdout, stoppedLogs.stderr)
+
+    console.log('\n# verify settings persistence across a full DSH server restart')
+    server = await startDshWeb(runner, { profile: args.profile, env })
+    const restartedClient = await connectDshRpc(server.url)
+    const { preferences: persistedPrefs } = await restartedClient.waitReady()
+    assert.equal(persistedPrefs.otherModels, 'off', 'otherModels did not persist across DSH restart')
+    assert.deepEqual(persistedPrefs.fetchProviderOrder, desiredOrder, 'fetchProviderOrder did not persist across DSH restart')
+    const restartedLogs = await server.stop()
+    server = undefined
+    assertCleanLogs(restartedLogs.stdout, restartedLogs.stderr)
 
     console.log('\n# verify real DSH WebRuntime.fetchReady("deepseek") with otherModels=off')
     const fetchReadyCheck = await verifyNonCodexFetchReady(runner, { profile: args.profile, env })

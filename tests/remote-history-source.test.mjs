@@ -8,18 +8,40 @@ import { createRemoteHistorySource } from '../src/remote-history-source.js'
 // select that host's SDK tree without opening credentials or private logs.
 const runtime = process.env.DSH_REMOTE_HISTORY_RUNTIME
 const requireSdk = runtime ? createRequire(resolve(runtime, 'package.json')) : createRequire(import.meta.url)
-const native = requireSdk('@deepseek-ai/dsh-session')
+const nativeSession = requireSdk('@deepseek-ai/dsh-session')
+let nativeStore, nativeData
+if (typeof nativeSession.Session?.create !== 'function' || typeof nativeSession.foldSurface !== 'function') {
+  try { nativeStore = requireSdk('@deepseek-ai/dsh-session-store') } catch {}
+  try { nativeData = requireSdk('@deepseek-ai/dsh-session-data') } catch {}
+}
+const native = {
+  ...nativeSession,
+  Session: nativeSession.Session ?? nativeStore?.Session,
+  foldSurface: nativeSession.foldSurface ?? nativeStore?.foldSurface,
+}
 let catalog
 try { catalog = requireSdk('@deepseek-ai/dsh-session-format-catalog/message-projections') }
 catch (error) { if (runtime || !['MODULE_NOT_FOUND', 'ERR_PACKAGE_PATH_NOT_EXPORTED'].includes(error.code)) throw error }
-const hasNativeSession = typeof native.Session?.create === 'function' && typeof native.foldSurface === 'function'
+const hasNativeSession = (typeof native.Session?.create === 'function' || (typeof native.Session?.fromData === 'function' && typeof nativeData?.ArraySessionData === 'function'))
+  && typeof native.foldSurface === 'function'
 const sessionTest = hasNativeSession
   ? test
-  : (name, fn) => test(name, { skip: 'DSH @deepseek-ai/dsh-session does not export legacy Session/foldSurface' }, fn)
+  : (name, fn) => test(name, { skip: 'DSH session SDK does not export Session/foldSurface' }, fn)
 const user = (id, text, source = { kind: 'user' }) => ({ id, role: 'user', source, content: [{ type: 'text', text }] })
 function fixture(projections = []) {
   const id = 'remote-history-fixture'
-  const session = native.Session.create(id, undefined, { ...native.Session.create(id).header, cwd: resolve('history-fixture') }, undefined, projections)
+  const session = typeof native.Session?.create === 'function'
+    ? native.Session.create(id, undefined, { ...native.Session.create(id).header, cwd: resolve('history-fixture') }, undefined, projections)
+    : native.Session.fromData(
+      new nativeData.ArraySessionData(nativeSession.checkSessionLog(
+        nativeSession.SessionId(id),
+        nativeSession.buildSessionHeader(nativeSession.SessionId(id), { cwd: resolve('history-fixture') }),
+        undefined,
+        undefined,
+        'snapshot',
+      )),
+      { mode: 'create', projections },
+    )
   const events = []
   const append = (...args) => { const event = session.append(...args); events.push(event); return event }
   return { id, session, events, append }

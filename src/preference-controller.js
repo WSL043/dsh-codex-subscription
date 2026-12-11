@@ -203,7 +203,6 @@ export function createPreferenceController(rpc) {
         composerModelPicker: normalizeComposerModelPicker(value?.composerModelPicker),
         [SPEED_SHORTCUT_FIELD]: normalizeSpeedShortcut(value?.[SPEED_SHORTCUT_FIELD]),
         otherModels: value?.otherModels === 'off' ? 'off' : 'on',
-      otherModels: value?.otherModels === 'off' ? 'off' : 'on',
         compactionMode: value?.compactionMode === 'cloud' ? 'cloud' : 'dsh',
         reasoningCache: normalizeReasoningCache(value?.reasoningCache),
         [DEFAULT_REASONING_EFFORT_FIELD]: normalizeDefaultReasoningEffort(value?.[DEFAULT_REASONING_EFFORT_FIELD]),

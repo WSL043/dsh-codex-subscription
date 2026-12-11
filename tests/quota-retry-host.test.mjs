@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { Session } from '@deepseek-ai/dsh-session'
+import { createTestSession } from './helpers/dsh-session-compat.mjs'
 import { createCodexQuotaRetryHandler } from '../src/quota-retry.js'
 
 const NOW_MS = 1_000_000
 
 function openAgent(id) {
-  const session = Session.create(id)
+  const session = createTestSession(id)
   session.append('turn/start', { turn: 1 })
   session.append('step/start', { turn: 1, step: 1 })
   session.append('request/header', {
