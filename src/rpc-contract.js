@@ -1,6 +1,7 @@
 export const CHANNEL = '/codex-subscription'
 export const RPC_ENDPOINTS = Object.freeze([
   'status', 'login/start', 'login/status', 'login/submit', 'login/cancel', 'logout',
+  'api-key/status', 'api-key/save', 'api-key/delete',
   'account/select', 'account/remove', 'usage', 'usage/accounts', 'usage/history', 'usage/profile', 'diagnostics',
   'preferences/status', 'preferences/models', 'preferences/update',
   'default-model/status', 'default-model/select', 'default-model/reset',

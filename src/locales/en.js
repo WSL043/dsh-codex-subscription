@@ -17,6 +17,18 @@ export const connectorAccountEnglish = {
 }
 
 export const en = {
+  "apiKeyHint": "The OpenAI API is billed separately from your ChatGPT subscription. After saving, select an OpenAI API model in the model picker.",
+  "apiKeyLogin": "API Key",
+  "apiKeyLabel": "OpenAI API Key",
+  "apiKeySave": "Save API Key",
+  "apiKeyDelete": "Delete API Key",
+  "apiKeyDeleteConfirm": "Confirm API Key deletion",
+  "apiKeyLoading": "Reading API Key status…",
+  "apiKeyConfigured": "API Key saved (separate from subscription accounts)",
+  "apiKeyNotConfigured": "No API Key saved",
+  "apiKeyStatusFailed": "Could not read API Key status. Try again.",
+  "apiKeySaveFailed": "Could not save API Key. Check the key or try again later.",
+  "apiKeyDeleteFailed": "Could not delete API Key. Try again.",
   "speedFollowDefault": "Follow default",
   "fetchOrderReloadRequired": "A conflicting or partially completed save left these settings out of sync. Reload and verify them before editing again.",
   "fetchOrderHint": "Try sources in order and stop on success; unlisted sources are never used. Some sources may charge fees. Cancellation or permission denial ends the entire chain.",

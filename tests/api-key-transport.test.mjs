@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { apiKeyProvider } from '../src/openai-api-key.js'
+
+// Exercise the installed pi-ai implementation down to its HTTP boundary, not a
+// fake provider. The injected fetch never touches a socket or a real project.
+test('API provider sends native Responses tool schemas and parses a streamed tool call', async () => {
+  const provider = apiKeyProvider(() => ({}), () => undefined)
+  const model = provider.getModels().find(candidate => candidate.id === 'gpt-5')
+  assert.ok(model)
+  const item = { type: 'function_call', id: 'fc_fixture', call_id: 'call_fixture', name: 'current_time', arguments: '' }
+  const events = [
+    { type: 'response.output_item.added', output_index: 0, item },
+    { type: 'response.function_call_arguments.delta', output_index: 0, delta: '{}' },
+    { type: 'response.output_item.done', output_index: 0, item: { ...item, arguments: '{}' } },
+    { type: 'response.completed', response: { id: 'resp_fixture', status: 'completed' } },
+  ]
+  let requests = 0
+  const fetch = async (input, init) => {
+    const request = new Request(input, init)
+    requests++
+    assert.equal(request.url, 'https://api.openai.com/v1/responses')
+    assert.equal(request.headers.get('Authorization'), 'Bearer fixture')
+    assert.equal(request.headers.has('ChatGPT-Account-Id'), false)
+    const body = await request.json()
+    assert.equal(body.stream, true)
+    assert.equal(body.model, model.id)
+    assert.equal(body.tools[0].name, 'current_time')
+    return new Response(events.map(event => `data: ${JSON.stringify(event)}\n\n`).join(''), { headers: { 'Content-Type': 'text/event-stream' } })
+  }
+  const message = await provider.streamSimple(model, {
+    messages: [{ role: 'user', content: 'What time is it?', timestamp: 1 }],
+    tools: [{ name: 'current_time', description: 'Read the time', parameters: { type: 'object', properties: {} } }],
+  }, { apiKey: 'fixture', fetch, maxRetries: 0 }).result()
+  assert.equal(requests, 1)
+  assert.equal(message.stopReason, 'toolUse', message.errorMessage)
+  assert.equal(message.content[0].type, 'toolCall')
+  assert.equal(message.content[0].name, 'current_time')
+  assert.deepEqual(message.content[0].arguments, {})
+})

@@ -358,7 +358,9 @@ test('image execution uses the owning session provider even without a current in
   const exec = { agent: { id: 'owned' }, callId: 'guard', signal: new AbortController().signal }
   await assert.rejects(image.execute({ prompt: 'test' }, exec), /other models/)
   provider = undefined
-  await assert.rejects(image.execute({ prompt: 'test' }, exec), /other models/)
+  await assert.rejects(image.execute({ prompt: 'test' }, exec), /provider missing or changed/)
+  provider = 'openai-api-key'
+  await assert.rejects(image.execute({ prompt: 'test' }, exec), /No OpenAI API key configured/)
   provider = 'openai-codex'
   await assert.rejects(image.execute({ prompt: 'test' }, exec), /not signed in/)
   live = false
@@ -538,7 +540,7 @@ test('plugin activates without the web connection service in Headless mode', asy
 
   assert.doesNotThrow(() => applyPlugin(host.ctx, host.config))
   await host.settleEffects()
-  assert.deepEqual(host.registered.map(item => item.providers), [['openai-codex']])
+  assert.deepEqual(host.registered.flatMap(item => item.providers).sort(), ['openai-api-key', 'openai-codex'])
   assert.equal(host.handled.length, 0)
 })
 
@@ -547,7 +549,7 @@ test('a credential read failure does not prevent adapter registration', async ()
   host.ctx.credentials.resolve = async () => { throw new Error('credential store unavailable') }
   applyPlugin(host.ctx, host.config)
   await host.settleEffects()
-  assert.deepEqual(host.registered.map(item => item.providers), [['openai-codex']])
+  assert.deepEqual(host.registered.flatMap(item => item.providers).sort(), ['openai-api-key', 'openai-codex'])
 })
 
 test('adapter is registered immediately and disposal cannot wait for or register after a stuck vault read', async () => {
@@ -556,15 +558,33 @@ test('adapter is registered immediately and disposal cannot wait for or register
   const vault = new Promise(resolve => { release = resolve })
   host.ctx.credentials.resolve = () => vault
   applyPlugin(host.ctx, host.config)
-  assert.equal(host.registered.length, 1, 'no provider-missing startup window')
+  assert.equal(host.registered.length, 2, 'no provider-missing startup window')
   await new Promise(resolve => setImmediate(resolve))
   const result = host.disposers.get('codex-subscription: official model catalog')()
   assert.equal(result, undefined, 'disposal does not await asynchronous initialization')
   assert.equal(host.disposedAdapters.length, 1)
-  await assert.rejects(host.registered[0].adapter.resolveModel('openai-codex', 'gpt-6-luna'), error => error.name === 'AbortError')
+  await assert.rejects(host.registered.find(item => item.providers.includes('openai-codex')).adapter.resolveModel('openai-codex', 'gpt-6-luna'), error => error.name === 'AbortError')
   release(undefined)
   await new Promise(resolve => setImmediate(resolve))
-  assert.equal(host.registered.length, 1, 'late initialization cannot register an adapter again')
+  assert.equal(host.registered.length, 2, 'late initialization cannot register an adapter again')
+})
+
+test('API key RPC changes only the separate API model route, including after removal', async () => {
+  const host = fakeContext()
+  applyPlugin(host.ctx, host.config)
+  await host.settleEffects()
+  const provider = 'openai-api-key'
+  const adapter = host.registered.find(item => item.providers.includes(provider)).adapter
+  const request = (name, payload = {}) => host.request(name, payload, new AbortController().signal)
+  const subscription = await request('status')
+  assert.deepEqual(await adapter.listModels(provider), [])
+  assert.deepEqual(await request('api-key/status'), { ok: true, value: { configured: false, provider } })
+  assert.deepEqual(await request('api-key/save', { apiKey: 'fixture' }), { ok: true, value: { configured: true, provider } })
+  assert.ok((await adapter.listModels(provider)).length > 0)
+  assert.deepEqual(await request('status'), subscription)
+  assert.deepEqual(await request('api-key/delete'), { ok: true, value: { configured: false, provider } })
+  assert.deepEqual(await adapter.listModels(provider), [])
+  assert.deepEqual(await request('status'), subscription)
 })
 
 test('signed out, the account advertises no models and model metadata needs no credentials', async () => {
@@ -574,7 +594,7 @@ test('signed out, the account advertises no models and model metadata needs no c
   // DSH 0.2.1-alpha.3 and later resolve the route's key while listing models, so signed out must answer
   // "no credential" (an empty list) rather than an authorization failure.
   host.ctx.credentials.resolve = async () => undefined
-  const adapter = host.registered[0].adapter
+  const adapter = host.registered.find(item => item.providers.includes('openai-codex')).adapter
   assert.deepEqual(await adapter.listModels('openai-codex'), [], 'no bundled list stands in for the account catalog')
   await assert.rejects(adapter.resolveModel('openai-codex', 'gpt-5.5'))
 })
@@ -583,7 +603,7 @@ test('hiding a model only changes the saved display list, not what the adapter a
   const host = fakeContext()
   applyPlugin(host.ctx, host.config)
   await host.settleEffects()
-  const adapter = host.registered[0].adapter
+  const adapter = host.registered.find(item => item.providers.includes('openai-codex')).adapter
   const signal = new AbortController().signal
   const updated = await host.request('preferences/update', { [DISABLED_MODELS_FIELD]: ['gpt-5.5'] }, signal)
   assert.equal(updated.ok, true)
@@ -612,7 +632,7 @@ test('the registered image profile produces a finite native request budget', asy
   const host = fakeContext()
   applyPlugin(host.ctx, host.config)
   await host.settleEffects()
-  const profile = host.registered[0].adapter.current().profiles.get('openai-codex')
+  const profile = host.registered.find(item => item.providers.includes('openai-codex')).adapter.current().profiles.get('openai-codex')
   const provider = openaiCodexProvider()
   const model = provider.getModels().find(model => model.input.includes('image'))
   assert.ok(model)
@@ -635,8 +655,8 @@ test('plugin registers one Codex route, subscription image tool, and DSH-trusted
   await host.settleEffects()
 
   assert.equal('CODEX_PROVIDER_POLICY' in plugin, false, 'do not replace the removed boundary with cosmetic metadata')
-  assert.deepEqual(host.registered.map(item => item.providers), [['openai-codex']])
-  const profile = host.registered[0].adapter.current().profiles.get('openai-codex')
+  assert.deepEqual(host.registered.flatMap(item => item.providers).sort(), ['openai-api-key', 'openai-codex'])
+  const profile = host.registered.find(item => item.providers.includes('openai-codex')).adapter.current().profiles.get('openai-codex')
   assert.equal(profile.streamIdleTimeoutMs, 10 * 60 * 1000)
   assert.deepEqual({
     maxRequestImageBytes: profile.maxRequestImageBytes,
@@ -659,8 +679,8 @@ test('plugin registers one Codex route, subscription image tool, and DSH-trusted
   // (prepended) and the quota-reset wait.
   assert.equal(host.listeners.filter(listener => listener.event === 'agent/request').length, 1)
   assert.equal(host.listeners.filter(listener => listener.event === 'agent/request-error').length, 2)
-  assert.equal(host.registered[0].adapter.providerRetryPolicy(), undefined)
-  const models = await host.registered[0].adapter.listModels('openai-codex')
+  assert.equal(host.registered.find(item => item.providers.includes('openai-codex')).adapter.providerRetryPolicy(), undefined)
+  const models = await host.registered.find(item => item.providers.includes('openai-codex')).adapter.listModels('openai-codex')
   assert.deepEqual(models, [], 'signed out there is no account catalog to advertise')
   assert.equal(host.handled.length, RPC_ENDPOINTS.length)
   assert.equal(host.handled[0].path, '/api/codex-subscription/status')
@@ -767,9 +787,9 @@ test('plugin registers one Codex route, subscription image tool, and DSH-trusted
     ok: true,
     value: { disabledModels: [], autoQuotaRetry: false, accountFailover: false, compactionMode: 'dsh', reasoningCache: 'on', defaultReasoningEffort: 'auto', connectionMode: 'sse', connectors: 'off', connectorAccount: '', reviewModel: 'session', remoteControl: 'off', composerPredictions: 'off', composerModelPicker: 'auto', otherModels: 'on', subagentBackend: 'dsh', subagentDefaultModel: '', subagentDefaultEffort: 'auto', subagentModels: [], subagentBackendAvailable: false, subagentRuntimeInstalled: preferenceStatus.value.subagentRuntimeInstalled, ...IMAGE_FEATURE_DEFAULTS, reasoningSummary: 'auto', voiceCall: 'off', voiceVoice: 'cove', voiceLanguage: 'auto', retryPolicy: 'default', imageModel: 'gpt-image-2', imageQuality: 'auto', quickQuotaMode: QUICK_QUOTA_MODE_BAR, searchProvider: 'dsh', fetchProvider: 'dsh', fetchRoutingAvailable: true, ...fetchOrderStatus, speedMode: SPEED_MODE_FAST, speedShortcut: 'off', customInstructions: '', outputVerbosity: OUTPUT_VERBOSITY_DEFAULT, inputImageDetail: 'high', streamIdleTimeoutMinutes: 5, contextMode: CONTEXT_MODE_EXTENDED, customContextWindow: 500_000, customContextGpt54: 1_000_000, customContextGpt54Mini: 400_000, customContextGpt55: 272_000, customContextGpt56: 872_000, customContextGpt6Astra: 272_000, contextModels: activeContextModels, availableModels: preferenceStatus.value.availableModels, verbosityModels, fastModels: preferenceStatus.value.fastModels, ultrafastModels: preferenceStatus.value.ultrafastModels, ultraModels: preferenceStatus.value.ultraModels, catalogStatus: preferenceStatus.value.catalogStatus, customContextModels: {}, searchMode: 'live', searchDomains: [], quotaAlerts: 'important', quotaShortThreshold: 20, quotaLongThreshold: 20, writable: true },
   })
-  assert.equal(host.registered[0].adapter.current().profiles.get('openai-codex').streamIdleTimeoutMs, 5 * 60 * 1000)
+  assert.equal(host.registered.find(item => item.providers.includes('openai-codex')).adapter.current().profiles.get('openai-codex').streamIdleTimeoutMs, 5 * 60 * 1000)
   await host.request('preferences/update', { [STREAM_IDLE_TIMEOUT_MINUTES_FIELD]: 10 }, signal)
-  assert.equal(host.registered[0].adapter.current().profiles.get('openai-codex').streamIdleTimeoutMs, 10 * 60 * 1000)
+  assert.equal(host.registered.find(item => item.providers.includes('openai-codex')).adapter.current().profiles.get('openai-codex').streamIdleTimeoutMs, 10 * 60 * 1000)
   const downstream = { kind: 'downstream' }
   const requestErrorListener = host.listeners.find(listener => listener.event === 'agent/request-error').listener
   assert.equal(await requestErrorListener({

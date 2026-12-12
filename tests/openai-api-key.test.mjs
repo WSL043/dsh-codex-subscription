@@ -1,0 +1,54 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { apiKeyProvider, API_KEY_PROVIDER, createApiKeyAccess } from '../src/openai-api-key.js'
+
+test('API key RPC stores, rotates and removes only its own credential record, without echoing it', async () => {
+  const records = new Map([['codex-subscription/accounts', { kind: 'grant', payload: { untouched: true } }]])
+  let changes = 0
+  const access = createApiKeyAccess({
+    readRecord: id => records.get(id), modifyRecord: async (id, f) => records.set(id, await f(records.get(id))), deleteRecord: id => records.delete(id),
+  }, () => { changes++ })
+  const status = configured => ({ ok: true, value: { provider: API_KEY_PROVIDER, configured } })
+  assert.deepEqual(await access.rpc('api-key/status'), status(false))
+  await assert.rejects(access.resolve(), { code: 'MISSING_CREDENTIAL' })
+  for (const apiKey of ['', null, 'two\nlines', 'x'.repeat(4097)]) assert.equal((await access.rpc('api-key/save', { apiKey })).error.code, 'invalid-input')
+  for (const apiKey of ['first-test-value', 'rotated-test-value']) {
+    assert.deepEqual(await access.rpc('api-key/save', { apiKey }), status(true))
+    assert.deepEqual(await access.rpc('api-key/status'), status(true))
+    assert.equal(await access.resolve(), apiKey)
+  }
+  assert.deepEqual(await access.rpc('api-key/delete'), status(false))
+  await assert.rejects(access.resolve(), { code: 'MISSING_CREDENTIAL' })
+  assert.deepEqual([...records.keys()], ['codex-subscription/accounts'])
+  assert.equal(changes, 3)
+  const broken = createApiKeyAccess({ readRecord() { throw Error('private failure detail') } })
+  assert.doesNotMatch(JSON.stringify(await broken.rpc('api-key/status')), /private failure detail/)
+})
+
+test('native Responses catalog and HTTP dispatch use only the platform URL, key and compatible preferences', async () => {
+  const route = apiKeyProvider(() => ({ customInstructions: 'Answer briefly', outputVerbosity: 'high', reasoningSummary: 'concise', speedMode: 'ultrafast' }), () => ({ outputVerbosity: 'low' }))
+  const models = route.getModels()
+  assert.ok(models.length > 0)
+  assert.ok(models.every(model => model.provider === API_KEY_PROVIDER && model.api === 'openai-responses'))
+  assert.deepEqual(route.getAllModels(), models)
+  assert.equal(route.auth.oauth, undefined)
+  const model = models.find(model => model.id === 'gpt-5')
+  let captured
+  const stream = route.streamSimple(model, { messages: [{ role: 'user', content: 'Hello', timestamp: 1 }] }, {
+    apiKey: 'fixture', reasoning: 'low', fetch: async (url, init) => {
+      captured = { url: String(url), headers: new Headers(init.headers), body: JSON.parse(init.body) }
+      return new Response(JSON.stringify({ error: { message: 'test denial' } }), { status: 403, headers: { 'content-type': 'application/json' } })
+    },
+  })
+  const failure = await stream.result()
+  assert.equal(failure.stopReason, 'error')
+  assert.match(failure.errorMessage, /403/)
+  assert.doesNotMatch(failure.errorMessage, /test denial/)
+  assert.equal(captured.url, 'https://api.openai.com/v1/responses')
+  assert.equal(captured.headers.get('authorization'), 'Bearer fixture')
+  assert.equal(captured.headers.has('chatgpt-account-id'), false)
+  assert.match(captured.body.instructions, /Answer briefly/)
+  assert.equal(captured.body.text.verbosity, 'low')
+  assert.equal(captured.body.reasoning.summary, 'concise')
+  assert.equal(captured.body.service_tier, undefined)
+})

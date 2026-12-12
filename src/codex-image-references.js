@@ -121,7 +121,8 @@ export function localReadReferences(messages) {
   return paths
 }
 
-export async function editImages(values, attachments, signal, messages) {
+/** Share reference validation; multipart uploads need bytes rather than subscription data URLs. */
+export async function editImages(values, attachments, signal, messages, multipart = false) {
   if (!Array.isArray(values) || values.length === 0 || values.length > MAX_REFERENCE_IMAGES) {
     throw new Error(`referenceImages must contain between 1 and ${MAX_REFERENCE_IMAGES} images; omit it to generate a new image`)
   }
@@ -154,7 +155,7 @@ export async function editImages(values, attachments, signal, messages) {
     if (totalBytes > attachments.imageLimits.maxMessageImageBytes) {
       throw new Error('referenceImages exceed the DSH message image limit')
     }
-    images.push({
+    images.push(multipart ? stored : {
       image_url: `data:${stored.ref.mediaType};base64,${Buffer.from(stored.data).toString('base64')}`,
     })
   }

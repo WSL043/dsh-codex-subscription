@@ -22,11 +22,57 @@ export function AccountEmail({ candidate, fallback, t, emailVisible, onClick }) 
 
 const signedInIds = account => account?.authenticated === true ? (account.accounts ?? []).map(candidate => candidate.id).filter(id => typeof id === 'string') : []
 
+// API credentials are independent of subscription accounts; status never contains the key.
+export function ApiKeyAccount({ rpc, t, editing, setEditing, onSaved = () => {} }) {
+  const [status, setStatus] = useState()
+  const [key, setKey] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState()
+  const [confirm, setConfirm] = useState(false)
+  const call = (endpoint, payload = {}) => recoveryCall(rpc, endpoint, payload)
+  const refresh = () => {
+    setBusy(true); setError(undefined)
+    void call('api-key/status').then(setStatus).catch(() => setError(t('apiKeyStatusFailed'))).finally(() => setBusy(false))
+  }
+  useEffect(() => { refresh() }, [rpc])
+  useEffect(() => { if (!editing) setKey('') }, [editing])
+  const save = event => {
+    event.preventDefault()
+    const apiKey = key.trim()
+    if (!apiKey || busy) return
+    setBusy(true); setError(undefined)
+    // Clear the input immediately; never display an RPC error that may contain secrets.
+    setKey('')
+    void call('api-key/save', { apiKey }).then(next => { setStatus(next); setEditing(false); onSaved() })
+      .catch(() => setError(t('apiKeySaveFailed'))).finally(() => setBusy(false))
+  }
+  const remove = () => {
+    if (!confirm) { setConfirm(true); return }
+    setBusy(true); setError(undefined)
+    void call('api-key/delete').then(next => { setStatus(next); setConfirm(false); setEditing(false); setKey('') })
+      .catch(() => setError(t('apiKeyDeleteFailed'))).finally(() => setBusy(false))
+  }
+  return <div className="codexSubscriptionFlow">
+    {status !== undefined || !error ? <p role="status">{status === undefined ? t('apiKeyLoading') : t(status.configured ? 'apiKeyConfigured' : 'apiKeyNotConfigured')}</p> : null}
+    {error ? <p className="codexSubscriptionError" role="alert">{error}</p> : null}
+    {status === undefined && !busy ? <Button type="button" variant="outline" onClick={refresh}>{t('accountRetry')}</Button> : null}
+    {editing ? <form onSubmit={save}>
+      <p>{t('apiKeyHint')}</p>
+      <label>{t('apiKeyLabel')}<Input className="codexSubscriptionInput" type="password" value={key} onChange={event => setKey(event.currentTarget.value)} autoComplete="off" spellCheck={false} /></label>
+      <div className="codexSubscriptionActions"><Button type="submit" variant="primary" disabled={busy || !key.trim()}>{t('apiKeySave')}</Button><Button type="button" variant="outline" disabled={busy} onClick={() => { setKey(''); setEditing(false); setError(undefined) }}>{t('cancel')}</Button></div>
+    </form> : <div className="codexSubscriptionActions">
+      {status?.configured ? <Button type="button" variant="outline" disabled={busy} onClick={remove}>{t(confirm ? 'apiKeyDeleteConfirm' : 'apiKeyDelete')}</Button> : null}
+      {confirm ? <Button type="button" variant="outline" disabled={busy} onClick={() => setConfirm(false)}>{t('cancel')}</Button> : null}
+    </div>}
+  </div>
+}
+
 export function AccountCard({ rpc, t, account, setAccount, onSignedOut, active = true, revision }) {
   const [flow, setFlow] = useState()
   const flowGeneration = useRef(0)
   const [manualCode, setManualCode] = useState('')
   const [adding, setAdding] = useState(false)
+  const [apiKeyEditing, setApiKeyEditing] = useState(false)
   const [renewId, setRenewId] = useState()
   const accountFlow = adding || renewId !== undefined
   const [removeId, setRemoveId] = useState()
@@ -84,6 +130,7 @@ export function AccountCard({ rpc, t, account, setAccount, onSignedOut, active =
   }, [flow?.id, flow?.phase, accountFlow, busy])
 
   const begin = (method, target = adding ? { label: `Account ${accounts.length + 1}` } : {}) => {
+    setApiKeyEditing(false)
     flowGeneration.current += 1
     setFlow(undefined); setBusy(true); setError(undefined)
     void call('login/start', { method, openExternal: true, ...target }).then(setFlow)
@@ -159,12 +206,12 @@ export function AccountCard({ rpc, t, account, setAccount, onSignedOut, active =
   return <div className="codexSubscriptionCard">
     <div className="codexSubscriptionAccountRow">
       <div className="codexSubscriptionStatus" role="status">{accountReady ? signedIn ? t('savedAccounts') : t('disconnected') : t('accountLoading')}</div>
-      <div className="codexSubscriptionActions">{signedIn ? <><Button type="button" variant="outline" disabled={busy || loginVisible} onClick={() => { setFlow(undefined); setError(undefined); setRenewId(undefined); setAdding(true) }}>{t('addAccount')}</Button>{confirmSignOut ? <><Button type="button" variant="outline" disabled={busy} onClick={logout}>{t('signOutConfirm')}</Button><Button type="button" variant="outline" onClick={() => setConfirmSignOut(false)}>{t('removeCancel')}</Button></> : <Button type="button" variant="outline" disabled={busy || loginVisible} onClick={() => setConfirmSignOut(true)}>{t(accounts.length > 1 ? 'signOutAll' : 'logout')}</Button>}</> : accountReady && (flow === undefined || ['failed', 'cancelled'].includes(flow.phase)) ? <><Button type="button" variant="primary" disabled={busy} onClick={() => begin('browser')}>{t('browserLogin')}</Button><Button type="button" variant="outline" disabled={busy} onClick={() => begin('device_code')}>{t('deviceLogin')}</Button></> : null}</div>
+      <div className="codexSubscriptionActions">{signedIn ? <><Button type="button" variant="outline" disabled={busy || loginVisible || apiKeyEditing} onClick={() => { setFlow(undefined); setError(undefined); setRenewId(undefined); setAdding(true) }}>{t('addAccount')}</Button>{confirmSignOut ? <><Button type="button" variant="outline" disabled={busy} onClick={logout}>{t('signOutConfirm')}</Button><Button type="button" variant="outline" onClick={() => setConfirmSignOut(false)}>{t('removeCancel')}</Button></> : <Button type="button" variant="outline" disabled={busy || loginVisible} onClick={() => setConfirmSignOut(true)}>{t(accounts.length > 1 ? 'signOutAll' : 'logout')}</Button>}</> : accountReady && !apiKeyEditing && (flow === undefined || ['failed', 'cancelled'].includes(flow.phase)) ? <><Button type="button" variant="primary" disabled={busy} onClick={() => begin('browser')}>{t('browserLogin')}</Button><Button type="button" variant="outline" disabled={busy} onClick={() => begin('device_code')}>{t('deviceLogin')}</Button><Button type="button" variant="outline" disabled={busy} onClick={() => setApiKeyEditing(true)}>{t('apiKeyLogin')}</Button></> : null}</div>
     </div>
     {signedIn && accounts.length > 0 ? <div className="codexSubscriptionAccounts">
       {accounts.map(candidate => {
         const entry = quotas.entries[candidate.id]
-        const disabled = busy || loginVisible
+        const disabled = busy || loginVisible || apiKeyEditing
         return <div key={candidate.id}>
           <div className="codexSubscriptionAccount" data-active={candidate.active}>
             <div className="codexSubscriptionAccountMain">
@@ -186,8 +233,9 @@ export function AccountCard({ rpc, t, account, setAccount, onSignedOut, active =
         </div>
       })}
     </div> : null}
-    {signedIn && adding && !loginVisible ? <div className="codexSubscriptionFlow"><div className="codexSubscriptionActions"><Button type="button" variant="primary" disabled={busy} onClick={() => begin('browser')}>{t('browserLogin')}</Button><Button type="button" variant="outline" disabled={busy} onClick={() => begin('device_code')}>{t('deviceLogin')}</Button><Button type="button" variant="outline" disabled={busy} onClick={() => { setAdding(false); setRenewId(undefined); setFlow(undefined); setError(undefined) }}>{t('cancel')}</Button></div></div> : null}
+    {signedIn && adding && !loginVisible && !apiKeyEditing ? <div className="codexSubscriptionFlow"><div className="codexSubscriptionActions"><Button type="button" variant="primary" disabled={busy} onClick={() => begin('browser')}>{t('browserLogin')}</Button><Button type="button" variant="outline" disabled={busy} onClick={() => begin('device_code')}>{t('deviceLogin')}</Button><Button type="button" variant="outline" disabled={busy} onClick={() => setApiKeyEditing(true)}>{t('apiKeyLogin')}</Button><Button type="button" variant="outline" disabled={busy} onClick={() => { setApiKeyEditing(false); setAdding(false); setRenewId(undefined); setFlow(undefined); setError(undefined) }}>{t('cancel')}</Button></div></div> : null}
     {renewId === undefined ? loginContent : null}
+    <ApiKeyAccount rpc={rpc} t={t} editing={apiKeyEditing} setEditing={setApiKeyEditing} onSaved={() => setAdding(false)} />
   </div>
 }
 

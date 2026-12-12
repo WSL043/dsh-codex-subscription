@@ -15,6 +15,10 @@ Install the candidate package in official DSH Desktop for UI and slot changes. R
 
 Verify affected model responses, audio capture and playback, or account validity through the corresponding live operation.
 
+For API-key sign-in changes, start with an isolated profile with no subscription. Check that browser login and device code still appear next to **API Key**. Open the API form and cancel once without saving. Save a test project key, reopen Settings and check that status does not reveal the key. Select the API provider in the host picker, then verify one streamed response and one harmless tool call. Confirm the billing route before making live requests. Remove the key and verify that another API call cannot start. Separately repeat with an existing subscription: saving or removing the API key must not sign it out, change the selection, or retry failed calls against the other billing source. Do not record keys or request headers in screenshots or test reports.
+
+For an opt-in live 2.6 GIF check without installing the plugin, provide `OPENAI_API_KEY` in the test process environment and run `node scripts/verify-api-image.mjs --live` from the checkout. This makes one billable generation request through the plugin's image tool; it does not test Desktop rendering or saved credentials. Inspect the saved GIF and distinguish the requested model from any model identifier actually reported by the API. In a live DSH API-model session, separately verify that the existing image tool displays the animation without changing the image settings UI.
+
 ## Offline slot checks
 
 `tests/ui-smoke-contract.test.mjs` compares source registrations with the slot definitions in `tests/fixtures/dsh-slots-<version>.json`. If the host adds or renames a slot, regenerate the snapshot with the target host packages and review the diff.

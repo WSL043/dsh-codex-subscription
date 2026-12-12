@@ -52,6 +52,7 @@ import { createRemoteHistorySource } from './remote-history-source.js'
 import { createRemoteImageAssets } from './remote-image-assets.js'
 import { observeAdapter } from './request-observer.js'
 import { createCodexResetCreditService } from './reset-credits.js'
+import { API_KEY_PROVIDER, apiKeyProvider, createApiKeyAccess } from './openai-api-key.js'
 import { retryPolicyFor } from './retry-policy.js'
 import { createRuntimeManagement } from './runtime-management.js'
 import { createSessionPreferences, inheritedCodexSpeed, safeSessionPreferences } from './session-preferences.js'
@@ -426,8 +427,10 @@ export function apply(ctx, config = {}) {
   })
   ctx.effect(() => watchImageTool(settings, () => ctx.tools.register(createCodexImageTool({
     getFeatures: () => settings.get(),
-    allowed: sessionId => settings.get().otherModels !== 'off'
-      || ctx.get?.('sessions')?.get?.(sessionId)?.requestContext?.()?.provider === PROVIDER,
+    getApiKey: () => apiKeyAccess.resolve(),
+    getImageProvider: sessionId => ctx.get?.('sessions')?.get?.(sessionId)?.requestContext?.()?.provider,
+    allowed: (sessionId, api) => settings.get().otherModels !== 'off'
+      || ctx.get?.('sessions')?.get?.(sessionId)?.requestContext?.()?.provider === (api ? API_KEY_PROVIDER : PROVIDER),
     getAuth: resolveAuth,
     readCredential: options => store.read(PROVIDER, options),
     attachments: ctx.attachments,
@@ -485,6 +488,27 @@ export function apply(ctx, config = {}) {
     const unwatch = settings.watch(sync)
     return () => { unwatch(); connectorAccounts.clear(); for (const dispose of disposers) dispose(); disposers = [] }
   }, 'codex-subscription: ChatGPT connectors')
+
+  const apiKeyAccess = createApiKeyAccess(ctx.credentials, () => ctx.llm.emitAdaptersUpdated?.())
+  const apiProvider = apiKeyProvider(settings.get, resolveRequestPreferences)
+  // Share image limits and retry/idle preferences, never subscription auth or its wrappers.
+  let previousProfiles, apiProfiles
+  const apiAdapter = new PiAiAdapter({
+    profiles: () => {
+      const current = profiles()
+      if (previousProfiles !== current) {
+        previousProfiles = current
+        apiProfiles = new Map([[API_KEY_PROVIDER, { ...current.get(PROVIDER), provider: API_KEY_PROVIDER, displayName: apiProvider.name, piProvider: apiProvider }]])
+      }
+      return apiProfiles
+    },
+    resolveApiKey: apiKeyAccess.resolve,
+    auth: { credentials: { read: async () => undefined }, authContext: adapterAuth.authContext },
+    resolveAttachments: () => ctx.get?.('attachments'),
+  })
+  ctx.effect(() => ctx.llm.registerAdapter([API_KEY_PROVIDER], withDefaultReasoningEffort(apiAdapter, {
+    provider: API_KEY_PROVIDER, preference: () => settings.get()[DEFAULT_REASONING_EFFORT_FIELD],
+  })), 'codex-subscription: OpenAI API Key')
 
   const adapter = new PiAiAdapter({
     profiles,
@@ -750,7 +774,11 @@ export function apply(ctx, config = {}) {
     originalImages,
     resolveInheritedOriginal: (sessionId, assetId) => inheritedOriginalImageRef(ctx.get?.('sessions')?.get?.(sessionId), assetId),
   })
-  const handler = diagnosticOperations.wrap((endpoint, payload, signal) => endpoint.startsWith('sketch/') ? sketchBridge.rpc(endpoint, payload) : subscriptionHandler(endpoint, payload, signal))
+  const observedHandler = diagnosticOperations.wrap((endpoint, payload, signal) => endpoint.startsWith('sketch/') ? sketchBridge.rpc(endpoint, payload) : subscriptionHandler(endpoint, payload, signal))
+
+  // Never pass secret-bearing payloads to incident collection.
+  const handler = (endpoint, payload, signal) => endpoint.startsWith('api-key/')
+    ? apiKeyAccess.rpc(endpoint, payload, signal) : observedHandler(endpoint, payload, signal)
 
   ctx.effect(() => ctx.tools.register(createSubscriptionPreferencesTool(handler, () => ctx.get?.('approval'))), 'codex-subscription: response preferences tool')
   ctx.inject(['connection'], connectionContext => connectionContext.effect(

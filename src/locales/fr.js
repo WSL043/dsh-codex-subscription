@@ -1,6 +1,18 @@
 // DSH locale dictionary. Keep keys and placeholders aligned with client-locales.js.
 
 export default {
+  "apiKeyLogin": "Clé API",
+  "apiKeyLabel": "Clé API OpenAI",
+  "apiKeySave": "Enregistrer la clé API",
+  "apiKeyDelete": "Supprimer la clé API",
+  "apiKeyDeleteConfirm": "Confirmer la suppression de la clé API",
+  "apiKeyLoading": "Lecture de l’état de la clé API…",
+  "apiKeyConfigured": "Clé API enregistrée (distincte de l’abonnement)",
+  "apiKeyNotConfigured": "Aucune clé API enregistrée",
+  "apiKeyStatusFailed": "Impossible de lire l’état de la clé API. Réessayez.",
+  "apiKeySaveFailed": "Impossible d’enregistrer la clé API. Vérifiez-la ou réessayez plus tard.",
+  "apiKeyDeleteFailed": "Impossible de supprimer la clé API. Réessayez.",
+  "apiKeyHint": "L’API OpenAI est facturée séparément de l’abonnement ChatGPT. Après enregistrement, choisissez un modèle OpenAI API dans le sélecteur de modèles.",
   "speedFollowDefault": "Suivre le réglage par défaut",
   "fetchOrderReloadRequired": "Un conflit ou une restauration incomplète est survenu. L’affichage peut différer de la configuration réelle. Rechargez et vérifiez avant de modifier.",
   "fetchOrderHint": "Les sources sont essayées dans l’ordre jusqu’au premier succès ; les autres ne sont jamais utilisées. Certaines peuvent être payantes. Une annulation ou un refus d’autorisation termine toute la chaîne.",

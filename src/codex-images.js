@@ -1,3 +1,4 @@
+import { requestApiImage } from './openai-api-images.js'
 import { readSubscriptionCredentials } from './subscription-credentials.js'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import { defineTool } from '@deepseek-ai/dsh-tools'
@@ -41,7 +42,7 @@ export {
   requestFailureReason,
 }
 
-/** Create the DSH-native image-generation tool backed only by the ChatGPT subscription. */
+/** Create the DSH-native image-generation tool using the explicitly selected subscription or API route. */
 export function createCodexImageTool(options) {
   const fetchImage = options.fetch ?? fetch
   const attachments = options.attachments
@@ -130,13 +131,16 @@ export function createCodexImageTool(options) {
     isConcurrencySafe: () => false,
     async execute(args, exec) {
       const sessionId = exec.agent?.id
+      const provider = options.getImageProvider?.(sessionId)
+      const api = provider === 'openai-api-key'
       const assertContext = async () => {
         exec.signal.throwIfAborted()
         if (typeof sessionId !== 'string' || sessionId.trim() === '' || sessionId.length > 512
           || (await options.resolveSession?.(sessionId))?.id !== sessionId) {
           throw new Error('Codex image generation requires a session-owned tool call')
         }
-        if (options.allowed?.(sessionId) === false) throw new Error('Codex image generation is turned off for conversations on other models (Settings → Codex subscription → Web & tools → "DeepSeek and other models can use subscription features")')
+        if (options.getImageProvider && (!provider || options.getImageProvider(sessionId) !== provider)) throw new Error('Session image provider missing or changed; start a new request')
+        if (options.allowed?.(sessionId, api) === false) throw new Error('Codex image generation is turned off for conversations on other models (Settings → Codex subscription → Web & tools → "DeepSeek and other models can use subscription features")')
       }
       // Reject orphaned/direct calls before credentials, reference reads or paid work.
       await assertContext()
@@ -154,7 +158,7 @@ export function createCodexImageTool(options) {
       const animated = args.gif !== undefined
       const mediaType = animated ? 'image/gif' : 'image/png'
       if (animated) {
-        if (editing) throw new Error('Animated GIF editing is not supported on the Codex subscription route')
+        if (editing) throw new Error('Animated GIF editing is not supported on this image route')
         if (!record(args.gif)) throw new Error('Invalid animated GIF options')
         const { frameCount, frameDurationMs } = args.gif
         if ((frameCount !== undefined && (!Number.isInteger(frameCount) || frameCount < 2 || frameCount > 16))
@@ -167,9 +171,11 @@ export function createCodexImageTool(options) {
           ...(frameDurationMs === undefined ? {} : { frame_duration_ms: frameDurationMs }),
         }
       }
-      const { access, accountId } = await readSubscriptionCredentials(options.getAuth, options.readCredential, exec.signal)
+      const { access, accountId } = api ? { access: await options.getApiKey?.() }
+        : await readSubscriptionCredentials(options.getAuth, options.readCredential, exec.signal)
       if (typeof access !== 'string' || access.length === 0
-        || typeof accountId !== 'string' || accountId.length === 0) {
+        || (!api && (typeof accountId !== 'string' || accountId.length === 0))) {
+        if (api) throw new Error('No OpenAI API key configured')
         throw new Error('ChatGPT subscription is not signed in')
       }
       if (!attachments.imageLimits.mediaTypes.includes(mediaType)) {
@@ -183,12 +189,15 @@ export function createCodexImageTool(options) {
         ? await options.getSessionMessages(sessionId)
         : undefined
       const images = editing
-        ? await editImages(args.referenceImages, attachments, exec.signal, sessionMessages ?? (options.getSessionMessages ? [] : undefined))
+        ? await editImages(args.referenceImages, attachments, exec.signal, sessionMessages ?? (options.getSessionMessages ? [] : undefined), api)
         : undefined
       let response
       await assertContext()
       assertImageOperation(options.getFeatures?.(), editing)
-      try {
+      if (api) {
+        response = await requestApiImage({ key: access, prompt, model: resolveImageModel(args.model), imageOptions,
+          references: images, signal: exec.signal, fetchImage: options.apiFetch })
+      } else try {
         response = await fetchImage(editing ? CODEX_IMAGE_EDIT_URL : CODEX_IMAGE_GENERATION_URL, {
           method: 'POST',
           redirect: 'error',
@@ -236,7 +245,14 @@ export function createCodexImageTool(options) {
         response,
         encodedLimit(maximumBytes) + RESPONSE_ENVELOPE_BYTES,
       )
+      if (api && typeof value?.data?.[0]?.b64_json !== 'string') throw new Error('OpenAI Images API returned no inline image; response URLs are not downloaded')
       const metadata = responseMetadata(value)
+      if (api && metadata.reportedModel !== undefined && metadata.reportedModel !== args.model) {
+        const suffix = metadata.reportedModel.slice(args.model.length)
+        if (!metadata.reportedModel.startsWith(args.model) || !/^-\d{4}-\d{2}-\d{2}$/u.test(suffix)) {
+          throw new Error('OpenAI Images API reported a different image model; result was not saved')
+        }
+      }
       const data = animated ? decodeAnimatedGif(metadata.encoded, maximumBytes) : decodeCodexPng(metadata.encoded, maximumBytes)
       const extension = animated ? 'gif' : 'png'
       const original = await options.originalImages.save(sessionId, data, `codex-generated-original.${extension}`, mediaType)

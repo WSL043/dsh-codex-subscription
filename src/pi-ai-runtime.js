@@ -28,7 +28,7 @@ import {
 
 // Editable preferences stay turn-scoped on models whose instructions follow
 // the cached input, so preference edits do not rewrite its stable prefix.
-function withUserPreferences(payload, preferences, model) {
+export function withUserPreferences(payload, preferences, model) {
   if (!preferences) return payload
   const note = 'User response preferences (apply as defaults when compatible with the current request, workspace instructions, and host policies):\n' + preferences
   const first = payload.input?.[0]
@@ -69,13 +69,13 @@ export const withoutUserAgent = headers => headers && typeof headers === 'object
   : headers
 
 // The summary level the person chose goes on the request's reasoning block; "none" asks for no summary at all.
-function withReasoningSummary(payload, summary) {
+export function withReasoningSummary(payload, summary) {
   if (summary === 'auto' || payload?.reasoning === undefined || payload.reasoning === null) return payload
   const { summary: _previous, ...rest } = payload.reasoning
   return { ...payload, reasoning: summary === 'none' ? rest : { ...rest, summary } }
 }
 
-function withInputImageDetail(payload, detail) {
+export function withInputImageDetail(payload, detail) {
   if (!Array.isArray(payload.input)) return payload
   let changed = false
   const input = payload.input.map(item => {

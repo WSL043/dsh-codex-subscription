@@ -8,7 +8,9 @@
 
 **Use your ChatGPT / Codex subscription directly in DeepSeek Harness**
 
-Sign in with ChatGPT Plus / Pro to use GPT-6 and other Codex models, quota, web search, and image generation inside DSH. No OpenAI API key or Codex CLI.
+Sign in with ChatGPT Plus / Pro to use GPT-6 and other Codex models, quota, web search, and image generation inside DSH. Subscription mode requires neither an OpenAI API key nor the Codex CLI.
+
+Alternatively, choose **API Key** under **Settings → Codex Subscription** to configure the official OpenAI API. If already signed in, choose **Add account** first. Selecting an API model bills the API project, not the ChatGPT subscription. In an API-model session, the existing image tool uses the OpenAI Images API for generation and reference-image edits. You can request **GPT Image 2.6 Flare** or **Sunburst**, including animated GIF output. A failed API request never falls back to 2.5 or the subscription. The key does not enable subscription search, connectors, or quota resets.
 
 [![CI](https://github.com/WSL043/dsh-codex-subscription/actions/workflows/ci.yml/badge.svg)](https://github.com/WSL043/dsh-codex-subscription/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/dsh-codex-subscription?logo=npm&label=npm)](https://www.npmjs.com/package/dsh-codex-subscription)

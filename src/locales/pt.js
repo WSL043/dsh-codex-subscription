@@ -1,6 +1,18 @@
 // DSH locale dictionary. Keep keys and placeholders aligned with client-locales.js.
 
 export default {
+  "apiKeyLogin": "Chave API",
+  "apiKeyLabel": "Chave API da OpenAI",
+  "apiKeySave": "Salvar chave API",
+  "apiKeyDelete": "Excluir chave API",
+  "apiKeyDeleteConfirm": "Confirmar exclusão da chave API",
+  "apiKeyLoading": "Lendo o estado da chave API…",
+  "apiKeyConfigured": "Chave API salva (separada da assinatura)",
+  "apiKeyNotConfigured": "Nenhuma chave API salva",
+  "apiKeyStatusFailed": "Não foi possível ler o estado da chave API. Tente novamente.",
+  "apiKeySaveFailed": "Não foi possível salvar a chave API. Confira a chave ou tente mais tarde.",
+  "apiKeyDeleteFailed": "Não foi possível excluir a chave API. Tente novamente.",
+  "apiKeyHint": "A API da OpenAI é cobrada separadamente da assinatura do ChatGPT. Após salvar, escolha um modelo OpenAI API no seletor de modelos.",
   "speedFollowDefault": "Seguir padrão",
   "fetchOrderReloadRequired": "Ocorreu um conflito ou a restauração ficou incompleta. O que aparece pode diferir da configuração real. Recarregue e confira antes de editar.",
   "fetchOrderHint": "Tenta as fontes em ordem até obter sucesso; fontes não listadas nunca são usadas. Algumas podem cobrar. Cancelar ou negar permissão encerra toda a cadeia.",
