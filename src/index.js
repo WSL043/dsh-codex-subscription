@@ -563,6 +563,7 @@ export function apply(ctx, config = {}) {
   })
   const remoteBridge = createDshRemoteControl({
     controller: () => ctx.get?.('sessionController'),
+    modelController: () => ctx.get?.('modelController'),
     agents: () => ctx.get?.('agents'),
     permissions: () => ctx.get?.('permissionPresets'),
     workspaces: () => ctx.get?.('workspaceRegistry'),

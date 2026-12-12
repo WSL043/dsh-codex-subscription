@@ -13,6 +13,7 @@ Read the `cordis-plugin-development` skill and references shipped with `@deepsee
 - **Model context.** Use supported system prompt sections, logged agent injection and native replay. Keep authoritative conversation state in the recorded history.
 - **Session records.** Check restrictions on public exports. The experimental record rules in `dsh-session/README.md` restrict external plugins from calling `appendPluginRecord()`.
 - **UI.** Use slot-owned React components and host theme tokens. Keep DOM and scroll ownership with the host. Check the rules for client package imports and for `dsh.client.inject` separately.
+- **Phone model selection.** Read the model list from `modelController.catalog()` on DSH 0.3. Older hosts provide `sessionController.modelCatalog()`. Both use `sessionController.selectModel()` to change a conversation's model.
 - **Operations.** Share host methods across UI and tools for ordinary data and settings operations. Reserve approval, answering user prompts and permission changes for the user.
 - **Authentication and RPC.** Preserve host credential storage, authenticated owner peers, exact routes, Host and Origin checks, and cancellation.
 - **Performance.** Prefer native observation and projection. Limit repeated history scans and polling while views are closed.
