@@ -1,5 +1,5 @@
 import { requestApiImage } from './openai-api-images.js'
-import { readSubscriptionCredentials } from './subscription-credentials.js'
+import { readSubscriptionCredentials, subscriptionCredentialReady } from './subscription-credentials.js'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { ORIGINAL_IMAGE_SCHEMA_VERSION } from './image-original-contract.js'
@@ -132,7 +132,7 @@ export function createCodexImageTool(options) {
     async execute(args, exec) {
       const sessionId = exec.agent?.id
       const provider = options.getImageProvider?.(sessionId)
-      const api = provider === 'openai-api-key'
+      const apiSession = provider === 'openai-api-key'
       const assertContext = async () => {
         exec.signal.throwIfAborted()
         if (typeof sessionId !== 'string' || sessionId.trim() === '' || sessionId.length > 512
@@ -140,7 +140,7 @@ export function createCodexImageTool(options) {
           throw new Error('Codex image generation requires a session-owned tool call')
         }
         if (options.getImageProvider && (!provider || options.getImageProvider(sessionId) !== provider)) throw new Error('Session image provider missing or changed; start a new request')
-        if (options.allowed?.(sessionId, api) === false) throw new Error('Codex image generation is turned off for conversations on other models (Settings → Codex subscription → Web & tools → "DeepSeek and other models can use subscription features")')
+        if (options.allowed?.(sessionId, apiSession) === false) throw new Error('Codex image generation is turned off for conversations on other models (Settings → Codex subscription → Web & tools → "DeepSeek and other models can use subscription features")')
       }
       // Reject orphaned/direct calls before credentials, reference reads or paid work.
       await assertContext()
@@ -148,9 +148,15 @@ export function createCodexImageTool(options) {
         const { referenceImages: _empty, ...rest } = args
         args = rest
       }
-      assertImageOperation(options.getFeatures?.(), args.referenceImages !== undefined)
-      const defaults = readImageDefaults(options.getFeatures?.())
+      const features = options.getFeatures?.()
+      assertImageOperation(features, args.referenceImages !== undefined)
+      const defaults = readImageDefaults(features)
       args = { ...args, model: args.model ?? defaults.imageModel, quality: args.quality ?? defaults.imageQuality }
+      // Permission follows the session; the explicit billing override applies only to these two models.
+      const useOverride = value => provider === 'openai-codex' && value?.image26ViaApi === true
+        && (args.model === 'gpt-image-2.6-flare' || args.model === 'gpt-image-2.6-sunburst')
+      const override = useOverride(features)
+      const api = apiSession || override
       const prompt = nonEmpty(args.prompt)
       if (prompt === undefined) throw new Error('prompt must be a non-empty string')
       const imageOptions = normalizeImageOptions(args)
@@ -192,8 +198,15 @@ export function createCodexImageTool(options) {
         ? await editImages(args.referenceImages, attachments, exec.signal, sessionMessages ?? (options.getSessionMessages ? [] : undefined), api)
         : undefined
       let response
+      // Do not bill a stale key or change routes if account/settings changed while reading references.
+      if (override) {
+        if (!await subscriptionCredentialReady(options.readCredential)) throw new Error('ChatGPT subscription is not signed in')
+        if (await options.getApiKey?.() !== access) throw new Error('Image API key changed; start a new request')
+      }
       await assertContext()
-      assertImageOperation(options.getFeatures?.(), editing)
+      const current = options.getFeatures?.()
+      assertImageOperation(current, editing)
+      if (override !== useOverride(current)) throw new Error('Image billing preference changed; start a new request')
       if (api) {
         response = await requestApiImage({ key: access, prompt, model: resolveImageModel(args.model), imageOptions,
           references: images, signal: exec.signal, fetchImage: options.apiFetch })

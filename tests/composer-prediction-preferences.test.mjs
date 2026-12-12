@@ -157,6 +157,27 @@ test('creative switches show current state inline while detailed help stays in t
   assert.ok(!text.includes(zh.state_sketchAgent_on), 'a stored on flag must not claim availability while blocked')
 })
 
+test('Create shows separate 2.6 billing only with both accounts and changes no other preference', async () => {
+  const fixture = await renderPreference({ componentFile: 'client-pages.jsx', componentName: 'CreatePage', locale: zh })
+  const base = { imageGeneration: true, imageModel: 'gpt-image-2', imageQuality: 'auto', image26ViaApi: false }
+  const control = tree => descendants(tree).find(node => node.type === fixture.Switch && node.props.label === zh.image26ViaApiRow)
+  for (const [signedIn, apiConfigured] of [[false, false], [true, false], [false, true]]) {
+    assert.equal(control(fixture.renderTree(base, { signedIn, apiConfigured })), undefined)
+  }
+  const both = { signedIn: true, apiConfigured: true }
+  const off = fixture.renderTree(base, both)
+  assert.equal(control(off).props.checked, false)
+  assert.match(inlineText(off, fixture.Tooltip), /API 计费/)
+  control(off).props.onChange(true)
+  const on = fixture.renderTree({ image26ViaApi: true }, both)
+  assert.equal(control(on).props.checked, true)
+  assert.ok(inlineText(on, fixture.Tooltip).includes(zh.state_image26ViaApi_on))
+  control(on).props.onChange(false)
+  assert.deepEqual(fixture.patches.map(patch => ({ ...patch })), [{ image26ViaApi: true }, { image26ViaApi: false }])
+  assert.equal(control(fixture.renderTree({ saving: true }, both)).props.disabled, true)
+  assert.equal(control(fixture.renderTree({ saving: false, writable: false }, both)).props.disabled, true)
+})
+
 test('reasoning cache uses the common switch and keeps a blocked saved choice reversible', async () => {
   const fixture = await renderPreference({ componentFile: 'client-preferences.jsx', componentName: 'ReasoningCachePreference' })
   const base = { status: 'ready', writable: true, saving: false, compactionMode: 'dsh', retryPolicy: 'normal', reasoningCache: 'on' }

@@ -10,7 +10,9 @@
 
 用 ChatGPT Plus / Pro 订阅登录，即可在 DSH 中使用 GPT-6 等 Codex 模型、查额度、联网搜索和生图。订阅模式无需 OpenAI API Key，也不依赖 Codex CLI。
 
-也可在 **设置 → Codex 订阅** 中选择 **API Key** 配置 OpenAI 官方 API（已登录时先点 **添加账号**）。在会话里选择 API 通道的模型时，费用计入 API 项目，不消耗 ChatGPT 订阅额度。在 API 模型会话里，现有生图工具直接使用 OpenAI Images API，可请求 **GPT Image 2.6 Flare** 或 **Sunburst**（含动态 GIF）。无需更改生图界面；API 请求失败不会改用 2.5 或订阅。Key 不提供订阅搜索、连接器或额度重置。
+也可在 **设置 → Codex 订阅** 中选择 **API Key** 配置 OpenAI 官方 API（已登录时先点 **添加账号**）。在会话里选择 API 通道的模型时，费用计入 API 项目，不消耗 ChatGPT 订阅额度。在 API 模型会话里，现有生图工具直接使用 OpenAI Images API，可请求 **GPT Image 2.6 Flare** 或 **Sunburst**（含动态 GIF）。API 请求失败不会改用 2.5 或订阅。Key 不提供订阅搜索、连接器或额度重置。
+
+同时登录 ChatGPT 并配置 API Key 后，可在 **创作 → 由 API 接管 GPT Image 2.6** 开启单独计费（默认关闭）。Codex 订阅会话中，只有选择 2.6 Flare 或 Sunburst 的图片生成、编辑和动态 GIF 请求会将提示词和所选参考图发送到 OpenAI API。对话和其他图像模型仍用原订阅。删除或更换 Key 后需重新开启。
 
 [![CI](https://github.com/WSL043/dsh-codex-subscription/actions/workflows/ci.yml/badge.svg)](https://github.com/WSL043/dsh-codex-subscription/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/dsh-codex-subscription?logo=npm&label=npm)](https://www.npmjs.com/package/dsh-codex-subscription)

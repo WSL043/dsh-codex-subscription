@@ -587,6 +587,25 @@ test('API key RPC changes only the separate API model route, including after rem
   assert.deepEqual(await request('status'), subscription)
 })
 
+test('2.6 billing starts off and cannot transfer to a replaced or re-added project key', async () => {
+  const host = fakeContext()
+  applyPlugin(host.ctx, host.config)
+  await host.settleEffects()
+  const request = (name, payload = {}) => host.request(name, payload, new AbortController().signal)
+  const enabled = async () => (await request('preferences/status')).value.image26ViaApi
+  const account = await request('status')
+  assert.equal(await enabled(), false)
+  assert.equal((await request('api-key/save', { apiKey: 'fixture' })).ok, true)
+  assert.equal((await request('preferences/update', { image26ViaApi: 'true' })).ok, false)
+  for (const [name, payload] of [['api-key/save', { apiKey: 'replacement' }], ['api-key/delete', {}]]) {
+    assert.equal((await request('preferences/update', { image26ViaApi: true })).ok, true)
+    assert.equal(await enabled(), true)
+    assert.equal((await request(name, payload)).ok, true)
+    assert.equal(await enabled(), false)
+    assert.deepEqual(await request('status'), account)
+  }
+})
+
 test('signed out, the account advertises no models and model metadata needs no credentials', async () => {
   const host = fakeContext()
   applyPlugin(host.ctx, host.config)

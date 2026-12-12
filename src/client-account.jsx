@@ -23,16 +23,21 @@ export function AccountEmail({ candidate, fallback, t, emailVisible, onClick }) 
 const signedInIds = account => account?.authenticated === true ? (account.accounts ?? []).map(candidate => candidate.id).filter(id => typeof id === 'string') : []
 
 // API credentials are independent of subscription accounts; status never contains the key.
-export function ApiKeyAccount({ rpc, t, editing, setEditing, onSaved = () => {} }) {
+export function ApiKeyAccount({ rpc, t, editing, setEditing, onSaved = () => {}, onApiStatus }) {
   const [status, setStatus] = useState()
   const [key, setKey] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState()
   const [confirm, setConfirm] = useState(false)
   const call = (endpoint, payload = {}) => recoveryCall(rpc, endpoint, payload)
+  const acceptStatus = (next, changed = false) => {
+    setStatus(next)
+    onApiStatus?.(next?.configured === true, changed)
+  }
   const refresh = () => {
     setBusy(true); setError(undefined)
-    void call('api-key/status').then(setStatus).catch(() => setError(t('apiKeyStatusFailed'))).finally(() => setBusy(false))
+    onApiStatus?.(false)
+    void call('api-key/status').then(acceptStatus).catch(() => setError(t('apiKeyStatusFailed'))).finally(() => setBusy(false))
   }
   useEffect(() => { refresh() }, [rpc])
   useEffect(() => { if (!editing) setKey('') }, [editing])
@@ -43,13 +48,13 @@ export function ApiKeyAccount({ rpc, t, editing, setEditing, onSaved = () => {} 
     setBusy(true); setError(undefined)
     // Clear the input immediately; never display an RPC error that may contain secrets.
     setKey('')
-    void call('api-key/save', { apiKey }).then(next => { setStatus(next); setEditing(false); onSaved() })
+    void call('api-key/save', { apiKey }).then(next => { acceptStatus(next, true); setEditing(false); onSaved() })
       .catch(() => setError(t('apiKeySaveFailed'))).finally(() => setBusy(false))
   }
   const remove = () => {
     if (!confirm) { setConfirm(true); return }
     setBusy(true); setError(undefined)
-    void call('api-key/delete').then(next => { setStatus(next); setConfirm(false); setEditing(false); setKey('') })
+    void call('api-key/delete').then(next => { acceptStatus(next, true); setConfirm(false); setEditing(false); setKey('') })
       .catch(() => setError(t('apiKeyDeleteFailed'))).finally(() => setBusy(false))
   }
   return <div className="codexSubscriptionFlow">
@@ -67,7 +72,7 @@ export function ApiKeyAccount({ rpc, t, editing, setEditing, onSaved = () => {} 
   </div>
 }
 
-export function AccountCard({ rpc, t, account, setAccount, onSignedOut, active = true, revision }) {
+export function AccountCard({ rpc, t, account, setAccount, onSignedOut, onApiStatus, active = true, revision }) {
   const [flow, setFlow] = useState()
   const flowGeneration = useRef(0)
   const [manualCode, setManualCode] = useState('')
@@ -235,7 +240,7 @@ export function AccountCard({ rpc, t, account, setAccount, onSignedOut, active =
     </div> : null}
     {signedIn && adding && !loginVisible && !apiKeyEditing ? <div className="codexSubscriptionFlow"><div className="codexSubscriptionActions"><Button type="button" variant="primary" disabled={busy} onClick={() => begin('browser')}>{t('browserLogin')}</Button><Button type="button" variant="outline" disabled={busy} onClick={() => begin('device_code')}>{t('deviceLogin')}</Button><Button type="button" variant="outline" disabled={busy} onClick={() => setApiKeyEditing(true)}>{t('apiKeyLogin')}</Button><Button type="button" variant="outline" disabled={busy} onClick={() => { setApiKeyEditing(false); setAdding(false); setRenewId(undefined); setFlow(undefined); setError(undefined) }}>{t('cancel')}</Button></div></div> : null}
     {renewId === undefined ? loginContent : null}
-    <ApiKeyAccount rpc={rpc} t={t} editing={apiKeyEditing} setEditing={setApiKeyEditing} onSaved={() => setAdding(false)} />
+    <ApiKeyAccount rpc={rpc} t={t} onApiStatus={onApiStatus} editing={apiKeyEditing} setEditing={setApiKeyEditing} onSaved={() => setAdding(false)} />
   </div>
 }
 

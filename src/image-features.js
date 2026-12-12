@@ -1,6 +1,7 @@
 import { DEFAULT_IMAGE_MODEL, IMAGE_MODELS, resolveImageModel } from './image-models.js'
 export const IMAGE_FEATURE_DEFAULTS = Object.freeze({
   imageGeneration: true,
+  image26ViaApi: false,
   imageShortcut: true,
   imageEditing: true,
   imageViewer: true,

@@ -11,7 +11,7 @@ const state = configured => ({ configured, provider: API_KEY_PROVIDER })
 const failure = (code, message) => ({ ok: false, error: { code, message, details: { issues: [] } } })
 
 /** Read the route's own record at dispatch time. Never consult OAuth, environment or profile settings. */
-export function createApiKeyAccess(credentials, changed) {
+export function createApiKeyAccess(credentials, changed, beforeKeyChange) {
   const read = async () => {
     const record = await credentials.readRecord(recordKey)
     return record?.kind === 'api-key' && valid(record.key) ? record.key : undefined
@@ -30,9 +30,12 @@ export function createApiKeyAccess(credentials, changed) {
         if (endpoint === 'api-key/save') {
           const key = typeof payload?.apiKey === 'string' ? payload.apiKey.trim() : undefined
           if (!valid(key)) return failure('invalid-input', 'Enter a non-empty OpenAI API key without whitespace')
+          await beforeKeyChange?.(signal)
           await credentials.modifyRecord(recordKey, async () => ({ kind: 'api-key', key }))
-        } else if (endpoint === 'api-key/delete') await credentials.deleteRecord(recordKey)
-        else return failure('invalid-input', 'Unknown OpenAI API key action')
+        } else if (endpoint === 'api-key/delete') {
+          await beforeKeyChange?.(signal)
+          await credentials.deleteRecord(recordKey)
+        } else return failure('invalid-input', 'Unknown OpenAI API key action')
         changed?.()
         return { ok: true, value: state(endpoint === 'api-key/save') }
       } catch { return failure('operation-error', 'Could not access the OpenAI API key credential') }

@@ -254,7 +254,7 @@ export function ToolsPage({ preference, rpc, t, active = true, accountSnapshot, 
   </div>
 }
 
-export function CreatePage({ preference, t }) {
+export function CreatePage({ preference, t, signedIn, apiConfigured }) {
   const snapshot = usePreferenceSnapshot(preference)
   const writable = ready(snapshot)
   const set = patch => { void preference.set(patch) }
@@ -265,6 +265,8 @@ export function CreatePage({ preference, t }) {
       <h3>{t('imageSettings')}</h3>
       <SwitchRow loaded={snapshot.status === 'ready'} t={t} title={t('imageGenerationRow')} state="imageGeneration" checked={snapshot.imageGeneration} disabled={disabled} onChange={next => set({ imageGeneration: next })} />
       <SwitchRow loaded={snapshot.status === 'ready'} t={t} title={t('imageEditingRow')} state="imageEditing" checked={snapshot.imageEditing} disabled={disabled} onChange={next => set({ imageEditing: next })} />
+      {signedIn && apiConfigured ? <SwitchRow loaded={snapshot.status === 'ready'} t={t} title={t('image26ViaApiRow')} state="image26ViaApi"
+        checked={snapshot.image26ViaApi === true} disabled={disabled || (!imagesOn && !snapshot.image26ViaApi)} onChange={next => set({ image26ViaApi: next })} /> : null}
       <SwitchRow loaded={snapshot.status === 'ready'} t={t} title={t('imageShortcutRow')} state="imageShortcut" checked={snapshot.imageShortcut} disabled={disabled} reason={!imagesOn && !snapshot.imageShortcut ? t('imageShortcutNeedsImages') : undefined} onChange={next => set({ imageShortcut: next })} />
       <SwitchRow loaded={snapshot.status === 'ready'} t={t} title={t('imageViewerRow')} state="imageViewer" checked={snapshot.imageViewer && snapshot.imageAnnotations} disabled={disabled} onChange={next => set({ imageViewer: next, imageAnnotations: next })} />
       <details className="codexAdvancedFold codexAdvancedInline">

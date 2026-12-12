@@ -82,7 +82,7 @@ import { createSubscriptionConnection } from './subscription-connection.js'
 import { readSubscriptionCredentials } from './subscription-credentials.js'
 import { createSubscriptionPreferencesTool } from './subscription-preferences-tool.js'
 import { createReasoningBridge } from './subscription-reasoning.js'
-import { createSubscriptionRpcHandler } from './subscription-rpc.js'
+import { createSubscriptionRpcHandler, settlesLive } from './subscription-rpc.js'
 import { registerSubscriptionTransport } from './subscription-transport.js'
 import { createUltraExecutionPreset } from './ultra-execution.js'
 import { createUsageProfileReader } from './usage-profile.js'
@@ -489,7 +489,13 @@ export function apply(ctx, config = {}) {
     return () => { unwatch(); connectorAccounts.clear(); for (const dispose of disposers) dispose(); disposers = [] }
   }, 'codex-subscription: ChatGPT connectors')
 
-  const apiKeyAccess = createApiKeyAccess(ctx.credentials, () => ctx.llm.emitAdaptersUpdated?.())
+  const apiKeyAccess = createApiKeyAccess(ctx.credentials, () => ctx.llm.emitAdaptersUpdated?.(), async signal => {
+    // A different project must not inherit permission to bill subscription image requests.
+    if (settings.get().image26ViaApi !== true) return
+    const reset = { image26ViaApi: false }
+    await settings.update(reset)
+    if (!await settlesLive(preferences, reset, signal)) throw new Error('Could not reset image billing')
+  })
   const apiProvider = apiKeyProvider(settings.get, resolveRequestPreferences)
   // Share image limits and retry/idle preferences, never subscription auth or its wrappers.
   let previousProfiles, apiProfiles

@@ -12,6 +12,8 @@ Sign in with ChatGPT Plus / Pro to use GPT-6 and other Codex models, quota, web 
 
 Alternatively, choose **API Key** under **Settings → Codex Subscription** to configure the official OpenAI API. If already signed in, choose **Add account** first. Selecting an API model bills the API project, not the ChatGPT subscription. In an API-model session, the existing image tool uses the OpenAI Images API for generation and reference-image edits. You can request **GPT Image 2.6 Flare** or **Sunburst**, including animated GIF output. A failed API request never falls back to 2.5 or the subscription. The key does not enable subscription search, connectors, or quota resets.
 
+With both a ChatGPT sign-in and an API key, **Create → Use the API for GPT Image 2.6** enables separate billing (off by default). In Codex subscription chats, only 2.6 Flare and Sunburst generation, edits and animated GIF requests send prompts and selected references to the OpenAI API. Chat and other image models stay on the subscription. Removing or replacing the key turns this option off.
+
 [![CI](https://github.com/WSL043/dsh-codex-subscription/actions/workflows/ci.yml/badge.svg)](https://github.com/WSL043/dsh-codex-subscription/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/dsh-codex-subscription?logo=npm&label=npm)](https://www.npmjs.com/package/dsh-codex-subscription)
 [![total npm downloads](https://img.shields.io/npm/dt/dsh-codex-subscription?logo=npm&label=total%20downloads)](https://www.npmjs.com/package/dsh-codex-subscription)

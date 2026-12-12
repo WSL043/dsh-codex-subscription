@@ -76,6 +76,12 @@ export function CodexSection({ preference, rpc, accountStatus, t, diagnostics, d
   const accountSnapshot = useAccountStatusSnapshot(accountStatus)
   const account = accountSnapshot.account
   const [resetKey, setResetKey] = useState(0)
+  const [apiConfigured, setApiConfigured] = useState(false)
+  // Only the configuration bit crosses tabs. Replacing/removing the key revokes the billing opt-in.
+  const apiStatusChanged = (configured, changed) => {
+    setApiConfigured(configured)
+    if (changed && preference.getSnapshot().image26ViaApi) void preference.load()
+  }
   const setAccount = accountStatus.acceptAccount
   const accountChanged = () => {
     setResetKey(value => value + 1)
@@ -98,7 +104,7 @@ export function CodexSection({ preference, rpc, accountStatus, t, diagnostics, d
     </div>
     <Notices preference={preference} t={t} tab={tab} signedIn={account === undefined ? undefined : account.authenticated === true} go={selectTab} />
     <div className="codexFlat" role="tabpanel" id={`${id}-start`} aria-labelledby={`${id}-start-tab`} hidden={tab !== 'start'}>
-    {accountSnapshot.status === 'error' ? <AccountFailureCard accountStatus={accountStatus} snapshot={accountSnapshot} t={t} rpc={rpc} onRecovered={accountChanged} /> : <AccountCard rpc={rpc} t={t} account={account} setAccount={setAccount} onSignedOut={accountChanged} active={tab === 'start'} revision={resetKey} />}
+    {accountSnapshot.status === 'error' ? <AccountFailureCard accountStatus={accountStatus} snapshot={accountSnapshot} t={t} rpc={rpc} onRecovered={accountChanged} /> : <AccountCard rpc={rpc} t={t} account={account} setAccount={setAccount} onSignedOut={accountChanged} onApiStatus={apiStatusChanged} active={tab === 'start'} revision={resetKey} />}
     {account === undefined ? null : <UsageCard key={resetKey} rpc={rpc} t={t} signedIn={account.authenticated === true} resetKey={resetKey} preference={preference} />}
     <QuotaSettingsCard preference={preference} t={t} />
     <FeatureOverview preference={preference} t={t} go={selectTab} webSettingsContext={webSettingsContext} />
@@ -107,7 +113,7 @@ export function CodexSection({ preference, rpc, accountStatus, t, diagnostics, d
       rpc={rpc} active={tab === 'models'} accountKey={composerPredictionAccountKey(accountSnapshot)} />}</div>
     <div className="codexFlat" role="tabpanel" id={`${id}-tools`} aria-labelledby={`${id}-tools-tab`} hidden={tab !== 'tools'}>{visited.has('tools') && <ToolsPage preference={preference} rpc={rpc} t={t} accountSnapshot={accountSnapshot} retryAccount={accountStatus.retry} active={tab === 'tools'} webSettingsContext={webSettingsContext}
       openSubagentBundle={openSubagentBundle && (() => { openSubagentBundle(); if (!embedded) close?.() })} />}</div>
-    <div className="codexFlat" role="tabpanel" id={`${id}-create`} aria-labelledby={`${id}-create-tab`} hidden={tab !== 'create'}>{visited.has('create') && <CreatePage preference={preference} t={t} />}</div>
+    <div className="codexFlat" role="tabpanel" id={`${id}-create`} aria-labelledby={`${id}-create-tab`} hidden={tab !== 'create'}>{visited.has('create') && <CreatePage preference={preference} t={t} signedIn={accountSnapshot.status === 'ready' && account?.authenticated === true} apiConfigured={apiConfigured} />}</div>
     <div className="codexFlat" role="tabpanel" id={`${id}-more`} aria-labelledby={`${id}-more-tab`} hidden={tab !== 'more'}>{visited.has('more') && <MorePage preference={preference} rpc={rpc} t={t} diagnostics={diagnostics} active={tab === 'more'} />}</div>
   </section>
 }
