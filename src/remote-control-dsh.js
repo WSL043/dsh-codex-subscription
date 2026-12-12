@@ -74,14 +74,14 @@ const SESSION_EVENT_BATCH = 256
 const RESUME_TURN_LIMIT = 5
 
 /**
- * @param {{ controller: () => any, agents: () => any, permissions?: () => any, userAgent: string }} options
+ * @param {{ controller: () => any, modelController?: () => any, agents: () => any, permissions?: () => any, userAgent: string }} options
  */
 // How long a question or approval waits for a phone that dropped while it was open.
 const PHONE_RETURN_MS = 120_000
 // How long after it last had a thread open a reconnecting phone is assumed to still want it.
 const ADOPT_WITHIN_MS = 600_000
 
-export function createDshRemoteControl({ controller, agents, permissions = () => undefined, workspaces = () => undefined, attachments = () => undefined, remoteImages = undefined, imagePublishMs = 20000, usage = () => undefined, usageProfile = () => undefined, projections = () => undefined, skills = () => undefined, commands = () => undefined, llm = () => undefined, modelMetadata = () => undefined, historySource = undefined, speed = undefined, trace = () => {}, phoneReturnMs = PHONE_RETURN_MS, userAgent, appServerUserAgent = userAgent, configFile = undefined, voice = undefined }) {
+export function createDshRemoteControl({ controller, modelController, agents, permissions = () => undefined, workspaces = () => undefined, attachments = () => undefined, remoteImages = undefined, imagePublishMs = 20000, usage = () => undefined, usageProfile = () => undefined, projections = () => undefined, skills = () => undefined, commands = () => undefined, llm = () => undefined, modelMetadata = () => undefined, historySource = undefined, speed = undefined, trace = () => {}, phoneReturnMs = PHONE_RETURN_MS, userAgent, appServerUserAgent = userAgent, configFile = undefined, voice = undefined }) {
   const subscribers = new Map() // threadId -> Set<notify>
   const threadSources = new Map() // threadId -> the source the phone named when it created the thread ("user", "realtime_voice", ...)
   const active = new Map() // threadId -> { turn }
@@ -170,7 +170,7 @@ export function createDshRemoteControl({ controller, agents, permissions = () =>
     releaseTurnSpeed,
     applySelection,
     listModels,
-  } = createCatalogManager({ service, llm, modelMetadata, speed, recorded, pickedBy, phoneLog })
+  } = createCatalogManager({ service, modelController, llm, modelMetadata, speed, recorded, pickedBy, phoneLog })
   // DSH 0.2.1-alpha.3 and later can change a conversation's working directory; the last
   // working-directory/change event wins over the project the conversation started in.
   const directoryOf = session => sessionDetails(session)?.cwd ?? session?.meta?.cwd
