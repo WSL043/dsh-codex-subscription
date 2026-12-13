@@ -52,11 +52,11 @@ test('API key entry uses password input, clears secrets, saves and confirms dele
   assert.equal(nodes(host.tree, n => n.props?.type === 'password')[0].props.value, '')
   await flush(); host.render()
   assert.equal(calls[1][0], 'api-key/save'); assert.equal(calls[1][1].apiKey, 'secret'); assert.equal(host.editing, false)
-  host.find('apiKeyDelete').props.onClick(); host.render()
+  host.find('removeAccount').props.onClick(); host.render()
   assert.equal(calls.length, 2)
-  host.find('apiKeyDeleteConfirm').props.onClick(); await flush(); host.render()
+  host.find('removeConfirm').props.onClick(); await flush(); host.render()
   assert.equal(calls[2][0], 'api-key/delete')
-  assert.ok(host.find('apiKeyNotConfigured'))
+  assert.equal(host.tree, null, 'no standalone API area after removal')
 })
 
 test('adding API key hides OAuth choices and successful save closes the chooser', () => {

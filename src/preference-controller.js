@@ -125,6 +125,8 @@ export function createPreferenceController(rpc) {
       fetchSources: Array.isArray(value?.fetchSources) ? value.fetchSources : [],
       fetchOrderAvailable: value?.fetchOrderAvailable === true,
       fetchRoutingAvailable,
+      apiSpeedMode: normalizeSpeedMode(value?.apiSpeedMode),
+      apiDisabledModels: normalizeDisabledModels(value?.apiDisabledModels),
       speedMode: normalizeSpeedMode(value?.[SPEED_MODE_FIELD]),
       [SPEED_SHORTCUT_FIELD]: normalizeSpeedShortcut(value?.[SPEED_SHORTCUT_FIELD]),
       [CUSTOM_INSTRUCTIONS_FIELD]: value?.[CUSTOM_INSTRUCTIONS_FIELD] ?? '',
@@ -193,6 +195,8 @@ export function createPreferenceController(rpc) {
     fallback = {
       status: 'ready',
       value: {
+        apiSpeedMode: normalizeSpeedMode(value?.apiSpeedMode),
+        apiDisabledModels: normalizeDisabledModels(value?.apiDisabledModels),
         [DISABLED_MODELS_FIELD]: normalizeDisabledModels(value?.[DISABLED_MODELS_FIELD]),
         [AUTO_QUOTA_RETRY_FIELD]: normalizeAutoQuotaRetry(value?.[AUTO_QUOTA_RETRY_FIELD]),
         [ACCOUNT_FAILOVER_FIELD]: normalizeAccountFailover(value?.[ACCOUNT_FAILOVER_FIELD]),

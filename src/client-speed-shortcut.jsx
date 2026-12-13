@@ -4,20 +4,27 @@ import { usePreferenceSnapshot, useSessionPreferenceSnapshot } from './client-sh
 import { resolveSessionSpeedMode } from './settings-contract.js'
 import { effectiveCodexSpeedMode, SPEED_MODE_FIELD, SPEED_SHORTCUT_FIELD, SPEED_MODE_STANDARD, SPEED_MODE_FAST, supportsCodexFastMode } from './settings-contract.js'
 
+import { supportsApiFastMode, supportsApiUltrafastMode } from './api-model-options.js'
+
 const labels = { standard: 'speedStandard', fast: 'speedFast', ultrafast: 'speedUltrafast' }
 export function CodexSpeedShortcut({ available, sessionId, sessionPreferences, directory, preference, t, locked }) {
   const { current } = useSyncExternalStore(listener => directory.subscribe(listener), () => directory.getSnapshot())
   const profile = usePreferenceSnapshot(preference)
   const mode = profile[SPEED_SHORTCUT_FIELD]
   const modelId = current?.model
-  const supportsFast = profile.fastModels?.includes(modelId) ?? supportsCodexFastMode(modelId)
-  const codex = available && current?.provider === 'openai-codex' && profile.status === 'ready'
-  const enabled = codex && mode !== 'off' && supportsFast
+  const api = current?.provider === 'openai-api-key'
+  const supportedProvider = available && (current?.provider === 'openai-codex' || api) && profile.status === 'ready'
+  // API capability and defaults are a separate external contract, never subscription inference.
+  const supportsFast = api ? supportsApiFastMode(modelId)
+    : (profile.fastModels?.includes(modelId) ?? supportsCodexFastMode(modelId))
+  const enabled = supportedProvider && mode !== 'off' && supportsFast && (!api || profile.apiSpeedMode !== undefined)
   // Keep the composer subscription while a detached submenu is open, even
   // with the shortcut off and another plugin claiming the model-label slot.
-  const tracksSession = enabled || (codex && profile.composerModelPickerActive)
+  const tracksSession = enabled || (supportedProvider && profile.composerModelPickerActive)
   const status = useSessionPreferenceSnapshot(sessionPreferences, tracksSession ? sessionId : undefined)
-  const visible = enabled && status.status === 'ready'
+  const field = api ? 'apiSpeedMode' : SPEED_MODE_FIELD
+  const sessionSpeed = status[field]
+  const visible = enabled && status.status === 'ready' && (!api || sessionSpeed !== undefined)
   useLayoutEffect(() => {
     if (!visible) return
     const style = document.createElement('style')
@@ -27,16 +34,16 @@ export function CodexSpeedShortcut({ available, sessionId, sessionPreferences, d
   }, [visible])
   if (!visible) return null
 
-  const speed = effectiveCodexSpeedMode(resolveSessionSpeedMode(status.speedMode, profile.speedMode), modelId, {
-    supportsFast, supportsUltrafast: profile.ultrafastModels?.includes(modelId),
+  const speed = effectiveCodexSpeedMode(resolveSessionSpeedMode(sessionSpeed, api ? profile.apiSpeedMode : profile.speedMode), modelId, {
+    supportsFast, supportsUltrafast: api ? supportsApiUltrafastMode(modelId) : profile.ultrafastModels?.includes(modelId),
   })
   const next = speed === SPEED_MODE_STANDARD ? SPEED_MODE_FAST : SPEED_MODE_STANDARD
   const label = t(labels[speed])
-  const hint = `${t('speedTitle')} · ${label} → ${t(labels[next])}${next === SPEED_MODE_FAST ? ` · ${t('speedFastHint')}` : ''}`
+  const hint = `${t('speedTitle')} · ${label} → ${t(labels[next])}${next === SPEED_MODE_FAST ? ` · ${t(api ? 'apiFastHint' : 'speedFastHint')}` : ''}`
   const toggle = () => {
     const selected = directory.getSnapshot().current
     if (locked || selected?.provider !== current.provider || selected?.model !== modelId) return
-    void sessionPreferences.set(sessionId, { [SPEED_MODE_FIELD]: next }, status)
+    void sessionPreferences.set(sessionId, { [field]: next }, status)
   }
   return <span className="codexSpeedShortcutSeat" data-layout={mode} data-speed={speed}>
     <button type="button" className="codexSpeedShortcut" data-speed={speed}

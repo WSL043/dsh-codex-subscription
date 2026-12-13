@@ -227,10 +227,11 @@ export function StreamIdleTimeoutPreference({ preference, t }) {
  * The controller ignores a write while another is saving, so quick toggles are kept
  * in a local draft and sent as one write once the previous one has settled.
  */
-export function PickerModelsPreference({ preference, t }) {
+export function PickerModelsPreference({ preference, t, apiModels }) {
   const snapshot = usePreferenceSnapshot(preference)
   const ready = snapshot.status === 'ready' && (snapshot.writable === true || snapshot.saving === true)
-  const saved = snapshot.disabledModels
+  const saved = apiModels ? snapshot.apiDisabledModels ?? [] : snapshot.disabledModels
+  const models = apiModels ?? snapshot.availableModels
   const [draft, setDraft] = useState(saved)
   const [open, setOpen] = useState(false)
   const dirty = useRef(false)
@@ -238,21 +239,21 @@ export function PickerModelsPreference({ preference, t }) {
     const step = draftStep({ dirty: dirty.current, writable: snapshot.writable === true, draft, saved })
     if (step === 'adopt') setDraft(saved)
     else if (step === 'save' || step === 'settled') dirty.current = false
-    if (step === 'save') void preference.set({ [DISABLED_MODELS_FIELD]: draft })
+    if (step === 'save') void preference.set({ [apiModels ? 'apiDisabledModels' : DISABLED_MODELS_FIELD]: draft })
   }, [draft, saved.join(' '), snapshot.writable])
   const toggle = modelId => {
     dirty.current = true
     setDraft(current => toggleModelId(current, modelId))
   }
-  const shown = snapshot.availableModels.filter(model => !draft.includes(model.id)).length
-  if (snapshot.availableModels.length === 0) return null
+  const shown = models.filter(model => !draft.includes(model.id)).length
+  if (models.length === 0) return null
   return <div className="codexSubscriptionPickerSetting">
     <div className="codexSubscriptionPreference">
       <div className="codexSubscriptionPreferenceCopy"><SettingsLabel description={t('pickerModelsHint')}>{t('pickerModelsTitle')}</SettingsLabel></div>
-      <button className="codexSubscriptionContextTrigger" type="button" aria-expanded={open} onClick={() => setOpen(value => !value)}><span>{shown} / {snapshot.availableModels.length}</span><IconChevronDownOutline14 /></button>
+      <button className="codexSubscriptionContextTrigger" type="button" aria-expanded={open} onClick={() => setOpen(value => !value)}><span>{shown} / {models.length}</span><IconChevronDownOutline14 /></button>
     </div>
     {open ? <div className="codexSubscriptionPickerModels" role="group" aria-label={t('pickerModelsTitle')}>
-      {snapshot.availableModels.map(model => <div className="codexSubscriptionPickerModel" key={model.id}>
+      {models.map(model => <div className="codexSubscriptionPickerModel" key={model.id}>
         <span>{model.name}</span>
         <Switch checked={!draft.includes(model.id)} label={model.name} disabled={!ready} onChange={() => toggle(model.id)} />
       </div>)}
@@ -313,8 +314,16 @@ export function ContextWindowPreference({ preference, t }) {
 
 /** The account catalog is the only model list: say why it is empty, and offer one refresh. */
 /** The card heading with the model catalog's state and its refresh button on the same line, instead of a row of their own. */
-export function ModelCatalogStatus({ preference, t, title }) {
+export function ModelCatalogStatus({ preference, t, title, api }) {
   const snapshot = usePreferenceSnapshot(preference)
+  if (api) {
+    const message = api.busy ? 'catalogLoading' : api.error ?? (api.state.models?.length ? 'catalogOnline' : 'apiModelsEmpty')
+    return <div className="codexModelsHead">
+      <h3>{title}</h3>
+      <span className={api.error ? 'codexSubscriptionError' : 'codexSubscriptionPreferenceHint'} role={api.error ? 'alert' : 'status'}>{t(message)}</span>
+      <Button type="button" variant="outline" disabled={api.busy} aria-busy={api.busy} onClick={api.refresh}>{t(api.busy ? 'refreshing' : 'catalogRefresh')}</Button>
+    </div>
+  }
   const online = snapshot.catalogStatus?.source === 'online'
   const cached = snapshot.catalogStatus?.source === 'cached'
   const { refresh: catalogRefresh } = snapshot.catalogStatus ?? {}

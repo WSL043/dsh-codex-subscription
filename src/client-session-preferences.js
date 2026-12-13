@@ -2,17 +2,18 @@ import { CHANNEL, unwrap } from './rpc-contract.js'
 import { normalizeOutputVerbosity, normalizeSessionSpeedMode, OUTPUT_VERBOSITY_FIELD, SPEED_MODE_FIELD } from './settings-contract.js'
 
 const idle = Object.freeze({ status: 'loading', writable: false, saving: false })
-const fields = { [SPEED_MODE_FIELD]: normalizeSessionSpeedMode, [OUTPUT_VERBOSITY_FIELD]: normalizeOutputVerbosity }
+const fields = { apiSpeedMode: normalizeSessionSpeedMode, [SPEED_MODE_FIELD]: normalizeSessionSpeedMode, [OUTPUT_VERBOSITY_FIELD]: normalizeOutputVerbosity }
 const valid = (field, value) => typeof value === 'string' && fields[field](value) === value
 
 function ready(value) {
   // Older hosts ignore sessionId and return the full profile status. Reject it
   // rather than ever enabling a session-looking control that would write globally.
-  if (!value || Object.keys(value).length !== 3 || !Object.hasOwn(value, 'writable') || typeof value.writable !== 'boolean' ||
-    !Object.keys(fields).every(field => Object.hasOwn(value, field) && valid(field, value[field]))) {
+  const api = Object.hasOwn(value ?? {}, 'apiSpeedMode')
+  if (!value || Object.keys(value).length !== (api ? 4 : 3) || !Object.hasOwn(value, 'writable') || typeof value.writable !== 'boolean' ||
+    !Object.keys(fields).every(field => field === 'apiSpeedMode' && !api || Object.hasOwn(value, field) && valid(field, value[field]))) {
     throw new Error('Invalid session preference response')
   }
-  return { status: 'ready', writable: value.writable, saving: false, speedMode: value.speedMode, outputVerbosity: value.outputVerbosity }
+  return { status: 'ready', writable: value.writable, saving: false, ...(api && { apiSpeedMode: value.apiSpeedMode }), speedMode: value.speedMode, outputVerbosity: value.outputVerbosity }
 }
 
 // Settings and the catalog have a profile-wide controller. Composer choices must
@@ -66,6 +67,7 @@ export function createSessionPreferenceController(rpc) {
       const before = entry?.snapshot
       if (!active(entry) || before.status !== 'ready' || !before.writable || before.saving || (expected && before !== expected)) return
       const updates = Object.entries(patch)
+      if (Object.hasOwn(patch, 'apiSpeedMode') && before.apiSpeedMode === undefined) return
       if (!updates.length || !updates.every(([field, value]) => Object.hasOwn(fields, field) && valid(field, value))) return
       const request = entry.request = new AbortController()
       publish(entry, { ...before, saving: true, error: undefined })

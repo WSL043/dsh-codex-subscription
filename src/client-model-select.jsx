@@ -4,6 +4,8 @@ import { IconCheckOutline16, IconChevronDownOutline14, IconChevronRightOutline14
 import { effectiveCodexSpeedMode, OUTPUT_VERBOSITY_DEFAULT, OUTPUT_VERBOSITY_FIELD, OUTPUT_VERBOSITY_HIGH, OUTPUT_VERBOSITY_LOW, OUTPUT_VERBOSITY_MEDIUM, SPEED_MODE_FAST, SPEED_MODE_FIELD, SPEED_MODE_STANDARD, SPEED_MODE_ULTRAFAST, supportsCodexFastMode } from './settings-contract.js'
 import { fill, usePreferenceSnapshot, useSessionPreferenceSnapshot } from './client-shared.js'
 import { resolveSessionSpeedMode } from './settings-contract.js'
+import { supportsApiFastMode, supportsApiUltrafastMode, supportsApiVerbosity } from './api-model-options.js'
+
 export function createModelOptionsMenu() {
   const changes = new EventTarget()
   let request
@@ -26,11 +28,12 @@ export function createModelOptionsMenu() {
 // DSH owns the trigger and selection. Only decorate its published inline label.
 export function CodexModelLabel({ available, sessionId, sessionPreferences, provider, model, placement, selected, preference, resolveText, t }) {
   const profile = usePreferenceSnapshot(preference)
-  const tracksSpeed = available && placement === 'trigger' && selected && provider.id === 'openai-codex'
+  const api = provider.id === 'openai-api-key'
+  const tracksSpeed = available && placement === 'trigger' && selected && (provider.id === 'openai-codex' || api)
   const snapshot = useSessionPreferenceSnapshot(sessionPreferences, tracksSpeed ? sessionId : undefined)
-  const supportsFast = profile.fastModels?.includes(model.id) ?? supportsCodexFastMode(model.id)
-  const speed = effectiveCodexSpeedMode(resolveSessionSpeedMode(snapshot.speedMode, profile.speedMode), model.id, {
-    supportsFast, supportsUltrafast: profile.ultrafastModels?.includes(model.id) ?? false,
+  const supportsFast = api ? supportsApiFastMode(model.id) && snapshot.apiSpeedMode !== undefined : (profile.fastModels?.includes(model.id) ?? supportsCodexFastMode(model.id))
+  const speed = effectiveCodexSpeedMode(resolveSessionSpeedMode(api ? snapshot.apiSpeedMode : snapshot.speedMode, api ? profile.apiSpeedMode : profile.speedMode), model.id, {
+    supportsFast, supportsUltrafast: api ? supportsApiUltrafastMode(model.id) : (profile.ultrafastModels?.includes(model.id) ?? false),
   })
   const badge = model.badge && <span className="codexModelCatalogBadge" data-tone={model.badge.tone}>{resolveText(model.badge.text)}</span>
   const shortcutShown = profile.speedShortcut && profile.speedShortcut !== 'off' && supportsFast
@@ -46,19 +49,23 @@ export function CodexModelLabel({ available, sessionId, sessionPreferences, prov
 export function CodexNativeModelOptions({ available, sessionId, sessionPreferences, locked, directory, preference, t, dismiss, reportFailure, optionsMenu }) {
   const { current } = useSyncExternalStore(directory.subscribe, directory.getSnapshot)
   const profile = usePreferenceSnapshot(preference)
-  const enabled = available && current?.provider === 'openai-codex'
+  const api = current?.provider === 'openai-api-key'
+  const enabled = available && (current?.provider === 'openai-codex' || api)
   const snapshot = useSessionPreferenceSnapshot(sessionPreferences, enabled ? sessionId : undefined)
   if (!enabled) return null
-  const fast = profile.fastModels?.includes(current.model) ?? supportsCodexFastMode(current.model)
-  const ultrafast = profile.ultrafastModels?.includes(current.model) ?? false
-  const verbosity = profile.verbosityModels.includes(current.model)
-  const speed = snapshot.status === 'ready' ? effectiveCodexSpeedMode(resolveSessionSpeedMode(snapshot.speedMode, profile.speedMode), current.model, { supportsFast: fast, supportsUltrafast: ultrafast }) : undefined
+  const speedField = api ? 'apiSpeedMode' : SPEED_MODE_FIELD
+  const speedValue = snapshot[speedField]
+  const fast = api ? supportsApiFastMode(current.model) && speedValue !== undefined : (profile.fastModels?.includes(current.model) ?? supportsCodexFastMode(current.model))
+  const ultrafast = api ? supportsApiUltrafastMode(current.model) && speedValue !== undefined : (profile.ultrafastModels?.includes(current.model) ?? false)
+  const verbosity = api ? supportsApiVerbosity(current.model) : profile.verbosityModels.includes(current.model)
+  const speed = snapshot.status === 'ready' ? effectiveCodexSpeedMode(resolveSessionSpeedMode(speedValue, api ? profile.apiSpeedMode : profile.speedMode), current.model, { supportsFast: fast, supportsUltrafast: ultrafast }) : undefined
   const disabled = locked || snapshot.status !== 'ready' || !snapshot.writable || snapshot.saving
   const matchesModel = () => {
     const model = directory.getSnapshot().current
     return model?.provider === current.provider && model.model === current.model
   }
-  const option = (id, label) => ({ id, label: t(label) })
+  const option = (id, label) => ({ id, label: t(label),
+    description: api && [SPEED_MODE_FAST, SPEED_MODE_ULTRAFAST].includes(id) ? t('apiFastHint') : undefined })
   const speedItems = [option('default', 'speedFollowDefault'), option(SPEED_MODE_STANDARD, 'speedStandard')]
   if (fast) speedItems.push(option(SPEED_MODE_FAST, 'speedFast'))
   if (ultrafast) speedItems.push(option(SPEED_MODE_ULTRAFAST, 'speedUltrafast'))
@@ -99,7 +106,7 @@ export function CodexNativeModelOptions({ available, sessionId, sessionPreferenc
     </button>
   }
   return <>
-    {(fast || ultrafast) && row(SPEED_MODE_FIELD, t('speedTitle'), speedItems, snapshot.speedMode === 'default' ? 'default' : speed)}
+    {(fast || ultrafast) && row(speedField, t('speedTitle'), speedItems, speedValue === 'default' ? 'default' : speed)}
     {verbosity && row(OUTPUT_VERBOSITY_FIELD, t('verbosityTitle'), verbosityItems, snapshot.outputVerbosity)}
   </>
 }
@@ -162,7 +169,7 @@ function ModelOptionChoices({ request, close }) {
     }} onKeyDown={onKeyDown}>
     {request.items.map(item => <button key={item.id} type="button" role="menuitemradio" className="codexModelSelectOption"
       aria-checked={item.id === request.value} onClick={() => select(item.id)}>
-      <span className="codexModelSelectOptionCopy"><span className="codexModelSelectOptionName">{item.label}</span></span>
+      <span className="codexModelSelectOptionCopy"><span className="codexModelSelectOptionName">{item.label}</span>{item.description && <span className="codexModelSelectOptionDescription">{item.description}</span>}</span>
       <span className="codexModelSelectCheck">{item.id === request.value && <IconCheckOutline16 />}</span>
     </button>)}
   </div>
@@ -171,7 +178,10 @@ function ModelOptionChoices({ request, close }) {
 export function CodexModelSelect({ locked, available, sessionId, sessionPreferences, directory, load, select, preference, t, openPickerTrace }) {
   const state = useSyncExternalStore(directory.subscribe, directory.getSnapshot)
   const preferenceSnapshot = usePreferenceSnapshot(preference)
-  const local = useSessionPreferenceSnapshot(sessionPreferences, available && state.current?.provider === 'openai-codex' ? sessionId : undefined)
+  const api = state.current?.provider === 'openai-api-key'
+  const local = useSessionPreferenceSnapshot(sessionPreferences, available && (state.current?.provider === 'openai-codex' || api) ? sessionId : undefined)
+  const speedField = api ? 'apiSpeedMode' : SPEED_MODE_FIELD
+  const sessionSpeed = local[speedField]
   const [open, setOpen] = useState(false)
   const [pane, setPane] = useState('root')
   const trace = useRef(null)
@@ -189,12 +199,16 @@ export function CodexModelSelect({ locked, available, sessionId, sessionPreferen
     },
   }))), [state.groups])
   const visibleGroups = useMemo(() => {
-    const hidden = new Set(preferenceSnapshot.disabledModels)
+    const codexHidden = new Set(preferenceSnapshot.disabledModels)
+    const apiHidden = new Set(preferenceSnapshot.apiDisabledModels)
     // A group whose every model is hidden keeps its title, so the menu says why it is empty.
-    return state.groups.map(group => group.id === 'openai-codex'
-      ? { ...group, models: group.models.filter(model => !hidden.has(model.id)), allHidden: group.models.length > 0 && group.models.every(model => hidden.has(model.id)) }
-      : group).filter(group => group.models.length > 0 || group.allHidden === true)
-  }, [state.groups, preferenceSnapshot.disabledModels])
+    return state.groups.map(group => {
+      const hidden = group.id === 'openai-codex' ? codexHidden : group.id === 'openai-api-key' ? apiHidden : undefined
+      if (!hidden) return group
+      const models = group.models.filter(model => !hidden.has(model.id))
+      return { ...group, models, allHidden: group.models.length > 0 && !models.length }
+    }).filter(group => group.models.length > 0 || group.allHidden === true)
+  }, [state.groups, preferenceSnapshot.disabledModels, preferenceSnapshot.apiDisabledModels])
   const currentChoice = choices.find(choice => choice.selection.provider === state.current?.provider && choice.selection.model === state.current?.model)
   const reasoning = currentChoice?.model.reasoning
   const effectiveEffort = state.current?.reasoningEffort ?? reasoning?.defaultEffort
@@ -220,18 +234,19 @@ export function CodexModelSelect({ locked, available, sessionId, sessionPreferen
     ...group,
     models: group.models.filter(model => [model.name, model.id, model.description, group.name].some(text => typeof text === 'string' && text.toLocaleLowerCase().includes(needle))),
   })).filter(group => group.models.length > 0)
-  const speedSupported = state.current?.provider === 'openai-codex' && (preferenceSnapshot.fastModels?.includes(state.current?.model) ?? supportsCodexFastMode(state.current?.model))
+  const speedSupported = api ? supportsApiFastMode(state.current.model) && sessionSpeed !== undefined
+    : state.current?.provider === 'openai-codex' && (preferenceSnapshot.fastModels?.includes(state.current?.model) ?? supportsCodexFastMode(state.current?.model))
   const sessionReady = local.status === 'ready'
   const sessionWritable = sessionReady && local.writable && !local.saving && !locked
-  const ultrafastSupported = state.current?.provider === 'openai-codex' && (preferenceSnapshot.ultrafastModels ?? []).includes(state.current?.model)
-  const effectiveSpeed = effectiveCodexSpeedMode(resolveSessionSpeedMode(local.speedMode, preferenceSnapshot.speedMode), state.current?.model, {
+  const ultrafastSupported = api ? supportsApiUltrafastMode(state.current.model) && sessionSpeed !== undefined : state.current?.provider === 'openai-codex' && (preferenceSnapshot.ultrafastModels ?? []).includes(state.current?.model)
+  const effectiveSpeed = effectiveCodexSpeedMode(resolveSessionSpeedMode(sessionSpeed, api ? preferenceSnapshot.apiSpeedMode : preferenceSnapshot.speedMode), state.current?.model, {
     supportsFast: speedSupported,
     supportsUltrafast: ultrafastSupported,
   })
   const ultrafast = effectiveSpeed === SPEED_MODE_ULTRAFAST
   const fast = effectiveSpeed !== SPEED_MODE_STANDARD
   const speedKey = ultrafast ? 'speedUltrafast' : fast ? 'speedFast' : 'speedStandard'
-  const verbositySupported = state.current?.provider === 'openai-codex' && preferenceSnapshot.verbosityModels.includes(state.current?.model)
+  const verbositySupported = api ? supportsApiVerbosity(state.current.model) : state.current?.provider === 'openai-codex' && preferenceSnapshot.verbosityModels.includes(state.current?.model)
   const verbosityItems = [
     { id: OUTPUT_VERBOSITY_DEFAULT, label: t('verbosityDefault'), description: t('verbosityDefaultHint') },
     { id: OUTPUT_VERBOSITY_LOW, label: t('verbosityLow'), description: t('verbosityLowHint') },
@@ -336,7 +351,7 @@ export function CodexModelSelect({ locked, available, sessionId, sessionPreferen
     content = <>
       {cell('model', t('modelLabel'), modelLabel)}
       {reasoning === undefined ? null : cell('effort', t('effortLabel'), effortLabel)}
-      {(speedSupported || ultrafastSupported) && cell('speed', t('speedTitle'), sessionReady ? t(local.speedMode === 'default' ? 'speedFollowDefault' : speedKey) : undefined)}
+      {(speedSupported || ultrafastSupported) && cell('speed', t('speedTitle'), sessionReady ? t(sessionSpeed === 'default' ? 'speedFollowDefault' : speedKey) : undefined)}
       {verbositySupported && cell('verbosity', t('verbosityTitle'), verbosityLabel)}
     </>
   } else if (pane === 'model') {
@@ -370,10 +385,10 @@ export function CodexModelSelect({ locked, available, sessionId, sessionPreferen
     }))
   } else if (pane === 'speed') {
     content = <>
-      {option({ key: 'default', label: t('speedFollowDefault'), selected: local.speedMode === 'default', disabled: !sessionWritable, onClick: () => choosePreference(SPEED_MODE_FIELD, 'default') })}
-      {option({ key: SPEED_MODE_STANDARD, label: t('speedStandard'), description: t('speedStandardHint'), selected: sessionReady && local.speedMode !== 'default' && !fast, disabled: !sessionWritable, onClick: () => choosePreference(SPEED_MODE_FIELD, SPEED_MODE_STANDARD) })}
-      {speedSupported && option({ key: SPEED_MODE_FAST, label: t('speedFast'), description: t(state.current?.model === 'gpt-6-astra' ? 'speedFastAstraHint' : 'speedFastHint'), selected: local.speedMode !== 'default' && fast && !ultrafast, disabled: !sessionWritable, onClick: () => choosePreference(SPEED_MODE_FIELD, SPEED_MODE_FAST) })}
-      {ultrafastSupported && option({ key: SPEED_MODE_ULTRAFAST, label: t('speedUltrafast'), description: t('speedUltrafastHint'), selected: local.speedMode !== 'default' && ultrafast, disabled: !sessionWritable, onClick: () => choosePreference(SPEED_MODE_FIELD, SPEED_MODE_ULTRAFAST) })}
+      {option({ key: 'default', label: t('speedFollowDefault'), selected: sessionSpeed === 'default', disabled: !sessionWritable, onClick: () => choosePreference(speedField, 'default') })}
+      {option({ key: SPEED_MODE_STANDARD, label: t('speedStandard'), description: t('speedStandardHint'), selected: sessionReady && sessionSpeed !== 'default' && !fast, disabled: !sessionWritable, onClick: () => choosePreference(speedField, SPEED_MODE_STANDARD) })}
+      {speedSupported && option({ key: SPEED_MODE_FAST, label: t('speedFast'), description: api ? t('apiFastHint') : t(state.current?.model === 'gpt-6-astra' ? 'speedFastAstraHint' : 'speedFastHint'), selected: sessionSpeed !== 'default' && fast && !ultrafast, disabled: !sessionWritable, onClick: () => choosePreference(speedField, SPEED_MODE_FAST) })}
+      {ultrafastSupported && option({ key: SPEED_MODE_ULTRAFAST, label: t('speedUltrafast'), description: t(api ? 'apiFastHint' : 'speedUltrafastHint'), selected: sessionSpeed !== 'default' && ultrafast, disabled: !sessionWritable, onClick: () => choosePreference(speedField, SPEED_MODE_ULTRAFAST) })}
     </>
   } else if (pane === 'verbosity') {
     content = verbosityItems.map(item => option({ key: item.id, label: item.label, description: item.description, selected: local.outputVerbosity === item.id, disabled: !sessionWritable, onClick: () => choosePreference(OUTPUT_VERBOSITY_FIELD, item.id) }))

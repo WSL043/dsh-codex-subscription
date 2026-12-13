@@ -115,6 +115,7 @@ const settingsFields = {
   webSearchFallbackProvider: z.string(),
   webFetchFallbackProvider: z.string(),
   [FETCH_ORDER_FIELD]: z.transform(z.array(z.string()).min(1).max(100), validateFetchOrder),
+  apiDisabledModels: z.transform(z.array(z.string()).max(100), normalizeDisabledModels).default([]),
   [DISABLED_MODELS_FIELD]: z.transform(z.array(z.string()).max(100), normalizeDisabledModels).default([]),
   [AUTO_QUOTA_RETRY_FIELD]: z.boolean().default(DEFAULT_AUTO_QUOTA_RETRY),
   [ACCOUNT_FAILOVER_FIELD]: z.boolean().default(DEFAULT_ACCOUNT_FAILOVER),
@@ -233,7 +234,7 @@ export function apply(ctx, config = {}) {
   const sessionPreferenceError = error => ctx.logger?.warn?.('Could not access Codex session preferences (%s)', error?.code ?? error?.name ?? 'unknown error')
   const sessionPrefs = createSessionPreferences({
     directory: preferencesRoot && join(preferencesRoot, 'state', 'codex-subscription', 'preferences'),
-    defaults: settings.get,
+    defaults: () => ({ apiSpeedMode: 'standard', ...settings.get() }),
     parentSpeed: id => parentSpeed(ctx.get?.('agents')?.get?.(id)),
   })
   const sessionRequestPreferences = session => {
@@ -516,7 +517,8 @@ export function apply(ctx, config = {}) {
     auth: { credentials: { read: async () => undefined }, authContext: adapterAuth.authContext },
     resolveAttachments: () => ctx.get?.('attachments'),
   })
-  ctx.effect(() => ctx.llm.registerAdapter([API_KEY_PROVIDER], withDefaultReasoningEffort(withModelCatalogReady(apiAdapter, apiKeyAccess), {
+  const apiDirectory = modelDirectory(API_KEY_PROVIDER, 'apiDisabledModels')
+  ctx.effect(() => ctx.llm.registerAdapter([API_KEY_PROVIDER], withDefaultReasoningEffort(withModelCatalogReady(apiDirectory.wrap(apiAdapter), apiKeyAccess), {
     provider: API_KEY_PROVIDER, preference: () => settings.get()[DEFAULT_REASONING_EFFORT_FIELD],
   })), 'codex-subscription: OpenAI API Key')
 
@@ -539,26 +541,32 @@ export function apply(ctx, config = {}) {
     resolveAttachments: () => ctx.get?.('attachments'),
   })
   // Hiding a model means "do not use it": the host directory drops hidden models, except those a session, the default or a plugin setting still uses.
-  const hiddenDirectory = createHiddenModelDirectory({
-    provider: PROVIDER,
-    disabled: () => normalizeDisabledModels(settings.get()[DISABLED_MODELS_FIELD]),
-    pinned: () => {
-      const keep = []
-      try {
-        for (const session of ctx.get?.('sessions')?.list?.() ?? []) {
-          const route = session.requestContext?.()
-          if (route?.provider === PROVIDER && typeof route.model === 'string') keep.push(route.model)
-        }
-      } catch {}
+  function modelDirectory(provider, field) {
+    const fallback = () => {
       const selection = defaultModel.status()
-      if (selection.managed) keep.push(selection.model)
-      return keep
-    },
-    fallback: () => { const selection = defaultModel.status(); return selection.managed ? selection.model : undefined },
-    emit: () => ctx.llm.emitAdaptersUpdated?.(),
-  })
-  ctx.effect(() => settings.watch((value, previous) => hiddenDirectory.settingsChanged(normalizeDisabledModels(value[DISABLED_MODELS_FIELD]), normalizeDisabledModels(previous[DISABLED_MODELS_FIELD]))), 'codex-subscription: hidden model directory')
-  ctx.effect(() => ctx.on?.('session/event', (_session, event) => { if (event?.type === 'request/context') hiddenDirectory.dependenciesChanged() }), 'codex-subscription: hidden model dependencies')
+      return selection.provider === provider ? selection.model : undefined
+    }
+    const directory = createHiddenModelDirectory({
+      provider, disabled: () => normalizeDisabledModels(settings.get()[field]), fallback,
+      pinned: () => {
+        const keep = []
+        try {
+          for (const session of ctx.get?.('sessions')?.list?.() ?? []) {
+            const route = session.requestContext?.()
+            if (route?.provider === provider && typeof route.model === 'string') keep.push(route.model)
+          }
+        } catch {}
+        const model = fallback()
+        if (model) keep.push(model)
+        return keep
+      },
+      emit: () => ctx.llm.emitAdaptersUpdated?.(),
+    })
+    ctx.effect(() => settings.watch((value, previous) => directory.settingsChanged(normalizeDisabledModels(value[field]), normalizeDisabledModels(previous[field]))), 'codex-subscription: hidden models ' + provider)
+    ctx.effect(() => ctx.on?.('session/event', (_session, event) => { if (event?.type === 'request/context') directory.dependenciesChanged() }), 'codex-subscription: model dependencies ' + provider)
+    return directory
+  }
+  const hiddenDirectory = modelDirectory(PROVIDER, DISABLED_MODELS_FIELD)
   ctx.effect(() => settings.watch((value, previous) => {
     if (normalizeDefaultReasoningEffort(value[DEFAULT_REASONING_EFFORT_FIELD]) !== normalizeDefaultReasoningEffort(previous[DEFAULT_REASONING_EFFORT_FIELD])) ctx.llm.emitAdaptersUpdated?.()
   }), 'codex-subscription: default reasoning effort')
@@ -763,7 +771,12 @@ export function apply(ctx, config = {}) {
     usageProfileReader,
     resetCreditService,
     preferences,
-    sessionPreferences: { ...sessionPrefs, resolve: resolvePreferenceSession },
+    sessionPreferences: {
+      ...sessionPrefs, resolve: resolvePreferenceSession,
+      // Pre-upgrade records have no API speed: follow the API profile, never the Codex tier.
+      current: session => ({ apiSpeedMode: 'default', ...sessionPrefs.current(session) }),
+      update: (session, patch) => ({ apiSpeedMode: 'default', ...sessionPrefs.update(session, patch) }),
+    },
     defaultModel,
     runtimeManagement,
     remoteControl,

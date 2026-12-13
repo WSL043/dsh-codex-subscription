@@ -1,4 +1,8 @@
 export const zh = {
+  "apiFastHint": "加速档位按 API 费率额外计费，需项目和模型支持；不支持的模型使用标准速度。",
+  "apiMissingDefault": "没有 API Key 时，新会话无法使用当前默认模型。请切换账号或在“模型”中更改默认模型。",
+  "apiRouteUnchanged": "订阅账号已切换，但新会话的默认模型未更改。请重试切换。",
+  "apiSwitchHint": "切换订阅与 API 会更改新会话的默认模型，不会迁移现有会话。API 单独计费。",
   "apiKeyHint": "OpenAI API 单独计费，不包含在 ChatGPT 订阅中。保存后请在模型选择器中选择 OpenAI API 模型。",
   "apiKeyLogin": "API Key",
   "apiKeyLabel": "OpenAI API Key",

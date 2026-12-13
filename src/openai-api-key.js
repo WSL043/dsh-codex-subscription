@@ -1,3 +1,4 @@
+import { apiServiceTier, supportsApiVerbosity } from './api-model-options.js'
 import { createApiCatalog, discoverApiModels } from './api-model-catalog.js'
 import { credentialKey } from '@deepseek-ai/dsh-credentials'
 import { LlmError } from '@deepseek-ai/dsh-llm'
@@ -77,7 +78,10 @@ export function createApiKeyAccess(credentials, changed, beforeKeyChange, candid
 export function apiKeyProvider(settings, conversation, native = openaiProvider()) {
   const stream = (method, model, context, options = {}) => {
     const prefs = settings()
-    const verbosity = conversation(options)?.outputVerbosity ?? prefs.outputVerbosity
+    const local = conversation(options)
+    const verbosity = local?.outputVerbosity ?? prefs.outputVerbosity
+    const speed = local?.apiSpeedMode ?? prefs.apiSpeedMode
+    const tier = apiServiceTier(model.id, speed === 'default' ? prefs.apiSpeedMode : speed)
     // pi-ai recognizes native provider IDs when replaying Responses tool-call/item IDs.
     // Keep the alias at the DSH boundary, not inside the wire-format converter.
     const compatible = understandsSystemMessages(runtimeVersions().piAi) ? context : hoistLeadingSystem(context)
@@ -95,11 +99,12 @@ export function apiKeyProvider(settings, conversation, native = openaiProvider()
       await response.body?.cancel().catch(() => {})
       return Response.json({ error: { message: 'OpenAI API authentication or permission denied' } }, { status: response.status })
     }
-    return native[method](fixedModel, transcript, { ...options, fetch: fetchPlatform, async onPayload(payload, target) {
+    return native[method](fixedModel, transcript, { ...options, serviceTier: tier, fetch: fetchPlatform, async onPayload(payload, target) {
       let body = !options.purpose && !isDshAutoReview(context) ? withUserPreferences(payload, prefs.customInstructions?.trim(), model) : payload
-      if (/^gpt-(?:5|[6-9])(?:[.-]|$)/u.test(model.id) && ['low', 'medium', 'high'].includes(verbosity)) body = { ...body, text: { ...body.text, verbosity } }
+      if (supportsApiVerbosity(model.id) && ['low', 'medium', 'high'].includes(verbosity)) body = { ...body, text: { ...body.text, verbosity } }
       if (['low', 'high'].includes(prefs.inputImageDetail)) body = withInputImageDetail(body, prefs.inputImageDetail)
       if (['none', 'concise', 'detailed'].includes(prefs.reasoningSummary)) body = withReasoningSummary(body, prefs.reasoningSummary)
+      body = { ...body, service_tier: tier }
       return await options.onPayload?.(body, target) ?? body
     } })
   }

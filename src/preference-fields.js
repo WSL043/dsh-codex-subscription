@@ -29,6 +29,7 @@ export const PREFERENCE_FIELDS = Object.freeze({
   [SEARCH_PROVIDER_FIELD]: { choices: [SEARCH_PROVIDER_AUTO, SEARCH_PROVIDER_DSH, SEARCH_PROVIDER_CODEX], default: DEFAULT_SEARCH_PROVIDER, error: 'Invalid search provider preference' },
   [FETCH_PROVIDER_FIELD]: { choices: [FETCH_PROVIDER_DSH, FETCH_PROVIDER_CODEX, FETCH_PROVIDER_CODEX_FALLBACK], default: DEFAULT_FETCH_PROVIDER, error: 'Invalid fetch provider preference' },
   [SPEED_SHORTCUT_FIELD]: { choices: SPEED_SHORTCUT_STYLES, default: 'off', error: 'Invalid speed shortcut style' },
+  apiSpeedMode: { choices: [SPEED_MODE_STANDARD, SPEED_MODE_FAST, SPEED_MODE_ULTRAFAST], default: SPEED_MODE_STANDARD, error: 'Invalid API speed mode' },
   [SPEED_MODE_FIELD]: { choices: [SPEED_MODE_STANDARD, SPEED_MODE_FAST, SPEED_MODE_ULTRAFAST], default: DEFAULT_SPEED_MODE, error: 'Invalid speed mode preference' },
   [OUTPUT_VERBOSITY_FIELD]: { choices: [OUTPUT_VERBOSITY_DEFAULT, OUTPUT_VERBOSITY_LOW, OUTPUT_VERBOSITY_MEDIUM, OUTPUT_VERBOSITY_HIGH], default: DEFAULT_OUTPUT_VERBOSITY, error: 'Invalid output verbosity preference' },
   [REASONING_SUMMARY_FIELD]: { choices: REASONING_SUMMARIES, default: DEFAULT_REASONING_SUMMARY, error: 'Invalid reasoning summary preference' },

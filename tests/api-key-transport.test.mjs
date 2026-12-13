@@ -21,6 +21,29 @@ test('an online-only Astra release reaches Responses under its own ID, not the c
   assert.equal(result.stopReason, 'stop')
 })
 
+test('API tiers reach the wire only for compatible releases and never inherit subscription speed', async () => {
+  for (const [id, apiSpeedMode, expected] of [
+    ['gpt-6.3-astra', 'fast', 'priority'], ['gpt-6.3-astra', 'ultrafast', 'default'],
+    ['gpt-6.2-astra', 'ultrafast', 'ultrafast'], ['gpt-6.2-astra', 'standard', 'default'],
+    ['gpt-6.2-astra', 'default', 'priority'], ['gpt-6.2-astra', undefined, 'default'],
+    ['gpt-unknown', 'fast', 'default'],
+  ]) {
+    const prefs = { speedMode: 'fast', apiSpeedMode: apiSpeedMode === 'default' ? 'fast' : 'standard' }
+    const provider = apiKeyProvider(() => prefs, () => ({ apiSpeedMode, speedMode: 'ultrafast' }))
+    const model = { ...provider.getModels().find(m => m.id === 'gpt-5'), id }
+    let body
+    const response = await provider.streamSimple(model, { messages: [{ role: 'user', content: 'Hi', timestamp: 1 }] }, {
+      apiKey: 'fixture', maxRetries: 0, fetch: async (input, init) => {
+        body = await new Request(input, init).json()
+        const event = { type: 'response.completed', response: { id: 'resp_fixture', status: 'completed', model: id } }
+        return new Response(`data: ${JSON.stringify(event)}\n\n`, { headers: { 'Content-Type': 'text/event-stream' } })
+      },
+    }).result()
+    assert.equal(response.stopReason, 'stop', response.errorMessage)
+    assert.equal(body.service_tier, expected, `${id}: ${apiSpeedMode}`)
+  }
+})
+
 // Exercise the installed pi-ai implementation down to its HTTP boundary, not a
 // fake provider. The injected fetch never touches a socket or a real project.
 test('API provider sends native Responses tool schemas and parses a streamed tool call', async () => {

@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url'
 import vm from 'node:vm'
 import test from 'node:test'
 import { SlotCore } from '@deepseek-ai/dsh-client-ui-slots'
+import * as apiOptions from '../src/api-model-options.js'
 import * as settingsContract from '../src/settings-contract.js'
 import { en, zh } from '../src/client-locales.js'
 import { registerLegacyModelPicker, watchComposerModelPickerConflict } from '../src/client-model-picker-slot.js'
@@ -80,7 +81,7 @@ async function component(file, name, props, additions = {}, invoke = (fn, value)
     useEffect: effect, useLayoutEffect: effect, useId: () => fixtureId, forwardRef: fn => fn }
   const shared = { useAccountStatusSnapshot: () => ({ status: 'ready', account: { authenticated: true } }),
     usePreferenceSnapshot: () => ({}), uiLocale: () => 'en-US', fill: value => value, percent: String, windowLabel: String, validDate }
-  const dependencies = { react: hooks, 'react/jsx-runtime': { jsx: element, jsxs: element },
+  const dependencies = { react: hooks, './api-model-options.js': apiOptions, 'react/jsx-runtime': { jsx: element, jsxs: element },
     './client-shared.js': shared, './rpc-contract.js': { CHANNEL: 'fixture' },
     './client-recovery.js': { recoveryCall: (rpc, endpoint, payload) => rpc.call('fixture', endpoint, payload) },
     ...additions }
@@ -313,6 +314,15 @@ test('the classic picker toggles supported speed inside the model menu and shows
     assert.equal(a.outputVerbosity, 'default')
     assert.equal(profile.speedMode, 'fast')
     assert.equal(profile.outputVerbosity, 'high')
+    b.apiSpeedMode = 'standard'
+    state.current = { provider: 'openai-api-key', model: 'gpt-6.3-astra' }
+    state.groups = [{ id: state.current.provider, models: [{ id: state.current.model, name: 'Astra' }] }]
+    h.render(); openSpeed()
+    assert.equal(find('codexModelSelectOption', 'speedUltrafast'), undefined)
+    find('codexModelSelectOption', 'speedFast').props.onClick(); h.render()
+    assert.equal(b.apiSpeedMode, 'fast')
+    assert.equal(b.speedMode, 'standard')
+    assert.ok(bolt())
     state.current = { provider: 'deepseek', model: 'v4' }
     h.render()
     assert.equal(bolt(), undefined)
@@ -322,7 +332,7 @@ test('the classic picker toggles supported speed inside the model menu and shows
 })
 
 test('native model choices write their session and reject a stale detached submenu', async () => {
-  const model = 'gpt-6.1-sol'
+  let model = 'gpt-unknown', provider = 'openai-codex'
   const profile = { fastModels: [model], verbosityModels: [model], speedMode: 'ultrafast', outputVerbosity: 'high' }
   const snapshots = new Map([['a', { status: 'ready', writable: true, speedMode: 'fast', outputVerbosity: 'low' }],
     ['b', { status: 'ready', writable: true, speedMode: 'standard', outputVerbosity: 'medium' }]])
@@ -337,7 +347,7 @@ test('native model choices write their session and reject a stale detached subme
     },
   }
   const props = { available: true, sessionId: 'a', sessionPreferences,
-    directory: { subscribe: () => () => {}, getSnapshot: () => ({ current: { provider: 'openai-codex', model } }) },
+    directory: { subscribe: () => () => {}, getSnapshot: () => ({ current: { provider, model } }) },
     preference: { set: () => assert.fail('menu must not write profile defaults') }, t: key => key, dismiss() {}, reportFailure: assert.fail,
     optionsMenu: { set(value) { this.request = value } },
   }
@@ -371,11 +381,24 @@ test('native model choices write their session and reject a stale detached subme
     assert.equal(next.value, 'standard')
     await next.select('fast')
     assert.deepEqual(changes, [['b', { outputVerbosity: 'low' }], ['b', { speedMode: 'fast' }]])
+    provider = 'openai-api-key'; model = 'gpt-6.2-astra'
+    snapshots.get('b').apiSpeedMode = 'default'
+    h.render()
+    const tier = open('apiSpeedMode')
+    assert.equal(tier.value, 'default')
+    assert.ok(tier.items.some(item => item.id === 'ultrafast' && item.description === 'apiFastHint'))
+    await tier.select('ultrafast'); h.render()
+    assert.deepEqual(changes.at(-1), ['b', { apiSpeedMode: 'ultrafast' }])
+    assert.equal(snapshots.get('b').speedMode, 'fast')
+    const detached = open('apiSpeedMode')
+    provider = 'openai-codex'
+    await detached.select('standard')
+    assert.equal(changes.length, 3)
   } finally { h.dispose() }
 })
 
 test('speed shortcut reads and toggles its own session rather than the global default', async () => {
-  const model = 'gpt-6.1-sol'
+  let model = 'gpt-unknown'
   const profile = { status: 'ready', speedShortcut: 'label', speedMode: 'ultrafast', fastModels: [model], composerModelPickerActive: true }
   const a = { status: 'ready', writable: true, speedMode: 'fast' }
   const b = { status: 'ready', writable: true, speedMode: 'standard' }
@@ -404,6 +427,31 @@ test('speed shortcut reads and toggles its own session rather than the global de
     profile.composerModelPickerActive = false
     h.render()
     assert.equal(observedSession, undefined, 'no session preference subscription is needed with both surfaces off')
+  } finally { h.dispose() }
+})
+
+test('API shortcut requires a separate capability and session contract', async () => {
+  let model = 'gpt-unknown'
+  const profile = { status: 'ready', speedShortcut: 'label', speedMode: 'fast', fastModels: [model], apiSpeedMode: 'standard' }
+  const snapshot = { status: 'ready', writable: true, speedMode: 'fast', apiSpeedMode: 'default' }
+  const changes = []
+  const props = { available: true, sessionId: 'api-session', sessionPreferences: { set: (...args) => changes.push(args) },
+    directory: { subscribe: () => () => {}, getSnapshot: () => ({ current: { provider: 'openai-api-key', model } }) }, t: key => key }
+  const document = { createElement: () => ({ remove() {} }), head: { append() {} } }
+  const h = await component('client-speed-shortcut.jsx', 'CodexSpeedShortcut', props, { './settings-contract.js': settingsContract, './client-shared.js': {
+    usePreferenceSnapshot: () => profile, useSessionPreferenceSnapshot: () => snapshot,
+  } }, undefined, { document })
+  try {
+    assert.equal(h.tree, null, 'subscription capability must not imply API capability')
+    model = 'gpt-6.1-sol'
+    h.render()
+    assert.equal(h.tree.props['data-speed'], 'standard', 'API does not inherit subscription Fast')
+    h.tree.props.children.props.onClick()
+    assert.equal(changes[0][0], 'api-session')
+    assert.equal(changes[0][1].apiSpeedMode, 'fast')
+    assert.equal(changes[0][2], snapshot)
+    delete snapshot.apiSpeedMode
+    assert.equal(h.render(), null, 'older hosts cannot accept API session writes')
   } finally { h.dispose() }
 })
 
@@ -505,6 +553,29 @@ test('yielding the model menu keeps speed available in settings and preserves th
     snapshot.composerModelPickerActive = true
     h.render()
     assert.equal(speed().props.snapshot.speedMode, 'fast')
+  } finally { h.dispose() }
+})
+
+test('the same Models page binds refresh, defaults, visibility and speed to the selected API account', async () => {
+  const snapshot = { status: 'ready', writable: true, speedMode: 'fast', apiSpeedMode: 'standard', ultrafastModels: [] }
+  const models = [{ id: 'gpt-6.3-astra' }]
+  const api = { useCatalog: true, state: { models } }
+  const h = await component('client-pages.jsx', 'ModelsPage', { preference: {}, t: key => key, api, defaultModel: {} }, {
+    './client-shared.js': { usePreferenceSnapshot: () => snapshot }, './settings-contract.js': settingsContract,
+  })
+  const row = name => nodes(h.tree, node => node.type?.displayName === name)[0]
+  try {
+    assert.equal(row('ModelCatalogStatus').props.api, api)
+    for (const name of ['DefaultModelPreference', 'PickerModelsPreference']) assert.equal(row(name).props.apiModels, models)
+    assert.equal(row('ComposerPredictionPreference'), undefined)
+    assert.equal(nodes(h.tree, n => n.props.children === 'OpenAI API').length, 0)
+    const speed = nodes(h.tree, n => n.props.snapshot === snapshot && n.props.apiModels === models)[0]
+    const radios = nodes(speed.type(speed.props), n => n.props.field === 'apiSpeedMode')[0]
+    assert.deepEqual([...radios.props.values], ['standard', 'fast'])
+    h.render({ api: { ...api, useCatalog: false } })
+    assert.equal(row('PickerModelsPreference').props.apiModels, undefined)
+    assert.equal(row('ModelCatalogStatus').props.api, undefined)
+    assert.ok(row('ComposerPredictionPreference'))
   } finally { h.dispose() }
 })
 
@@ -933,10 +1004,13 @@ test('unused settings panels do not mount; visited panels and accessible targets
 
 test('API sign-in and refresh update the mounted settings tabs without treating API access as OAuth', async () => {
   const calls = []
+  let selected = { provider: 'other', model: 'unrelated' }
+  const apiDisabledModels = []
+  const defaultModel = { getSnapshot: () => selected, load() {}, async select(model, provider) { selected = { model, provider }; return true } }
   const snapshot = { status: 'ready', account: { authenticated: false } }
   const pages = { ModelsPage: named('ModelsPage'), CreatePage: named('CreatePage'), QuotaSettingsCard: named('QuotaSettingsCard') }
   const h = await component('client-section.jsx', 'CodexSection', {
-    t: key => key, accountStatus: { load() {} }, preference: { getSnapshot: () => ({}), load() {}, refreshModels() { calls.push('codex') } },
+    t: key => key, defaultModel, accountStatus: { load() {} }, preference: { getSnapshot: () => ({ apiDisabledModels, availableModels: [{ id: 'codex' }] }), load() {}, refreshModels() { calls.push('codex') } },
     rpc: { async call(_, name) {
       calls.push(name)
       if (name === 'api-key/status' || name === 'api-key/delete') return { configured: false, authenticated: false, models: [] }
@@ -952,23 +1026,32 @@ test('API sign-in and refresh update the mounted settings tabs without treating 
     assert.equal(notice(), false)
     await api().save('fixture'); h.render()
     assert.equal(notice(), true)
-    assert.equal(api().active, true)
+    assert.equal(api().active, false, 'saving credentials alone never changes the route')
+    assert.equal(api().useCatalog, true, 'the sole configured account can still refresh its catalog')
     assert.equal(api().state.models[0].id, 'first')
-    const panel = await component('client-pages.jsx', 'ApiModels', page('ModelsPage'))
+    const panel = await component('client-preferences.jsx', 'ModelCatalogStatus', page('ModelsPage'))
     try {
       await nodes(panel.tree, n => n.props.children === 'catalogRefresh')[0].props.onClick(); h.render()
-      panel.render(page('ModelsPage'))
-      assert.equal(nodes(panel.tree, n => n.type === 'li')[0].props.children, 'second')
+      assert.equal(api().state.models[0].id, 'second')
     } finally { panel.dispose() }
     assert.deepEqual(calls, ['api-key/status', 'api-key/save', 'api-key/refresh'])
     assert.equal(page('QuotaSettingsCard'), undefined)
     tab('create'); assert.equal(page('CreatePage').signedIn, false)
     snapshot.account = { authenticated: true }; h.render()
     assert.ok(page('CreatePage').signedIn && page('CreatePage').apiConfigured)
-    api().select(false); h.render(); assert.equal(api().active, false)
-    api().select(true); h.render(); assert.equal(api().active, true)
+    await api().select(false); h.render(); assert.equal(api().active, false)
+    assert.deepEqual(selected, { provider: 'openai-codex', model: 'codex' })
+    apiDisabledModels.push('second')
+    assert.equal(await api().select(true), false); h.render()
+    assert.equal(api().switchFailed, 'modelsHidden')
+    assert.equal(selected.provider, 'openai-codex')
+    apiDisabledModels.pop()
+    await api().select(true); h.render(); assert.equal(api().active, true)
+    assert.deepEqual(selected, { provider: 'openai-api-key', model: 'second' })
     await api().remove(); h.render()
     assert.equal(notice(), true); assert.equal(api().active, false)
+    assert.ok(api().missingDefault && api().switchToSubscription)
+    assert.equal(selected.provider, 'openai-api-key', 'deletion cannot silently change billing')
     assert.equal(page('CreatePage').apiConfigured, false)
   } finally { h.dispose() }
 })

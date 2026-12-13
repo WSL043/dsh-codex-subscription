@@ -17,6 +17,10 @@ export const connectorAccountEnglish = {
 }
 
 export const en = {
+  "apiFastHint": "Faster tiers cost more on the API and require project and model support. Unsupported models use Standard.",
+  "apiMissingDefault": "Without an API key, new chats cannot use the current default. Switch accounts or change the default in Models.",
+  "apiRouteUnchanged": "The subscription account changed, but the default for new chats did not. Retry switching.",
+  "apiSwitchHint": "Switching between subscription and API changes the default for new chats only. API usage is billed separately.",
   "apiKeyHint": "The OpenAI API is billed separately from your ChatGPT subscription. After saving, select an OpenAI API model in the model picker.",
   "apiKeyLogin": "API Key",
   "apiKeyLabel": "OpenAI API Key",

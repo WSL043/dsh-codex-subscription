@@ -89,12 +89,13 @@ function buildPreferencePatch(payload) {
     }
     patch[CUSTOM_INSTRUCTIONS_FIELD] = instructions
   }
-  if (Object.hasOwn(payload ?? {}, DISABLED_MODELS_FIELD)) {
-    const disabled = payload[DISABLED_MODELS_FIELD]
+  for (const field of [DISABLED_MODELS_FIELD, 'apiDisabledModels']) {
+    if (!Object.hasOwn(payload ?? {}, field)) continue
+    const disabled = payload[field]
     if (!Array.isArray(disabled) || disabled.length > 100 || disabled.length !== normalizeDisabledModels(disabled).length) {
       return { error: publicError('internal', 'Invalid disabled models preference') }
     }
-    patch[DISABLED_MODELS_FIELD] = disabled
+    patch[field] = disabled
   }
   if (Object.hasOwn(payload ?? {}, AUTO_QUOTA_RETRY_FIELD)) {
     if (typeof payload[AUTO_QUOTA_RETRY_FIELD] !== 'boolean') {
@@ -303,8 +304,8 @@ export function createSubscriptionRpcHandler({
       const entries = Object.entries(changes)
       if (typeof sessionId !== 'string' || !sessionId || sessionId.length > 512 || (updating
         ? entries.length === 0 || entries.some(([field, value]) =>
-          ![SPEED_MODE_FIELD, OUTPUT_VERBOSITY_FIELD].includes(field)
-          || !(field === SPEED_MODE_FIELD && value === 'default') && !PREFERENCE_FIELDS[field].choices.includes(value))
+          ![SPEED_MODE_FIELD, 'apiSpeedMode', OUTPUT_VERBOSITY_FIELD].includes(field)
+          || !(field !== OUTPUT_VERBOSITY_FIELD && value === 'default') && !PREFERENCE_FIELDS[field].choices.includes(value))
         : entries.length !== 0)) {
         return publicError('invalid-input', 'Invalid Codex session preference request')
       }

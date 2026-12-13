@@ -4,6 +4,7 @@ import { Button } from './client-primitives.jsx'
 import { CreatePage, FeatureOverview, ModelsPage, MorePage, QuotaSettingsCard, ToolsPage } from './client-pages.jsx'
 import { composerPredictionAccountKey } from './composer-prediction-controller.js'
 import { AccountCard, AccountFailureCard, useApiAccount } from './client-account.jsx'
+import { PickerModelsPreference } from './client-preferences.jsx'
 import { UsageCard } from './client-usage.jsx'
 /** The tab bar sticks to the top while the page scrolls under it, so it must paint the dialog's own background (which differs per theme). */
 function useBackdropOf(ref) {
@@ -79,16 +80,55 @@ export function CodexSection({ preference, rpc, accountStatus, t, diagnostics, d
   const accountSnapshot = useAccountStatusSnapshot(accountStatus)
   const account = accountSnapshot.account
   const [resetKey, setResetKey] = useState(0)
-  const [apiSelected, setApiSelected] = useState()
   const subscription = account?.authenticated === true
-  const api = useApiAccount(rpc, saved => {
-    setApiSelected(saved)
+  const selection = useSyncExternalStore(defaultModel?.subscribe ?? noSubscription, defaultModel?.getSnapshot ?? noSelection)
+  const remembered = useRef(new Map())
+  useEffect(() => {
+    if (selection?.model) remembered.current.set(selection.provider, selection.model)
+  }, [selection?.provider, selection?.model])
+  const [switchFailed, setSwitchFailed] = useState()
+  const [switching, setSwitching] = useState(false)
+  const api = useApiAccount(rpc, () => {
+    setSwitchFailed(undefined)
     if (preference.getSnapshot().image26ViaApi) void preference.load()
   })
-  // Switching the catalog is not consent to change the billing route for a running conversation.
-  const selection = useSyncExternalStore(defaultModel?.subscribe ?? noSubscription, defaultModel?.getSnapshot ?? noSelection)
-  api.active = api.state?.configured === true && (!subscription || (apiSelected ?? selection?.provider === 'openai-api-key'))
-  api.select = (selected, open = true) => { setApiSelected(selected); if (open) selectTab('models') }
+  // Signing in stores a credential, not permission to move a running chat or replace
+  // an unrelated DSH default. Only an explicit account switch writes a new route.
+  const apiDefault = selection?.provider === 'openai-api-key'
+  api.active = api.state?.configured === true && apiDefault
+  // An API-only account can manage its models even while an unrelated DSH default is in use.
+  api.useCatalog = api.active || (!subscription && api.state?.configured === true)
+  api.missingDefault = apiDefault && api.state?.configured === false
+  api.switchToSubscription = apiDefault || (api.state?.configured && selection?.provider !== 'openai-codex')
+  api.switching = switching || selection?.saving === true
+  api.switchFailed = switchFailed?.message
+  api.select = async useApi => {
+    if (api.switching || api.busy) return false
+    setSwitching(true); setSwitchFailed(undefined)
+    try {
+      const provider = useApi ? 'openai-api-key' : 'openai-codex'
+      if (!useApi) await preference.refreshModels()
+      const profile = preference.getSnapshot()
+      // A superseded or failed refresh may still show the previous subscription's models.
+      if ((profile.status && profile.status !== 'ready') || profile.saving || (!useApi && (profile.modelError || profile.modelsLoading))) {
+        setSwitchFailed({ message: 'defaultModelFailed' })
+        return false
+      }
+      const models = useApi ? api.state?.models : profile.availableModels
+      const hidden = useApi ? profile.apiDisabledModels : profile.disabledModels
+      const visible = models?.filter(model => !hidden?.includes(model.id)) ?? []
+      const target = visible.find(model => model.id === remembered.current.get(provider))
+        ?? visible.find(model => model.id === selection?.model) ?? visible[0]
+      if (!target) {
+        setSwitchFailed(models?.length ? { message: 'modelsHidden', provider } : { message: useApi ? 'apiModelsEmpty' : 'defaultModelNoCatalog' })
+        return false
+      }
+      if (await defaultModel?.select(target.id, provider)) return true
+      setSwitchFailed({ message: 'defaultModelFailed' })
+      return false
+    } catch { setSwitchFailed({ message: 'defaultModelFailed' }); return false }
+    finally { setSwitching(false) }
+  }
   const setAccount = accountStatus.acceptAccount
   const accountChanged = () => {
     setResetKey(value => value + 1)
@@ -114,11 +154,13 @@ export function CodexSection({ preference, rpc, accountStatus, t, diagnostics, d
     <div className="codexFlat" role="tabpanel" id={`${id}-start`} aria-labelledby={`${id}-start-tab`} hidden={tab !== 'start'}>
     {accountSnapshot.status === 'error' ? <AccountFailureCard accountStatus={accountStatus} snapshot={accountSnapshot} t={t} rpc={rpc} onRecovered={accountChanged} /> : null}
     <AccountCard rpc={rpc} t={t} account={account} setAccount={setAccount} onSignedOut={accountChanged} api={api} active={tab === 'start'} revision={resetKey} />
-    {!subscription ? null : <UsageCard key={resetKey} rpc={rpc} t={t} signedIn={account.authenticated === true} resetKey={resetKey} preference={preference} />}
-    {subscription ? <QuotaSettingsCard preference={preference} t={t} /> : null}
+    {switchFailed?.provider ? <PickerModelsPreference key={switchFailed.provider} preference={preference} t={t}
+      apiModels={switchFailed.provider === 'openai-api-key' ? api.state?.models : undefined} /> : null}
+    {!subscription || api.active ? null : <UsageCard key={resetKey} rpc={rpc} t={t} signedIn={account.authenticated === true} resetKey={resetKey} preference={preference} />}
+    {subscription && !api.active ? <QuotaSettingsCard preference={preference} t={t} /> : null}
     <FeatureOverview preference={preference} t={t} go={selectTab} webSettingsContext={webSettingsContext} />
     </div>
-    <div className="codexFlat" role="tabpanel" id={`${id}-models`} aria-labelledby={`${id}-models-tab`} hidden={tab !== 'models'}>{visited.has('models') && <ModelsPage api={api} subscription={subscription} preference={preference} t={t} defaultModel={defaultModel}
+    <div className="codexFlat" role="tabpanel" id={`${id}-models`} aria-labelledby={`${id}-models-tab`} hidden={tab !== 'models'}>{visited.has('models') && <ModelsPage api={api} preference={preference} t={t} defaultModel={defaultModel}
       rpc={rpc} active={tab === 'models'} accountKey={composerPredictionAccountKey(accountSnapshot)} />}</div>
     <div className="codexFlat" role="tabpanel" id={`${id}-tools`} aria-labelledby={`${id}-tools-tab`} hidden={tab !== 'tools'}>{visited.has('tools') && <ToolsPage preference={preference} rpc={rpc} t={t} accountSnapshot={accountSnapshot} retryAccount={accountStatus.retry} active={tab === 'tools'} webSettingsContext={webSettingsContext}
       openSubagentBundle={openSubagentBundle && (() => { openSubagentBundle(); if (!embedded) close?.() })} />}</div>

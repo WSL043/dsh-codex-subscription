@@ -3,9 +3,11 @@ import { closeSync, fsyncSync, linkSync, mkdirSync, openSync, readFileSync, rena
 import { dirname, join } from 'node:path'
 import { effectiveCodexSpeedMode, normalizeOutputVerbosity, normalizeSpeedMode, normalizeSessionSpeedMode, resolveSessionSpeedMode } from './settings-contract.js'
 
-const standard = Object.freeze({ speedMode: 'standard', outputVerbosity: 'default' })
+const standard = Object.freeze({ speedMode: 'standard', apiSpeedMode: 'standard', outputVerbosity: 'default' })
 const choices = value => Object.freeze({
   speedMode: normalizeSessionSpeedMode(value?.speedMode),
+  // v1 records without an API tier must never inherit a subscription's paid speed.
+  ...(value?.apiSpeedMode !== undefined && { apiSpeedMode: normalizeSessionSpeedMode(value.apiSpeedMode) }),
   outputVerbosity: normalizeOutputVerbosity(value?.outputVerbosity),
 })
 const headerOf = session => session.header ?? session.meta
@@ -17,7 +19,7 @@ function read(file) {
   catch (error) { if (error.code === 'ENOENT') return undefined; throw error }
   const value = JSON.parse(text)
   const normalized = choices(value)
-  if (value?.version !== 1 || normalized.speedMode !== value.speedMode || normalized.outputVerbosity !== value.outputVerbosity) {
+  if (value?.version !== 1 || normalized.apiSpeedMode !== value.apiSpeedMode || normalized.speedMode !== value.speedMode || normalized.outputVerbosity !== value.outputVerbosity) {
     throw new Error('Invalid Codex session preferences on disk')
   }
   return normalized
@@ -91,7 +93,9 @@ export function createSessionPreferences({ directory, defaults, parentSpeed = ()
     forRequest(session) {
       const value = current(session)
       const override = overrides.get(session.id)
-      return { ...value, speedMode: override?.mode ?? resolveSessionSpeedMode(value.speedMode, defaults()?.speedMode) }
+      const api = value.apiSpeedMode
+      return { ...value, ...(api !== undefined && { apiSpeedMode: resolveSessionSpeedMode(api, defaults()?.apiSpeedMode) }),
+        speedMode: override?.mode ?? resolveSessionSpeedMode(value.speedMode, defaults()?.speedMode) }
     },
     update(session, patch) {
       if (!directory) throw new Error('Codex session preference storage is unavailable')

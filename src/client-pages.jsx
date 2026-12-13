@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import { Hint, SettingsLabel } from './client-hint.jsx'
+import { supportsApiFastMode, supportsApiUltrafastMode } from './api-model-options.js'
 import { Radios, SwitchRow } from './client-preferences-shared.jsx'
 import { Button, Switch, IconChevronRightOutline14 } from './client-primitives.jsx'
 import { usePreferenceSnapshot } from './client-shared.js'
@@ -98,17 +99,19 @@ function OutputVerbosityPreference({ preference, t }) {
   </div>
 }
 
-function SpeedPreference({ snapshot, preference, t }) {
-  const ultrafast = snapshot.ultrafastModels.length > 0
+function SpeedPreference({ snapshot, preference, t, apiModels }) {
+  const field = apiModels ? 'apiSpeedMode' : SPEED_MODE_FIELD
+  const fast = !apiModels || apiModels.some(model => supportsApiFastMode(model.id))
+  const ultrafast = apiModels ? apiModels.some(model => supportsApiUltrafastMode(model.id)) : snapshot.ultrafastModels.length > 0
   const values = [SPEED_MODE_STANDARD, SPEED_MODE_FAST]
-  if (ultrafast || snapshot.speedMode === SPEED_MODE_ULTRAFAST) values.push(SPEED_MODE_ULTRAFAST)
+  if (ultrafast || snapshot[field] === SPEED_MODE_ULTRAFAST) values.push(SPEED_MODE_ULTRAFAST)
   const labels = { [SPEED_MODE_STANDARD]: 'speedStandard', [SPEED_MODE_FAST]: 'speedFast', [SPEED_MODE_ULTRAFAST]: 'speedUltrafast' }
   return <div className="codexSubscriptionPreference codexComposerMenuOption">
-    <div className="codexSubscriptionPreferenceCopy"><SettingsLabel description={ultrafast
+    <div className="codexSubscriptionPreferenceCopy"><SettingsLabel description={apiModels ? t('apiFastHint') : ultrafast
       ? `${t('speedFastHint')} · ${t('speedUltrafastHint')}` : t('speedFastHint')}>{t('defaultSpeedTitle')}</SettingsLabel></div>
-    <Radios snapshot={snapshot} preference={preference} field={SPEED_MODE_FIELD} values={values}
+    <Radios snapshot={snapshot} preference={preference} field={field} values={values}
       name="codex-speed" label={t('defaultSpeedTitle')} text={value => t(labels[value])}
-      disabledValues={ultrafast ? [] : [SPEED_MODE_ULTRAFAST]} />
+      disabledValues={!fast ? [SPEED_MODE_FAST, SPEED_MODE_ULTRAFAST] : ultrafast ? [] : [SPEED_MODE_ULTRAFAST]} />
   </div>
 }
 
@@ -129,41 +132,20 @@ function CustomInstructionsPreference({ preference, snapshot, t }) {
   </div>
 }
 
-/** Both the settings list and DSH picker use the same project/SDK intersection. */
-export function ApiModels({ api, preference, t, defaultModel }) {
-  const models = api.state.models ?? []
-  return <>
-    <div className="codexSubscriptionAccountRow">
-      <h3>{t('apiModelsTitle')} · {models.length}</h3>
-      <Button type="button" variant="outline" disabled={api.busy} onClick={api.refresh}>{t('catalogRefresh')}</Button>
-    </div>
-    <Hint>{t('apiModelsHint')}</Hint>
-    {api.busy ? <p role="status">{t('catalogLoading')}</p> : null}
-    {api.error ? <p className="codexSubscriptionError" role="alert">{t(api.error)}</p> : null}
-    {!api.busy && !api.error && !models.length ? <p role="status">{t('apiModelsEmpty')}</p> : null}
-    {models.length ? <details><summary>{t('settingsTab_models')} ({models.length})</summary><ul>{models.map(model => <li key={model.id}>{model.id}</li>)}</ul></details> : null}
-    {defaultModel ? <DefaultModelPreference preference={preference} defaultModel={defaultModel} apiModels={models} t={t} /> : null}
-  </>
-}
-
-export function ModelsPage({ preference, t, defaultModel, rpc, active, accountKey, api, subscription }) {
+/** Both accounts share the same controls; the catalog and billable defaults are scoped separately. */
+export function ModelsPage({ preference, t, defaultModel, rpc, active, accountKey, api }) {
   const snapshot = usePreferenceSnapshot(preference)
+  const apiModels = api?.useCatalog ? api.state.models ?? [] : undefined
   const loaded = snapshot.status === 'ready'
   const customMenu = snapshot.composerModelPickerActive
   const menuLabels = { auto: 'composerMenuAuto', dsh: 'composerMenuDsh', legacy: 'composerMenuSubscription' }
   return <div className="codexSubscriptionAdvancedPreferences">
     <section className="codexSubscriptionCard codexSubscriptionPreferencesCard" aria-label={t('modelsSectionTitle')}>
-      {subscription && api?.state?.configured ? <div className="codexSubscriptionActions">
-        <Button variant={!api.active ? 'primary' : 'outline'} aria-pressed={!api.active} onClick={() => api.select(false)}>Codex</Button>
-        <Button variant={api.active ? 'primary' : 'outline'} aria-pressed={api.active} onClick={() => api.select(true)}>OpenAI API</Button>
-      </div> : null}
-      {api?.active ? <ApiModels api={api} preference={preference} defaultModel={defaultModel} t={t} /> : <>
-      <ModelCatalogStatus preference={preference} t={t} title={t('modelsSectionTitle')} />
-      {defaultModel === undefined ? null : <><DefaultModelPreference preference={preference} defaultModel={defaultModel} t={t} /><div className="codexSubscriptionDivider" /></>}
-      </>}
+      <ModelCatalogStatus preference={preference} t={t} title={t('modelsSectionTitle')} api={api?.useCatalog ? api : undefined} />
+      {defaultModel === undefined ? null : <><DefaultModelPreference preference={preference} defaultModel={defaultModel} apiModels={apiModels} t={t} /><div className="codexSubscriptionDivider" /></>}
       <DefaultReasoningEffortPreference preference={preference} t={t} />
     </section>
-    {!api?.active ? <section className="codexSubscriptionCard codexSubscriptionPreferencesCard" aria-label={t('composerSettingsTitle')}>
+    <section className="codexSubscriptionCard codexSubscriptionPreferencesCard" aria-label={t('composerSettingsTitle')}>
       <h3>{t('composerSettingsTitle')}</h3>
       <div className="codexComposerMenuGroup" role="group" aria-label={t('legacyModelPicker')}>
         <div className="codexSubscriptionPreference">
@@ -174,16 +156,16 @@ export function ModelsPage({ preference, t, defaultModel, rpc, active, accountKe
           <Radios snapshot={snapshot} preference={preference} field="composerModelPicker" values={COMPOSER_MODEL_PICKER_MODES}
             name="codex-model-picker" label={t('legacyModelPicker')} text={value => t(menuLabels[value])} disabled={!loaded || snapshot.saving} />
         </div>
-        {loaded ? <SpeedPreference snapshot={snapshot} preference={preference} t={t} /> : null}
+        {loaded ? <SpeedPreference apiModels={apiModels} snapshot={snapshot} preference={preference} t={t} /> : null}
         <div className="codexSubscriptionPreference codexComposerSpeedShortcutSetting">
           <div className="codexSubscriptionPreferenceCopy"><SettingsLabel>{t('speedShortcutTitle')}</SettingsLabel></div>
           <Radios snapshot={snapshot} preference={preference} field={SPEED_SHORTCUT_FIELD} values={SPEED_SHORTCUT_STYLES}
             name="codex-speed-shortcut" label={t('speedShortcutTitle')} text={value => t(`speedShortcut_${value}`)} />
         </div>
       </div>
-      <PickerModelsPreference preference={preference} t={t} />
-      <ComposerPredictionPreference preference={preference} t={t} rpc={rpc} active={active} accountKey={accountKey} />
-    </section> : null}
+      <PickerModelsPreference key={apiModels ? 'api' : 'codex'} apiModels={apiModels} preference={preference} t={t} />
+      {!apiModels && <ComposerPredictionPreference preference={preference} t={t} rpc={rpc} active={active} accountKey={accountKey} />}
+    </section>
     <section className="codexSubscriptionCard codexSubscriptionPreferencesCard" aria-label={t('answerStyleTitle')}>
       <h3>{t('answerStyleTitle')}</h3>
       <ReasoningSummaryPreference preference={preference} t={t} />
@@ -194,7 +176,7 @@ export function ModelsPage({ preference, t, defaultModel, rpc, active, accountKe
       <div className="codexSubscriptionDivider" />
       <CustomInstructionsPreference preference={preference} snapshot={snapshot} t={t} />
     </section>
-    {!api?.active ? <details className="codexSubscriptionCard codexAdvancedFold">
+    {!apiModels ? <details className="codexSubscriptionCard codexAdvancedFold">
       <summary>{t('advancedTitle')}<span>{t('advancedSummary')}</span></summary>
       <div className="codexAdvancedBody">
         <ContextWindowPreference preference={preference} t={t} />

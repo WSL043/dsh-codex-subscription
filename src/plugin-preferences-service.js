@@ -80,6 +80,8 @@ export function createPluginPreferencesService({
       const subagentBackend = getSubagentBackend()
       const fetchRouted = fetchRoutingAvailable()
       return {
+        apiSpeedMode: settings.get().apiSpeedMode ?? 'standard',
+        apiDisabledModels: normalizeDisabledModels(settings.get().apiDisabledModels),
         [DISABLED_MODELS_FIELD]: normalizeDisabledModels(settings.get()[DISABLED_MODELS_FIELD]),
         [AUTO_QUOTA_RETRY_FIELD]: normalizeAutoQuotaRetry(settings.get()[AUTO_QUOTA_RETRY_FIELD]),
         [ACCOUNT_FAILOVER_FIELD]: normalizeAccountFailover(settings.get()[ACCOUNT_FAILOVER_FIELD]),

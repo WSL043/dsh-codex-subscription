@@ -102,5 +102,5 @@ test('native Responses catalog and HTTP dispatch use only the platform URL, key 
   assert.match(captured.body.instructions, /Answer briefly/)
   assert.equal(captured.body.text.verbosity, 'low')
   assert.equal(captured.body.reasoning.summary, 'concise')
-  assert.equal(captured.body.service_tier, undefined)
+  assert.equal(captured.body.service_tier, 'default')
 })
