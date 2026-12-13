@@ -1,4 +1,5 @@
 import { SketchLayerPanel } from './sketch-layer-panel.jsx'
+import { randomUuid } from './browser-uuid.js'
 import { SketchPicturePanel } from './sketch-picture-panel.jsx'
 import { SketchControls } from './sketch-controls.jsx'
 import { newTextBounds } from './sketch-text.js'
@@ -983,7 +984,7 @@ export function SketchStudio({
               const eraseStroke = tool === 'eraser' && eraser === 'stroke'
               if (!eraseStroke)
                 layer.strokes.push({
-                  id: crypto.randomUUID(),
+                  id: randomUuid(),
                   color,
                   opacity: flow / 100,
                   shape: tool,
@@ -1071,7 +1072,7 @@ export function SketchStudio({
                     editObject({ text: textEdit.value })
                   } else {
                     const [a, b] = newTextBounds(textEdit.point),
-                      id = crypto.randomUUID()
+                      id = randomUuid()
                     const next = applySketchCommands(doc.current, [
                       {
                         op: 'stroke',

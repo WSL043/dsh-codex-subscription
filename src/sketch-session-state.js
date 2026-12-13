@@ -1,11 +1,12 @@
 import { createSketchLayers } from './sketch-layers.js'
+import { randomUuid } from './browser-uuid.js'
 
 // Owned by the plugin session, not the input slot. A slot can remount between tools.
 export function createSketchSessionState() {
   const ref = current => ({current})
   return {
     doc:ref(createSketchLayers()), undo:ref([]), redo:ref([]), images:ref(new Map()),
-    timeline:ref([]), saved:ref(null), dirty:ref(false), documentId:ref(crypto.randomUUID()), documentRevision:ref(0), restoreId:ref(null), mounts:0,
+    timeline:ref([]), saved:ref(null), dirty:ref(false), documentId:ref(randomUuid()), documentRevision:ref(0), restoreId:ref(null), mounts:0,
     agentAdapter:ref({}), agentSession:ref(null), agentRun:ref(null),
   }
 }

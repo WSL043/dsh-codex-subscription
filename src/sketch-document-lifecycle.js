@@ -7,6 +7,7 @@ import {
   importSketchImage
 } from './sketch-drafts.js'
 import { decodeSketchDocument } from './sketch-formats.js'
+import { randomUuid } from './browser-uuid.js'
 
 // Document ownership is independent of the dialog and its render cycle.
 export function createSketchDocumentLifecycle(
@@ -41,7 +42,7 @@ export function createSketchDocumentLifecycle(
     const savingDocument = documentId.current,
       savingRevision = documentRevision.current
     const row = {
-      id: saved.current?.id ?? crypto.randomUUID(),
+      id: saved.current?.id ?? randomUuid(),
       name:
         name?.trim() ||
         saved.current?.name ||
@@ -79,7 +80,7 @@ export function createSketchDocumentLifecycle(
     }
   }
   const replace = (next, decoded, identity) => {
-    documentId.current = crypto.randomUUID()
+    documentId.current = randomUuid()
     documentRevision.current++
     doc.current = identifyObjects(structuredClone(next))
     setSelection(null)
