@@ -10,7 +10,9 @@
 
 Sign in with ChatGPT Plus / Pro to use GPT-6 and other Codex models, quota, web search, and image generation inside DSH. Subscription mode requires neither an OpenAI API key nor the Codex CLI.
 
-Alternatively, choose **API Key** under **Settings → Codex Subscription** to configure the official OpenAI API. If already signed in, choose **Add account** first. Selecting an API model bills the API project, not the ChatGPT subscription. In an API-model session, the existing image tool uses the OpenAI Images API for generation and reference-image edits. You can request **GPT Image 2.6 Flare** or **Sunburst**, including animated GIF output. A failed API request never falls back to 2.5 or the subscription. The key does not enable subscription search, connectors, or quota resets.
+Alternatively, choose **API Key** under **Settings → Codex Subscription** to configure the official OpenAI API. If already signed in, choose **Add account** first. **Verify and sign in** checks project model access before saving. Under **Models → OpenAI API**, refresh the supported chat models for that project or set a default for new conversations. Switching catalogs does not change an existing chat. Successful verification does not guarantee available credit or inference access to every listed model.
+
+Selecting an API model bills the API project, not the ChatGPT subscription. In an API-model session, the existing image tool uses the OpenAI Images API for generation and reference-image edits. You can request **GPT Image 2.6 Flare** or **Sunburst**, including animated GIF output. A failed API request never falls back to 2.5 or the subscription. The key does not enable subscription search, connectors, or quota resets.
 
 With both a ChatGPT sign-in and an API key, **Create → Use the API for GPT Image 2.6** enables separate billing (off by default). In Codex subscription chats, only 2.6 Flare and Sunburst generation, edits and animated GIF requests send prompts and selected references to the OpenAI API. Chat and other image models stay on the subscription. Removing or replacing the key turns this option off.
 

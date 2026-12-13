@@ -70,12 +70,14 @@ export function createDefaultModelController({ resolveService, resolveEditor, li
   }
   const select = async request => {
     const model = request?.model
-    if (!validDefaultModelId(model)) throw new DefaultModelError('invalid-model', 'Invalid default model')
-    const catalog = typeof listModels === 'function' ? listModels() : undefined
-    if (Array.isArray(catalog) && catalog.length > 0 && !catalog.includes(model)) {
-      throw new DefaultModelError('invalid-model', 'Invalid default model')
-    }
+    const provider = request?.provider === undefined ? DEFAULT_MODEL_PROVIDER : request.provider
+    if (![DEFAULT_MODEL_PROVIDER, 'openai-api-key'].includes(provider) || !validDefaultModelId(model)) throw new DefaultModelError('invalid-model', 'Invalid default model')
     return enqueue(async () => {
+      // The API route is opt-in and never accepts an unverified or empty project catalog.
+      const catalog = listModels?.(provider)
+      if ((provider !== DEFAULT_MODEL_PROVIDER || catalog?.length) && !catalog?.includes(model)) {
+        throw new DefaultModelError('invalid-model', 'Invalid default model')
+      }
       const current = service()
       if (current === undefined || typeof current.saveSelection !== 'function') {
         throw new DefaultModelError('unavailable', 'This DSH deployment cannot save a default model')
@@ -83,16 +85,16 @@ export function createDefaultModelController({ resolveService, resolveEditor, li
       const previous = read()
       // Re-picking the same model keeps the effort the user chose for it; a
       // different model starts from that model's own default effort.
-      const reasoningEffort = previous?.provider === DEFAULT_MODEL_PROVIDER && previous.model === model
+      const reasoningEffort = previous?.provider === provider && previous.model === model
         ? previous.reasoningEffort
         : undefined
       await current.saveSelection({
-        provider: DEFAULT_MODEL_PROVIDER,
+        provider,
         model,
         ...reasoningEffort === undefined ? {} : { reasoningEffort },
       })
       const applied = read()
-      if (applied?.provider !== DEFAULT_MODEL_PROVIDER || applied.model !== model) {
+      if (applied?.provider !== provider || applied.model !== model) {
         throw new DefaultModelError('unavailable', 'The default model could not be saved')
       }
       return status()

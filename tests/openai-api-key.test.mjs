@@ -2,13 +2,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { apiKeyProvider, API_KEY_PROVIDER, createApiKeyAccess } from '../src/openai-api-key.js'
 
-test('API key RPC stores, rotates and removes only its own credential record, without echoing it', async () => {
+test('API key RPC stores, rotates and removes only its own credential record, without echoing it', async t => {
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ data: [] }))
   const records = new Map([['codex-subscription/accounts', { kind: 'grant', payload: { untouched: true } }]])
   let changes = 0
   const access = createApiKeyAccess({
     readRecord: id => records.get(id), modifyRecord: async (id, f) => records.set(id, await f(records.get(id))), deleteRecord: id => records.delete(id),
   }, () => { changes++ })
-  const status = configured => ({ ok: true, value: { provider: API_KEY_PROVIDER, configured } })
+  const status = configured => ({ ok: true, value: { provider: API_KEY_PROVIDER, configured, authenticated: configured, models: [] } })
   assert.deepEqual(await access.rpc('api-key/status'), status(false))
   await assert.rejects(access.resolve(), { code: 'MISSING_CREDENTIAL' })
   for (const apiKey of ['', null, 'two\nlines', 'x'.repeat(4097)]) assert.equal((await access.rpc('api-key/save', { apiKey })).error.code, 'invalid-input')
@@ -23,6 +24,33 @@ test('API key RPC stores, rotates and removes only its own credential record, wi
   assert.equal(changes, 3)
   const broken = createApiKeyAccess({ readRecord() { throw Error('private failure detail') } })
   assert.doesNotMatch(JSON.stringify(await broken.rpc('api-key/status')), /private failure detail/)
+})
+
+test('cold credentials, rejected replacements, transient errors and revocation never mix project directories', async t => {
+  let status = 200, record = { kind: 'api-key', key: 'original' }, resets = 0
+  const access = createApiKeyAccess({ readRecord: () => record, modifyRecord: async (_, f) => { record = await f() } }, undefined, () => resets++)
+  t.mock.method(globalThis, 'fetch', async () => Response.json(status === 200 ? { data: [{ id: 'gpt-5' }] } : { error: 'private failure detail' }, { status }))
+  await access.initialize()
+  assert.deepEqual(access.getModels().map(m => m.id), ['gpt-5'])
+  status = 401
+  const denied = await access.rpc('api-key/save', { apiKey: 'replacement' })
+  assert.equal(denied.error.code, 'invalid')
+  assert.doesNotMatch(JSON.stringify(denied), /private failure detail|replacement/)
+  assert.equal(record.key, 'original'); assert.equal(resets, 0)
+  const refresh = async () => (await access.rpc('api-key/refresh')).value
+  for (status of [429, 500]) {
+    const retry = await refresh()
+    assert.equal(retry.authenticated, true); assert.equal(retry.models[0].id, 'gpt-5')
+    assert.equal(retry.error, status === 429 ? 'limited' : 'network')
+  }
+  status = 403
+  const revoked = await refresh()
+  assert.equal(revoked.error, 'forbidden'); assert.equal(revoked.authenticated, false)
+  assert.deepEqual(access.getModels(), [])
+  status = 200; await refresh()
+  record.key = 'different-project'; status = 500
+  assert.equal((await access.initialize()).authenticated, false)
+  assert.deepEqual(access.getModels(), [])
 })
 
 test('native Responses catalog and HTTP dispatch use only the platform URL, key and compatible preferences', async () => {

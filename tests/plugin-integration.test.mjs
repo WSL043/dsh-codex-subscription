@@ -569,7 +569,16 @@ test('adapter is registered immediately and disposal cannot wait for or register
   assert.equal(host.registered.length, 2, 'late initialization cannot register an adapter again')
 })
 
-test('API key RPC changes only the separate API model route, including after removal', async () => {
+test('API-only sign-in, refresh, adapter listing and default selection share one verified online catalog', async t => {
+  let ids = ['gpt-5', 'gpt-image-2', 'unknown']
+  let reads = 0
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    assert.equal(url, 'https://api.openai.com/v1/models')
+    assert.equal(init.redirect, 'error')
+    assert.equal(init.headers.Authorization, 'Bearer fixture')
+    reads++
+    return Response.json({ data: ids.map(id => ({ id })) })
+  })
   const host = fakeContext()
   applyPlugin(host.ctx, host.config)
   await host.settleEffects()
@@ -578,16 +587,35 @@ test('API key RPC changes only the separate API model route, including after rem
   const request = (name, payload = {}) => host.request(name, payload, new AbortController().signal)
   const subscription = await request('status')
   assert.deepEqual(await adapter.listModels(provider), [])
-  assert.deepEqual(await request('api-key/status'), { ok: true, value: { configured: false, provider } })
-  assert.deepEqual(await request('api-key/save', { apiKey: 'fixture' }), { ok: true, value: { configured: true, provider } })
-  assert.ok((await adapter.listModels(provider)).length > 0)
+  const empty = { ok: true, value: { configured: false, authenticated: false, provider, models: [] } }
+  assert.deepEqual(await request('api-key/status'), empty)
+  const saved = await request('api-key/save', { apiKey: 'fixture' })
+  assert.equal(saved.value?.authenticated, true)
+  assert.deepEqual(saved.value.models.map(m => m.id), ['gpt-5'])
+  assert.deepEqual((await adapter.listModels(provider)).map(m => m.id), ['gpt-5'])
+  assert.equal(reads, 1)
+  ids = ['gpt-4.1-mini']
+  const refreshed = await request('api-key/refresh')
+  assert.deepEqual(refreshed.value.models.map(m => m.id), ids)
+  assert.deepEqual((await adapter.listModels(provider)).map(m => m.id), ids)
+  assert.equal(reads, 2)
+  await assert.rejects(adapter.resolveModel(provider, 'gpt-5'), { code: 'UNKNOWN_MODEL' })
+  assert.equal((await adapter.prepareCall(provider, ids[0])).model.id, ids[0])
+  let current = { provider: 'openai-codex', model: ids[0], reasoningEffort: 'high' }
+  host.ctx.provide('agentDefaultModel', { currentSelection: () => current, saveSelection: value => { current = value } })
+  assert.equal((await request('default-model/select', { provider, model: 'gpt-5' })).ok, false)
+  assert.equal((await request('default-model/select', { provider: 'other', model: ids[0] })).ok, false)
+  assert.equal((await request('default-model/select', { provider, model: ids[0] })).ok, true)
+  assert.deepEqual(current, { provider, model: ids[0] })
   assert.deepEqual(await request('status'), subscription)
-  assert.deepEqual(await request('api-key/delete'), { ok: true, value: { configured: false, provider } })
+  assert.deepEqual(await request('api-key/delete'), empty)
+  assert.equal((await request('default-model/select', { provider, model: ids[0] })).ok, false)
   assert.deepEqual(await adapter.listModels(provider), [])
   assert.deepEqual(await request('status'), subscription)
 })
 
-test('2.6 billing starts off and cannot transfer to a replaced or re-added project key', async () => {
+test('2.6 billing starts off and cannot transfer to a replaced or re-added project key', async t => {
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ data: [] }))
   const host = fakeContext()
   applyPlugin(host.ctx, host.config)
   await host.settleEffects()

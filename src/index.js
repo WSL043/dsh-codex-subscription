@@ -206,7 +206,7 @@ export function apply(ctx, config = {}) {
   const defaultModel = createDefaultModelController({
     resolveService: () => ctx.get?.('agentDefaultModel'),
     resolveEditor: () => ctx.get?.('configEditor'),
-    listModels: () => modelCatalog.getModels().map(model => model.id),
+    listModels: provider => (provider === API_KEY_PROVIDER ? apiKeyAccess : modelCatalog).getModels().map(model => model.id),
   })
   const accountScope = async () => {
     await resolveAuth()
@@ -489,22 +489,26 @@ export function apply(ctx, config = {}) {
     return () => { unwatch(); connectorAccounts.clear(); for (const dispose of disposers) dispose(); disposers = [] }
   }, 'codex-subscription: ChatGPT connectors')
 
+  const apiProvider = apiKeyProvider(settings.get, resolveRequestPreferences)
   const apiKeyAccess = createApiKeyAccess(ctx.credentials, () => ctx.llm.emitAdaptersUpdated?.(), async signal => {
     // A different project must not inherit permission to bill subscription image requests.
     if (settings.get().image26ViaApi !== true) return
     const reset = { image26ViaApi: false }
     await settings.update(reset)
     if (!await settlesLive(preferences, reset, signal)) throw new Error('Could not reset image billing')
-  })
-  const apiProvider = apiKeyProvider(settings.get, resolveRequestPreferences)
+  }, apiProvider.getModels)
   // Share image limits and retry/idle preferences, never subscription auth or its wrappers.
-  let previousProfiles, apiProfiles
+  let previousProfiles, previousModels, apiProfiles
   const apiAdapter = new PiAiAdapter({
     profiles: () => {
       const current = profiles()
-      if (previousProfiles !== current) {
+      // PiAiAdapter caches descriptors by profile identity, including the first empty list.
+      const models = apiKeyAccess.getModels()
+      if (previousProfiles !== current || previousModels !== models) {
+        previousModels = models
+        const route = { ...apiProvider, getModels: () => models, getAllModels: () => models }
         previousProfiles = current
-        apiProfiles = new Map([[API_KEY_PROVIDER, { ...current.get(PROVIDER), provider: API_KEY_PROVIDER, displayName: apiProvider.name, piProvider: apiProvider }]])
+        apiProfiles = new Map([[API_KEY_PROVIDER, { ...current.get(PROVIDER), provider: API_KEY_PROVIDER, displayName: apiProvider.name, piProvider: route }]])
       }
       return apiProfiles
     },
@@ -512,7 +516,7 @@ export function apply(ctx, config = {}) {
     auth: { credentials: { read: async () => undefined }, authContext: adapterAuth.authContext },
     resolveAttachments: () => ctx.get?.('attachments'),
   })
-  ctx.effect(() => ctx.llm.registerAdapter([API_KEY_PROVIDER], withDefaultReasoningEffort(apiAdapter, {
+  ctx.effect(() => ctx.llm.registerAdapter([API_KEY_PROVIDER], withDefaultReasoningEffort(withModelCatalogReady(apiAdapter, apiKeyAccess), {
     provider: API_KEY_PROVIDER, preference: () => settings.get()[DEFAULT_REASONING_EFFORT_FIELD],
   })), 'codex-subscription: OpenAI API Key')
 

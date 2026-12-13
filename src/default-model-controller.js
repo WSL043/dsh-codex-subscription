@@ -42,7 +42,7 @@ export function createDefaultModelController(rpc) {
     }
   }
   const load = async () => {
-    if (disposed) return
+    if (disposed || snapshot.saving) return
     const current = ++generation
     try {
       const value = unwrap(await rpc.call(CHANNEL, 'default-model/status', {}))
@@ -77,7 +77,7 @@ export function createDefaultModelController(rpc) {
       return () => listeners.delete(listener)
     },
     load,
-    select: model => save('default-model/select', { model }),
+    select: (model, provider) => save('default-model/select', { model, ...(provider && { provider }) }),
     reset: () => save('default-model/reset', {}),
     dispose: () => {
       if (disposed) return

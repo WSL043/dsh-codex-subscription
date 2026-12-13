@@ -421,7 +421,8 @@ export function withModelCatalogReady(adapter, catalog, { signal: lifetime } = {
     const active = lifetime && signal ? AbortSignal.any([lifetime, signal]) : lifetime ?? signal
     active?.throwIfAborted()
     await catalog.initialize({ signal: active })
-    if (catalog.getModels().length === 0) await catalog.refresh({ signal: active })
+    // Some providers return a valid empty online catalog; only Codex needs a second discovery step.
+    if (catalog.getModels().length === 0) await catalog.refresh?.({ signal: active })
     active?.throwIfAborted()
   }
   return new Proxy(adapter, {

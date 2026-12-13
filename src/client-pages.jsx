@@ -129,18 +129,41 @@ function CustomInstructionsPreference({ preference, snapshot, t }) {
   </div>
 }
 
-export function ModelsPage({ preference, t, defaultModel, rpc, active, accountKey }) {
+/** Both the settings list and DSH picker use the same project/SDK intersection. */
+export function ApiModels({ api, preference, t, defaultModel }) {
+  const models = api.state.models ?? []
+  return <>
+    <div className="codexSubscriptionAccountRow">
+      <h3>{t('apiModelsTitle')} · {models.length}</h3>
+      <Button type="button" variant="outline" disabled={api.busy} onClick={api.refresh}>{t('catalogRefresh')}</Button>
+    </div>
+    <Hint>{t('apiModelsHint')}</Hint>
+    {api.busy ? <p role="status">{t('catalogLoading')}</p> : null}
+    {api.error ? <p className="codexSubscriptionError" role="alert">{t(api.error)}</p> : null}
+    {!api.busy && !api.error && !models.length ? <p role="status">{t('apiModelsEmpty')}</p> : null}
+    {models.length ? <details><summary>{t('settingsTab_models')} ({models.length})</summary><ul>{models.map(model => <li key={model.id}>{model.id}</li>)}</ul></details> : null}
+    {defaultModel ? <DefaultModelPreference preference={preference} defaultModel={defaultModel} apiModels={models} t={t} /> : null}
+  </>
+}
+
+export function ModelsPage({ preference, t, defaultModel, rpc, active, accountKey, api, subscription }) {
   const snapshot = usePreferenceSnapshot(preference)
   const loaded = snapshot.status === 'ready'
   const customMenu = snapshot.composerModelPickerActive
   const menuLabels = { auto: 'composerMenuAuto', dsh: 'composerMenuDsh', legacy: 'composerMenuSubscription' }
   return <div className="codexSubscriptionAdvancedPreferences">
     <section className="codexSubscriptionCard codexSubscriptionPreferencesCard" aria-label={t('modelsSectionTitle')}>
+      {subscription && api?.state?.configured ? <div className="codexSubscriptionActions">
+        <Button variant={!api.active ? 'primary' : 'outline'} aria-pressed={!api.active} onClick={() => api.select(false)}>Codex</Button>
+        <Button variant={api.active ? 'primary' : 'outline'} aria-pressed={api.active} onClick={() => api.select(true)}>OpenAI API</Button>
+      </div> : null}
+      {api?.active ? <ApiModels api={api} preference={preference} defaultModel={defaultModel} t={t} /> : <>
       <ModelCatalogStatus preference={preference} t={t} title={t('modelsSectionTitle')} />
       {defaultModel === undefined ? null : <><DefaultModelPreference preference={preference} defaultModel={defaultModel} t={t} /><div className="codexSubscriptionDivider" /></>}
+      </>}
       <DefaultReasoningEffortPreference preference={preference} t={t} />
     </section>
-    <section className="codexSubscriptionCard codexSubscriptionPreferencesCard" aria-label={t('composerSettingsTitle')}>
+    {!api?.active ? <section className="codexSubscriptionCard codexSubscriptionPreferencesCard" aria-label={t('composerSettingsTitle')}>
       <h3>{t('composerSettingsTitle')}</h3>
       <div className="codexComposerMenuGroup" role="group" aria-label={t('legacyModelPicker')}>
         <div className="codexSubscriptionPreference">
@@ -160,7 +183,7 @@ export function ModelsPage({ preference, t, defaultModel, rpc, active, accountKe
       </div>
       <PickerModelsPreference preference={preference} t={t} />
       <ComposerPredictionPreference preference={preference} t={t} rpc={rpc} active={active} accountKey={accountKey} />
-    </section>
+    </section> : null}
     <section className="codexSubscriptionCard codexSubscriptionPreferencesCard" aria-label={t('answerStyleTitle')}>
       <h3>{t('answerStyleTitle')}</h3>
       <ReasoningSummaryPreference preference={preference} t={t} />
@@ -171,7 +194,7 @@ export function ModelsPage({ preference, t, defaultModel, rpc, active, accountKe
       <div className="codexSubscriptionDivider" />
       <CustomInstructionsPreference preference={preference} snapshot={snapshot} t={t} />
     </section>
-    <details className="codexSubscriptionCard codexAdvancedFold">
+    {!api?.active ? <details className="codexSubscriptionCard codexAdvancedFold">
       <summary>{t('advancedTitle')}<span>{t('advancedSummary')}</span></summary>
       <div className="codexAdvancedBody">
         <ContextWindowPreference preference={preference} t={t} />
@@ -194,7 +217,7 @@ export function ModelsPage({ preference, t, defaultModel, rpc, active, accountKe
           <Radios snapshot={snapshot} preference={preference} field="reviewModel" values={['session', 'official']} name="codex-review-model" label={t('reviewModelTitle')} text={value => t(`reviewModel_${value}`)} />
         </div>
       </div>
-    </details>
+    </details> : null}
   </div>
 }
 

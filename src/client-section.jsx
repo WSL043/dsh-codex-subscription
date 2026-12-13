@@ -1,9 +1,9 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { PROJECT_URL, useAccountStatusSnapshot, usePreferenceSnapshot } from './client-shared.js'
 import { Button } from './client-primitives.jsx'
 import { CreatePage, FeatureOverview, ModelsPage, MorePage, QuotaSettingsCard, ToolsPage } from './client-pages.jsx'
 import { composerPredictionAccountKey } from './composer-prediction-controller.js'
-import { AccountCard, AccountFailureCard } from './client-account.jsx'
+import { AccountCard, AccountFailureCard, useApiAccount } from './client-account.jsx'
 import { UsageCard } from './client-usage.jsx'
 /** The tab bar sticks to the top while the page scrolls under it, so it must paint the dialog's own background (which differs per theme). */
 function useBackdropOf(ref) {
@@ -61,6 +61,9 @@ export function ProjectAction({ subject, t }) {
   return subject?.kind === 'bundle' && subject.pkg.name === 'dsh-codex-subscription' ? <ProjectLink t={t} /> : null
 }
 
+const noSelection = () => undefined
+const noSubscription = () => noSelection
+
 export function CodexSection({ preference, rpc, accountStatus, t, diagnostics, defaultModel, embedded = false, close, openSubagentBundle, webSettingsContext }) {
   const [tab, setTab] = useState('start')
   const [visited, setVisited] = useState(() => new Set(['start']))
@@ -76,12 +79,16 @@ export function CodexSection({ preference, rpc, accountStatus, t, diagnostics, d
   const accountSnapshot = useAccountStatusSnapshot(accountStatus)
   const account = accountSnapshot.account
   const [resetKey, setResetKey] = useState(0)
-  const [apiConfigured, setApiConfigured] = useState(false)
-  // Only the configuration bit crosses tabs. Replacing/removing the key revokes the billing opt-in.
-  const apiStatusChanged = (configured, changed) => {
-    setApiConfigured(configured)
-    if (changed && preference.getSnapshot().image26ViaApi) void preference.load()
-  }
+  const [apiSelected, setApiSelected] = useState()
+  const subscription = account?.authenticated === true
+  const api = useApiAccount(rpc, saved => {
+    setApiSelected(saved)
+    if (preference.getSnapshot().image26ViaApi) void preference.load()
+  })
+  // Switching the catalog is not consent to change the billing route for a running conversation.
+  const selection = useSyncExternalStore(defaultModel?.subscribe ?? noSubscription, defaultModel?.getSnapshot ?? noSelection)
+  api.active = api.state?.configured === true && (!subscription || (apiSelected ?? selection?.provider === 'openai-api-key'))
+  api.select = (selected, open = true) => { setApiSelected(selected); if (open) selectTab('models') }
   const setAccount = accountStatus.acceptAccount
   const accountChanged = () => {
     setResetKey(value => value + 1)
@@ -90,8 +97,9 @@ export function CodexSection({ preference, rpc, accountStatus, t, diagnostics, d
   useEffect(() => {
     void accountStatus.load()
     void preference.load()
-    void preference.refreshModels()
-  }, [accountStatus, preference])
+    void defaultModel?.load()
+  }, [accountStatus, preference, defaultModel])
+  useEffect(() => { if (subscription) void preference.refreshModels() }, [subscription, preference])
   return <section className="codexSubscription" data-embedded={embedded || undefined}>
     {embedded ? null : <div className="codexSubscriptionHead"><h2>{t('title')}</h2><ProjectLink t={t} /></div>}
     <div className="codexSettingsTabs" ref={tabsRef} role="tablist" aria-label={t('title')}>
@@ -102,18 +110,19 @@ export function CodexSection({ preference, rpc, accountStatus, t, diagnostics, d
           event.preventDefault(); selectTab(tabs[next]); document.getElementById(`${id}-${tabs[next]}-tab`)?.focus()
         }}>{t(`settingsTab_${value}`)}</button>)}
     </div>
-    <Notices preference={preference} t={t} tab={tab} signedIn={account === undefined ? undefined : account.authenticated === true} go={selectTab} />
+    <Notices preference={preference} t={t} tab={tab} signedIn={account === undefined || !api.state ? undefined : subscription || api.state.authenticated} go={selectTab} />
     <div className="codexFlat" role="tabpanel" id={`${id}-start`} aria-labelledby={`${id}-start-tab`} hidden={tab !== 'start'}>
-    {accountSnapshot.status === 'error' ? <AccountFailureCard accountStatus={accountStatus} snapshot={accountSnapshot} t={t} rpc={rpc} onRecovered={accountChanged} /> : <AccountCard rpc={rpc} t={t} account={account} setAccount={setAccount} onSignedOut={accountChanged} onApiStatus={apiStatusChanged} active={tab === 'start'} revision={resetKey} />}
-    {account === undefined ? null : <UsageCard key={resetKey} rpc={rpc} t={t} signedIn={account.authenticated === true} resetKey={resetKey} preference={preference} />}
-    <QuotaSettingsCard preference={preference} t={t} />
+    {accountSnapshot.status === 'error' ? <AccountFailureCard accountStatus={accountStatus} snapshot={accountSnapshot} t={t} rpc={rpc} onRecovered={accountChanged} /> : null}
+    <AccountCard rpc={rpc} t={t} account={account} setAccount={setAccount} onSignedOut={accountChanged} api={api} active={tab === 'start'} revision={resetKey} />
+    {!subscription ? null : <UsageCard key={resetKey} rpc={rpc} t={t} signedIn={account.authenticated === true} resetKey={resetKey} preference={preference} />}
+    {subscription ? <QuotaSettingsCard preference={preference} t={t} /> : null}
     <FeatureOverview preference={preference} t={t} go={selectTab} webSettingsContext={webSettingsContext} />
     </div>
-    <div className="codexFlat" role="tabpanel" id={`${id}-models`} aria-labelledby={`${id}-models-tab`} hidden={tab !== 'models'}>{visited.has('models') && <ModelsPage preference={preference} t={t} defaultModel={defaultModel}
+    <div className="codexFlat" role="tabpanel" id={`${id}-models`} aria-labelledby={`${id}-models-tab`} hidden={tab !== 'models'}>{visited.has('models') && <ModelsPage api={api} subscription={subscription} preference={preference} t={t} defaultModel={defaultModel}
       rpc={rpc} active={tab === 'models'} accountKey={composerPredictionAccountKey(accountSnapshot)} />}</div>
     <div className="codexFlat" role="tabpanel" id={`${id}-tools`} aria-labelledby={`${id}-tools-tab`} hidden={tab !== 'tools'}>{visited.has('tools') && <ToolsPage preference={preference} rpc={rpc} t={t} accountSnapshot={accountSnapshot} retryAccount={accountStatus.retry} active={tab === 'tools'} webSettingsContext={webSettingsContext}
       openSubagentBundle={openSubagentBundle && (() => { openSubagentBundle(); if (!embedded) close?.() })} />}</div>
-    <div className="codexFlat" role="tabpanel" id={`${id}-create`} aria-labelledby={`${id}-create-tab`} hidden={tab !== 'create'}>{visited.has('create') && <CreatePage preference={preference} t={t} signedIn={accountSnapshot.status === 'ready' && account?.authenticated === true} apiConfigured={apiConfigured} />}</div>
+    <div className="codexFlat" role="tabpanel" id={`${id}-create`} aria-labelledby={`${id}-create-tab`} hidden={tab !== 'create'}>{visited.has('create') && <CreatePage preference={preference} t={t} signedIn={accountSnapshot.status === 'ready' && account?.authenticated === true} apiConfigured={api.state?.authenticated === true} />}</div>
     <div className="codexFlat" role="tabpanel" id={`${id}-more`} aria-labelledby={`${id}-more-tab`} hidden={tab !== 'more'}>{visited.has('more') && <MorePage preference={preference} rpc={rpc} t={t} diagnostics={diagnostics} active={tab === 'more'} />}</div>
   </section>
 }

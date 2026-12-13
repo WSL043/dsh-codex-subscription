@@ -98,6 +98,9 @@ async function component(file, name, props, additions = {}, invoke = (fn, value)
   if (!Object.hasOwn(dependencies, './client-preferences-shared.jsx') && (file === 'client-preferences.jsx' || file === 'client-pages.jsx')) {
     dependencies['./client-preferences-shared.jsx'] = runCompiled('client-preferences-shared.jsx', await codeFor('client-preferences-shared.jsx'))
   }
+  if (file === 'client-section.jsx') {
+    dependencies['./client-account.jsx'] = runCompiled('client-account.jsx', await codeFor('client-account.jsx'))
+  }
   const module = { exports: runCompiled(file, await codeFor(file)) }
   const render = (patch = {}) => {
     currentProps = { ...currentProps, ...patch }
@@ -509,6 +512,7 @@ test('account changes re-mask email and signing out requires a separate confirma
   const calls = []
   const account = id => ({ authenticated: true, accounts: [{ id, active: true, email: `${id}@example.test` }] })
   const h = await component('client-account.jsx', 'AccountCard', {
+    api: { state: { configured: false, authenticated: false } },
     account: account('first'), t: key => key, setAccount() {}, onSignedOut() {},
     rpc: { async call(_channel, endpoint) { calls.push(endpoint); return { authenticated: false } } },
   }, {
@@ -927,6 +931,48 @@ test('unused settings panels do not mount; visited panels and accessible targets
   } finally { h.dispose() }
 })
 
+test('API sign-in and refresh update the mounted settings tabs without treating API access as OAuth', async () => {
+  const calls = []
+  const snapshot = { status: 'ready', account: { authenticated: false } }
+  const pages = { ModelsPage: named('ModelsPage'), CreatePage: named('CreatePage'), QuotaSettingsCard: named('QuotaSettingsCard') }
+  const h = await component('client-section.jsx', 'CodexSection', {
+    t: key => key, accountStatus: { load() {} }, preference: { getSnapshot: () => ({}), load() {}, refreshModels() { calls.push('codex') } },
+    rpc: { async call(_, name) {
+      calls.push(name)
+      if (name === 'api-key/status' || name === 'api-key/delete') return { configured: false, authenticated: false, models: [] }
+      return { configured: true, authenticated: true, models: [{ id: name === 'api-key/save' ? 'first' : 'second' }] }
+    } },
+  }, { './client-pages.jsx': pages, './client-shared.js': { useAccountStatusSnapshot: () => snapshot } })
+  const tab = name => { nodes(h.tree, n => n.props.role === 'tab' && n.props.id.endsWith(`-${name}-tab`))[0].props.onClick(); h.render() }
+  const page = name => nodes(h.tree, n => n.type === pages[name])[0]?.props
+  const api = () => page('ModelsPage').api
+  const notice = () => nodes(h.tree, n => n.props.go && 'signedIn' in n.props)[0].props.signedIn
+  try {
+    await flush(); tab('models')
+    assert.equal(notice(), false)
+    await api().save('fixture'); h.render()
+    assert.equal(notice(), true)
+    assert.equal(api().active, true)
+    assert.equal(api().state.models[0].id, 'first')
+    const panel = await component('client-pages.jsx', 'ApiModels', page('ModelsPage'))
+    try {
+      await nodes(panel.tree, n => n.props.children === 'catalogRefresh')[0].props.onClick(); h.render()
+      panel.render(page('ModelsPage'))
+      assert.equal(nodes(panel.tree, n => n.type === 'li')[0].props.children, 'second')
+    } finally { panel.dispose() }
+    assert.deepEqual(calls, ['api-key/status', 'api-key/save', 'api-key/refresh'])
+    assert.equal(page('QuotaSettingsCard'), undefined)
+    tab('create'); assert.equal(page('CreatePage').signedIn, false)
+    snapshot.account = { authenticated: true }; h.render()
+    assert.ok(page('CreatePage').signedIn && page('CreatePage').apiConfigured)
+    api().select(false); h.render(); assert.equal(api().active, false)
+    api().select(true); h.render(); assert.equal(api().active, true)
+    await api().remove(); h.render()
+    assert.equal(notice(), true); assert.equal(api().active, false)
+    assert.equal(page('CreatePage').apiConfigured, false)
+  } finally { h.dispose() }
+})
+
 test('sticky settings backdrop uses browser-decoded colors, skips transparency and repaints on theme changes', async () => {
   // Pixel values are the browser boundary, not another CSS color parser.
   // Actual Chromium color decoding is covered by the recorded UI acceptance.
@@ -1148,6 +1194,7 @@ test('opening settings verifies a single saved account and displays the server r
 test('the expired account action starts browser renewal directly and keeps the device fallback on the same account', async () => {
   const calls = []
   const h = await component('client-account.jsx', 'AccountCard', {
+    api: { state: { configured: false, authenticated: false } },
     account: { authenticated: true, accounts: [{ id: 'expired', active: true }] },
     t: key => key, setAccount() {}, onSignedOut() {},
     rpc: { async call(_channel, endpoint, payload) {

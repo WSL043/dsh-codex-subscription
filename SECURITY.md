@@ -20,6 +20,7 @@ Do not open a public issue containing access tokens, refresh tokens, account ide
 - Login links are restricted to the HTTPS `auth.openai.com` origin before they are returned or opened.
 - Usage requests are host-side, use a bounded timeout, refuse redirects, and return parsed quota projections rather than provider payloads.
 - Cache telemetry stores no prompts, responses, session IDs, tokens, account IDs, or returned fingerprint hashes. Its per-session state is bounded and process-local.
+- API sign-in verifies access to `https://api.openai.com/v1/models` before storing a new key. The host rejects redirects and exposes only supported model IDs, names and sanitized status. Listing models does not establish credit availability or inference permissions.
 - API-key model requests use a separate, explicitly selected OpenAI API route. The optional GPT Image 2.6 switch sends only those image requests and selected references from Codex subscription chats to the separately billed OpenAI API. Never fall back between API billing and ChatGPT subscription billing. Keep the key in the host credential service; never expose it in status, diagnostics, or logs.
 
 Installing any DSH plugin grants its host code access to the services named in its composition. Review the tag or commit you install. Prefer a tagged version or a full commit hash over a moving branch.

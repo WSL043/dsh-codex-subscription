@@ -27,7 +27,15 @@ function fixture(rpc, card = false) {
   const dependencies = { react: hooks, './client-account-quota.jsx': { useAccountQuotas: () => ({ entries: {} }) }, 'react/jsx-runtime': { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) }, './client-recovery.js': { recoveryCall: (rpc, endpoint, payload) => rpc(endpoint, payload) } }
   const module = { exports: {} }
   new vm.Script(code).runInNewContext({ module, exports: module.exports, require: id => dependencies[id] ?? new Proxy({}, { get: (_, name) => String(name) }) })
-  function render() { cursor = 0; tree = card ? module.exports.AccountCard({ rpc, t: key => key, account: { authenticated: true, accounts: [] }, setAccount() {}, onSignedOut() {} }) : module.exports.ApiKeyAccount({ rpc, t: key => key, editing, setEditing: value => { editing = value } }); while (effects.length) effects.shift()(); return tree }
+  function render() {
+    cursor = 0
+    const api = module.exports.useApiAccount(rpc)
+    const t = key => key
+    tree = card ? module.exports.AccountCard({ rpc, api, t, account: { authenticated: card !== 'api-only', accounts: [] }, setAccount() {}, onSignedOut() {} })
+      : module.exports.ApiKeyAccount({ api, t, editing, setEditing: value => { editing = value } })
+    while (effects.length) effects.shift()()
+    return tree
+  }
   const find = label => nodes(tree, n => n.props?.children === label)[0]
   render()
   return { render, find, get tree() { return tree }, get editing() { return editing } }
@@ -61,6 +69,16 @@ test('adding API key hides OAuth choices and successful save closes the chooser'
   assert.equal(keyComponent.props.editing, true)
   keyComponent.props.setEditing(false); keyComponent.props.onSaved(); host.render()
   assert.equal(host.find('apiKeyLogin'), undefined)
+})
+
+test('API-only sign-in shows a registered account and no subscription logout or disconnected banner', async () => {
+  const host = fixture(async () => ({ configured: true, authenticated: true, models: [] }), 'api-only')
+  await flush(); host.render()
+  assert.ok(host.find('savedAccounts'))
+  assert.ok(host.find('addAccount'))
+  assert.equal(host.find('disconnected'), undefined)
+  assert.equal(host.find('logout'), undefined)
+  assert.equal(host.find('apiLogoutSubscription'), undefined)
 })
 
 test('status and write failures use fixed localized errors, never server text', async () => {

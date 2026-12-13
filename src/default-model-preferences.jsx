@@ -8,13 +8,16 @@ import { fill, usePreferenceSnapshot } from './client-shared.js'
  * the control always shows the live value, including a model chosen in a chat
  * and any non-subscription default the user set elsewhere.
  */
-export function DefaultModelPreference({ preference, defaultModel, t }) {
+export function DefaultModelPreference({ preference, defaultModel, t, apiModels }) {
   const snapshot = useSyncExternalStore(defaultModel.subscribe, defaultModel.getSnapshot)
-  const models = usePreferenceSnapshot(preference).availableModels
+  const subscriptionModels = usePreferenceSnapshot(preference).availableModels
+  const models = apiModels ?? subscriptionModels
+  const provider = apiModels ? 'openai-api-key' : undefined
+  const managed = provider ? snapshot.provider === provider && snapshot.model !== undefined : snapshot.managed
   const [open, setOpen] = useState(false)
   useEffect(() => { void defaultModel.load() }, [defaultModel])
   const selected = models.find(model => model.id === snapshot.model)
-  const label = snapshot.managed ? selected?.name ?? snapshot.model : t('defaultModelFollow')
+  const label = managed ? selected?.name ?? snapshot.model : t('defaultModelFollow')
   const current = snapshot.provider === undefined
     ? t('defaultModelUnknown')
     : `${snapshot.provider} / ${snapshot.model ?? t('defaultModelUnknown')}`
@@ -23,10 +26,10 @@ export function DefaultModelPreference({ preference, defaultModel, t }) {
     : snapshot.available !== true
       ? t('defaultModelUnavailable')
       : models.length === 0
-        ? t('defaultModelNoCatalog')
-        : snapshot.managed
+        ? t(provider ? 'apiModelsHint' : 'defaultModelNoCatalog')
+        : managed
           ? t('defaultModelHint')
-          : fill(t('defaultModelFollowHint'), { value: current })
+          : provider ? current : fill(t('defaultModelFollowHint'), { value: current })
   const resetId = '__dsh_default__'
   const items = [
     { id: resetId, label: t('defaultModelReset'), disabled: !snapshot.resetAvailable },
@@ -36,15 +39,15 @@ export function DefaultModelPreference({ preference, defaultModel, t }) {
   return <div className="codexSubscriptionPreference">
     <div className="codexSubscriptionPreferenceCopy">
       <SettingsLabel description={snapshot.status === 'loading' ? undefined : [hint, snapshot.resetAvailable ? t('defaultModelResetHint') : undefined].filter(Boolean).join(' ')}>{t('defaultModelTitle')}</SettingsLabel>
-      {snapshot.status === 'ready' && snapshot.available && !snapshot.managed ? <Hint>{fill(t('defaultModelCurrent'), { value: snapshot.model ?? t('defaultModelUnknown') })}</Hint> : null}
+      {snapshot.status === 'ready' && snapshot.available && !managed ? <Hint>{fill(t('defaultModelCurrent'), { value: current })}</Hint> : null}
       {snapshot.status === 'ready' && !snapshot.available ? <Hint>{hint}</Hint> : null}
       {snapshot.error ? <span className="codexSubscriptionError" role="alert">{t('defaultModelFailed')}</span> : null}
     </div>
     <Menu
       open={open}
       items={items}
-      selectedId={snapshot.managed ? snapshot.model : undefined}
-      onSelect={value => { setOpen(false); if (value === resetId) { if (snapshot.resetAvailable) void defaultModel.reset() } else void defaultModel.select(value) }}
+      selectedId={managed ? snapshot.model : undefined}
+      onSelect={value => { setOpen(false); if (value === resetId) { if (snapshot.resetAvailable) void defaultModel.reset() } else void defaultModel.select(value, provider) }}
       onClose={() => setOpen(false)}
       align="end"
       side="bottom"

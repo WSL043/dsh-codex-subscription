@@ -221,7 +221,7 @@ export function createSubscriptionRpcHandler({
       ? defaultModel.status()
       : endpoint === 'default-model/reset'
         ? await defaultModel.reset()
-        : await defaultModel.select({ model: payload?.model })
+        : await defaultModel.select({ model: payload?.model, ...(payload?.provider !== undefined && { provider: payload.provider }) })
     return ok(value)
   }, error => {
     if (error?.code === 'invalid-model') return publicError('invalid-input', 'Invalid default model')
