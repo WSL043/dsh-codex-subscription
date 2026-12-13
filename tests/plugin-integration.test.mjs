@@ -594,7 +594,8 @@ test('API-only sign-in, refresh, adapter listing and default selection share one
   assert.deepEqual(saved.value.models.map(m => m.id), ['gpt-5'])
   assert.deepEqual((await adapter.listModels(provider)).map(m => m.id), ['gpt-5'])
   assert.equal(reads, 1)
-  ids = ['gpt-4.1-mini']
+  // A project release absent from the pinned SDK must reach the same adapter and default picker.
+  ids = ['gpt-6.3-astra']
   const refreshed = await request('api-key/refresh')
   assert.deepEqual(refreshed.value.models.map(m => m.id), ids)
   assert.deepEqual((await adapter.listModels(provider)).map(m => m.id), ids)

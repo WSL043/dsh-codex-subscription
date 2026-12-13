@@ -1,6 +1,25 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { apiKeyProvider } from '../src/openai-api-key.js'
+import { discoverApiModels } from '../src/api-model-catalog.js'
+
+test('an online-only Astra release reaches Responses under its own ID, not the compatibility template', async t => {
+  const provider = apiKeyProvider(() => ({}), () => undefined)
+  const id = 'gpt-6.3-astra'
+  const templates = provider.getModels().filter(m => m.id !== id)
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ data: [{ id }] }))
+  const { models } = await discoverApiModels('fixture', templates)
+  let sent
+  const result = await provider.streamSimple(models[0], {
+    messages: [{ role: 'user', content: 'Hello', timestamp: 1 }],
+  }, { apiKey: 'fixture', maxRetries: 0, fetch: async (input, init) => {
+    sent = await new Request(input, init).json()
+    const event = { type: 'response.completed', response: { id: 'resp_fixture', status: 'completed', model: id } }
+    return new Response(`data: ${JSON.stringify(event)}\n\n`, { headers: { 'Content-Type': 'text/event-stream' } })
+  } }).result()
+  assert.equal(sent.model, id)
+  assert.equal(result.stopReason, 'stop')
+})
 
 // Exercise the installed pi-ai implementation down to its HTTP boundary, not a
 // fake provider. The injected fetch never touches a socket or a real project.

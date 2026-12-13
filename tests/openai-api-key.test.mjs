@@ -53,6 +53,30 @@ test('cold credentials, rejected replacements, transient errors and revocation n
   assert.deepEqual(access.getModels(), [])
 })
 
+test('online releases reuse SDK capabilities but never inherit a template ID, price or remote metadata', async t => {
+  const sdk = apiKeyProvider().getModels().filter(m => ['gpt-5', 'gpt-6-astra', 'gpt-5.6-sol', 'gpt-4.1'].includes(m.id))
+  const access = createApiKeyAccess({ readRecord: () => ({ kind: 'api-key', key: 'fixture' }) }, undefined, undefined, () => sdk)
+  const ids = ['gpt-6.3-astra', 'gpt-6.2-sol', 'gpt-6.1-terra', 'gpt-6-luna', 'gpt-6.3-astra-healthcare',
+    'gpt-4.1-2025-04-14', 'gpt-7.1-mini', 'gpt-5']
+  let list = [...ids, ids[0], 'gpt-6.3-astra\n', 'gpt-image-2.6-flare', 'gpt-6.3-audio', 'gpt-5-search-api',
+    'gpt-live-1', 'gpt-realtime-2.1', 'gpt-4o-mini-tts', 'text-embedding-3-small', 'gpt-6.3-astra/invalid', 'unknown']
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ data: list.map(id => ({ id, name: 'untrusted', baseUrl: 'https://example.invalid' })) }))
+  await access.initialize()
+  const models = access.getModels()
+  assert.deepEqual(models.map(m => m.id), ids.slice().sort())
+  assert.equal(models.find(m => m.id === 'gpt-5'), sdk.find(m => m.id === 'gpt-5'))
+  const astra = models.find(m => m.id === ids[0])
+  assert.equal(astra.name, 'GPT-6.3 Astra')
+  assert.equal(astra.provider, API_KEY_PROVIDER)
+  assert.equal(astra.api, 'openai-responses')
+  assert.equal(astra.baseUrl, 'https://api.openai.com/v1')
+  assert.deepEqual(astra.cost, { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 })
+  assert.ok(astra.contextWindow > 0 && astra.maxTokens > 0)
+  assert.ok(!sdk.some(m => m.id === ids[0]))
+  list = ['gpt-5']
+  assert.deepEqual((await access.rpc('api-key/refresh')).value.models.map(m => m.id), list)
+})
+
 test('native Responses catalog and HTTP dispatch use only the platform URL, key and compatible preferences', async () => {
   const route = apiKeyProvider(() => ({ customInstructions: 'Answer briefly', outputVerbosity: 'high', reasoningSummary: 'concise', speedMode: 'ultrafast' }), () => ({ outputVerbosity: 'low' }))
   const models = route.getModels()
