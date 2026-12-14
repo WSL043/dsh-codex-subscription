@@ -47,7 +47,7 @@ Record the commit, actual backend, host version, OS, distribution, account and d
 
 1. Identify the source commit, release tag, npm package, candidate and installed build. Use published versions in installation examples.
 2. Start compatibility patches from the immutable tag matching the published package.
-3. Review all open issues and pull requests before publishing. Record the disposition and remaining work for each relevant item.
+3. Handle all resolved, adopted, or explicitly decided open issues and pull requests *before* dispatching a release (closing only items that are finished or decided, while leaving unhandled/undecided items open for maintainer review). When adopting a contributor PR directly on `main`, include `Adopted from PR #<number>` in the commit message so the release workflow credits it automatically.
 4. Define the hypothesis and stopping condition. Investigate setup failures before attributing them to product compatibility.
 5. Use a test profile for settings writes and fault injection. If testing in the daily profile, record any temporary settings and verify restoration.
 6. Verify backend restart, window recovery and package installation as applicable. Report side effects, cleanup and gaps.
