@@ -3,7 +3,7 @@ import test from 'node:test'
 import { SlotCore } from '@deepseek-ai/dsh-client-ui-slots'
 import { registerOptionalKeyedSlot, registerOptionalSingleSlot, isSlotConflictError } from '../src/client-optional-slot.js'
 import { registerSubscriptionSettings } from '../src/subscription-settings-entry.js'
-import { registerLegacyModelPicker } from '../src/client-model-picker-slot.js'
+import { registerModelPickerExtensions } from '../src/client-model-picker-slot.js'
 import { createClientIncidentDiagnostics } from '../src/client-incident-diagnostics.js'
 import { createHostDiagnostics } from '../src/diagnostic-host.js'
 import { compactDiagnostic } from '../src/diagnostic-compact.js'
@@ -198,7 +198,7 @@ test('registerOptionalSingleSlot yields on equal-priority conflict, tolerates IN
   inactiveDispose()
 })
 
-test('registerLegacyModelPicker does not throw when native options id is already occupied', () => {
+test('registerModelPickerExtensions does not throw when native options id is already occupied', () => {
   const slots = createSlotService()
   slots.register({
     name: 'conversation.input.model',
@@ -218,11 +218,11 @@ test('registerLegacyModelPicker does not throw when native options id is already
 
   let active = null
   const preference = {
-    getSnapshot: () => ({ status: 'ready', composerModelPicker: 'auto', composerModelPickerConflict: false }),
+    getSnapshot: () => ({ status: 'ready', composerModelPicker: 'auto' }),
     subscribe: () => () => {},
     setComposerModelPickerActive: value => { active = value },
   }
-  const dispose = registerLegacyModelPicker(slots, preference, () => ({}), () => 'legacy', () => 'options', () => 'label')
+  const dispose = registerModelPickerExtensions(slots, preference, () => ({}), () => 'options', () => 'label')
   assert.equal(active, false)
   assert.deepEqual(slots.entries('conversation.input.model.options').map(e => e.component), [ExistingOptions])
   dispose()

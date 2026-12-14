@@ -22,14 +22,14 @@ import { NS, CHANNEL, unwrap } from './client-shared.js'
 import { createSubscriptionRpcClient } from './rpc-contract.js'
 import { CodexComposerQuota } from './client-composer-quota.jsx'
 import { CodexSpeedShortcut } from './client-speed-shortcut.jsx'
-import { CodexModelOptionsOverlay, CodexModelSelect, CodexNativeModelOptions, CodexModelLabel, createModelOptionsMenu } from './client-model-select.jsx'
-import { registerLegacyModelPicker, watchComposerModelPickerConflict } from './client-model-picker-slot.js'
+import { CodexModelOptionsOverlay, CodexNativeModelOptions, CodexModelLabel, createModelOptionsMenu } from './client-model-select.jsx'
+import { registerModelPickerExtensions } from './client-model-picker-slot.js'
 import { quotaUsageController } from './client-quota.jsx'
 import { VoiceCallButton } from './client-voice-call.jsx'
 import { CodexSection, ProjectAction } from './client-section.jsx'
 import { registerSubscriptionSettings, subscriptionSettingsOpener } from './subscription-settings-entry.js'
 import { registerOptionalKeyedSlot, registerOptionalSingleSlot } from './client-optional-slot.js'
-import { createClientIncidentDiagnostics, selectWithDiagnostics } from './client-incident-diagnostics.js'
+import { createClientIncidentDiagnostics } from './client-incident-diagnostics.js'
 import { createHostDiagnostics } from './diagnostic-host.js'
 import { restoreVoiceConversation } from './voice-browser.js'
 import { ComposerPrediction, PREDICTION_CSS } from './client-predictions.jsx'
@@ -154,19 +154,13 @@ export function apply(ctx) {
     const modelDirectories = scope.get('modelDirectories')
     scopedDirectories = modelDirectories
     scope.effect(() => () => { if (scopedDirectories === modelDirectories) scopedDirectories = undefined }, 'codex-subscription: scoped model directories')
-    registerLegacyModelPicker(scope.slots, preference, sessionId => {
+    registerModelPickerExtensions(scope.slots, preference, sessionId => {
       const directory = modelDirectories.directoryFor(sessionId)
       const available = sessions.subagentAddress(sessionId) === undefined
       return {
         sessionId, sessionPreferences, available, directory: directory.store, preference, t, optionsMenu, resolveText: text => ctx.locale.resolveText(text),
-        load: () => { if (available) void directory.load().catch(() => {}) },
-        openPickerTrace: incidents.openPicker,
-        select: async (selection, trace) => available && selectWithDiagnostics(directory, selection, trace),
       }
-    }, CodexModelSelect, CodexNativeModelOptions, CodexModelLabel, () => watchComposerModelPickerConflict(
-      scope.get('remote.pluginManager'), scope.get('remote'), preference.setComposerModelPickerConflict,
-      refresh => scope.on('connection/reset', refresh),
-    ))
+    }, CodexNativeModelOptions, CodexModelLabel)
   }
   if (ctx.get('remote.session') === undefined) installDirectorySlots(ctx)
   else ctx.inject(['remote.session'], installDirectorySlots)

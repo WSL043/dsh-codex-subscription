@@ -21,7 +21,7 @@ Read the `cordis-plugin-development` skill and references shipped with `@deepsee
 
 ## UI components and Ultra
 
-- **Model menu ownership (DSH 0.2.2-rc.2).** Extend `conversation.input.model.options` instead of replacing its owner. Preserve Agent Teams and any other list contributions. Use the published non-interactive label slot for the fast-mode icon and yield to another label contributor. A third-party picker decides which extension slots it renders; do not rewrite its preferences or private DOM. Speed and detail settings remain accessible independently of menu presentation. The plugin-inventory compatibility check is limited to the older replacement path.
+- **Model menu ownership (DSH 0.2.2-rc.2+).** Extend `conversation.input.model.options` instead of replacing its owner. Preserve Agent Teams and any other list contributions. Use the published non-interactive label slot for the fast-mode icon and yield to another label contributor. A third-party picker decides which extension slots it renders; do not rewrite its preferences or private DOM. Speed and detail settings remain accessible independently of menu presentation. The older full-replacement custom picker and plugin-inventory conflict polling have been retired; saved `legacy` preferences are accepted by the schema and treated as `auto`.
 
 - **React 19 client runtime (DSH 0.2.3-alpha.3+).** Receive React from the host's shared module table instead of bundling a second copy. Keep `react`, `react/jsx-runtime`, `react-dom`, and `react-dom/client` external. Accept both React 18 (older DSH hosts) and React 19.3 in peer dependencies. Read element refs from the version-specific own data descriptor so neither React 18's `props.ref` nor React 19's `element.ref` warning getter is invoked.
 

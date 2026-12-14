@@ -17,7 +17,7 @@ import {
   PickerModelsPreference, QuickQuotaPreference, ReasoningCachePreference, ReasoningSummaryPreference, RetryPolicyPreference, SearchProviderPreference,
   StreamIdleTimeoutPreference, FetchOrderPreference,
 } from './client-preferences.jsx'
-import { COMPOSER_MODEL_PICKER_MODES, CUSTOM_INSTRUCTIONS_FIELD, CUSTOM_INSTRUCTIONS_LIMIT, OUTPUT_VERBOSITY_DEFAULT, OUTPUT_VERBOSITY_FIELD, OUTPUT_VERBOSITY_HIGH, OUTPUT_VERBOSITY_LOW, OUTPUT_VERBOSITY_MEDIUM, QUICK_QUOTA_MODE_OFF, SPEED_SHORTCUT_FIELD, SPEED_SHORTCUT_STYLES, SPEED_MODE_FIELD, SPEED_MODE_FAST, SPEED_MODE_STANDARD, SPEED_MODE_ULTRAFAST } from './settings-contract.js'
+import { CUSTOM_INSTRUCTIONS_FIELD, CUSTOM_INSTRUCTIONS_LIMIT, OUTPUT_VERBOSITY_DEFAULT, OUTPUT_VERBOSITY_FIELD, OUTPUT_VERBOSITY_HIGH, OUTPUT_VERBOSITY_LOW, OUTPUT_VERBOSITY_MEDIUM, QUICK_QUOTA_MODE_OFF, SPEED_SHORTCUT_FIELD, SPEED_SHORTCUT_STYLES, SPEED_MODE_FIELD, SPEED_MODE_FAST, SPEED_MODE_STANDARD, SPEED_MODE_ULTRAFAST } from './settings-contract.js'
 import { IMAGE_MODELS, imageModelLabel as modelLabel, isExperimentalImageModel } from './image-models.js'
 import { ImageChoice } from './image-preferences.jsx'
 import { useWebProviderForm, webProviderTitle } from './client-web-provider-settings.jsx'
@@ -133,7 +133,8 @@ export function ModelsPage({ preference, t, defaultModel, rpc, active, accountKe
   const snapshot = usePreferenceSnapshot(preference)
   const loaded = snapshot.status === 'ready'
   const customMenu = snapshot.composerModelPickerActive
-  const menuLabels = { auto: 'composerMenuAuto', dsh: 'composerMenuDsh', legacy: 'composerMenuSubscription' }
+  const menuLabels = { auto: 'composerMenuAuto', dsh: 'composerMenuDsh' }
+  const menuSnapshot = snapshot.composerModelPicker === 'dsh' ? snapshot : { ...snapshot, composerModelPicker: 'auto' }
   return <div className="codexSubscriptionAdvancedPreferences">
     <section className="codexSubscriptionCard codexSubscriptionPreferencesCard" aria-label={t('modelsSectionTitle')}>
       <ModelCatalogStatus preference={preference} t={t} title={t('modelsSectionTitle')} />
@@ -148,7 +149,7 @@ export function ModelsPage({ preference, t, defaultModel, rpc, active, accountKe
             <SettingsLabel description={t('legacyModelPickerHint')}>{t('legacyModelPicker')}</SettingsLabel>
             {loaded ? <Hint>{t(customMenu ? 'composerMenuCustom' : 'composerMenuHost')}</Hint> : null}
           </div>
-          <Radios snapshot={snapshot} preference={preference} field="composerModelPicker" values={COMPOSER_MODEL_PICKER_MODES}
+          <Radios snapshot={menuSnapshot} preference={preference} field="composerModelPicker" values={['auto', 'dsh']}
             name="codex-model-picker" label={t('legacyModelPicker')} text={value => t(menuLabels[value])} disabled={!loaded || snapshot.saving} />
         </div>
         {loaded ? <SpeedPreference snapshot={snapshot} preference={preference} t={t} /> : null}

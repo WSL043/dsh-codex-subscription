@@ -7,7 +7,7 @@ import test from 'node:test'
 import { SlotCore } from '@deepseek-ai/dsh-client-ui-slots'
 import * as settingsContract from '../src/settings-contract.js'
 import { en, zh } from '../src/client-locales.js'
-import { registerLegacyModelPicker, watchComposerModelPickerConflict } from '../src/client-model-picker-slot.js'
+import { registerModelPickerExtensions } from '../src/client-model-picker-slot.js'
 import { createPreferenceController } from '../src/preference-controller.js'
 import { createSubscriptionRpcHandler } from '../src/subscription-rpc.js'
 import { PROJECT_URL, accountStatusErrorText, maskEmail, unwrap, usageFailureText, validDate } from '../src/client-shared.js'
@@ -172,44 +172,23 @@ test('auto preserves third-party pickers and restores the speed menu when they u
   const rpc = { call: (_channel, endpoint, payload) => handler(endpoint, payload, new AbortController().signal) }
   const preference = createPreferenceController(rpc)
   const winner = () => core.entriesOfSlot(modelSlot)[0].component
-  const dispose = registerLegacyModelPicker({
+  const dispose = registerModelPickerExtensions({
     inject: (_key, install) => install(),
     entries: key => core.entries(key),
     subscribe: (key, callback) => core.subscribe(key, callback),
     register: (options, component) => core.register(options, component),
-  }, preference, () => ({}), legacy)
+  }, preference, () => ({}), named('options'), named('bolt'))
   try {
-    assert.equal(winner(), native, 'startup waits for the saved picker choice')
+    assert.equal(winner(), native, 'older hosts without model.options keep the native picker untouched')
     await preference.load()
     assert.equal(preference.getSnapshot().composerModelPicker, 'auto')
-    assert.equal(winner(), legacy)
-    assert.equal(preference.getSnapshot().composerModelPickerActive, true)
-
-    const unregisterExternal = core.register({ name: modelSlot, priority: -10 }, external)
-    await flush()
-    assert.equal(core.entries(modelSlot).length, 2)
-    assert.equal(winner(), external)
+    assert.equal(winner(), native)
     assert.equal(preference.getSnapshot().composerModelPickerActive, false)
-    await preference.set({ composerModelPicker: 'legacy' })
-    assert.equal(winner(), external)
-    assert.equal(settings.composerModelPicker, 'legacy')
-    unregisterExternal()
-    await flush()
-    assert.equal(winner(), legacy)
-    preference.setComposerModelPickerConflict(true)
-    assert.equal(winner(), native, 'an existing Subscription preference yields to a theme that uses the native slot')
-    assert.equal(preference.getSnapshot().composerModelPickerActive, false)
-    assert.equal(settings.composerModelPicker, 'legacy', 'the saved preference survives a temporary conflict')
-    preference.setComposerModelPickerConflict(false)
-    assert.equal(winner(), legacy, 'removing the conflict restores the speed menu')
-    await preference.set({ composerModelPicker: 'auto' })
-    preference.setComposerModelPickerConflict(true)
-    assert.equal(winner(), native, 'Claude Style can claim the visual seat without a slot entry')
-    preference.setComposerModelPickerConflict(false)
-    assert.equal(winner(), legacy)
     assert.equal(core.entriesOfSlot(labelSlot)[0].component, badge)
-    await preference.load()
-    assert.equal(winner(), legacy)
+    await preference.set({ composerModelPicker: 'legacy' })
+    assert.equal(settings.composerModelPicker, 'legacy', 'saved legacy preference stays schema-valid')
+    assert.equal(winner(), native)
+    assert.equal(preference.getSnapshot().composerModelPickerActive, false)
     await preference.set({ composerModelPicker: 'dsh' })
     assert.equal(winner(), native)
     assert.equal(core.entriesOfSlot(labelSlot)[0].component, badge)
@@ -219,7 +198,7 @@ test('auto preserves third-party pickers and restores the speed menu when they u
 test('the subscription extends the rc.2 model menu without shadowing Team or a third-party picker', () => {
   const menu = 'conversation.input.model', options = menu + '.options'
   const core = new SlotCore()
-  const native = named('native'), legacy = named('legacy'), extra = named('extra'), team = named('team'), external = named('external')
+  const native = named('native'), extra = named('extra'), team = named('team'), external = named('external')
   core.register({ name: 'root', children: { [menu]: { kind: 'single', scope: 'session' } } }, named('composer'))
   core.register({ name: menu, children: {
     [menu + '.label']: { kind: 'single', scope: 'session', inline: true },
@@ -228,26 +207,21 @@ test('the subscription extends the rc.2 model menu without shadowing Team or a t
   core.register({ name: options, id: 'agent-team' }, team)
   let state = { status: 'ready', composerModelPicker: 'auto' }, active, sync
   const preference = { getSnapshot: () => state, subscribe: fn => { sync = fn; return () => {} }, setComposerModelPickerActive: value => { active = value } }
-  const dispose = registerLegacyModelPicker({
+  const dispose = registerModelPickerExtensions({
     inject: (_key, install) => install(),
     entries: key => core.entries(key),
     subscribe: (key, callback) => core.subscribe(key, callback),
     register: (config, component) => core.register(config, component),
-  }, preference, () => ({}), legacy, extra)
+  }, preference, () => ({}), extra)
   try {
     assert.equal(core.entriesOfSlot(menu)[0].component, native)
     assert.deepEqual(core.entriesOfSlot(options).map(entry => entry.component), [extra, team])
     assert.equal(active, true)
-    state = { ...state, composerModelPickerConflict: true }
-    sync()
-    assert.equal(core.entriesOfSlot(menu)[0].component, native)
-    assert.deepEqual(core.entriesOfSlot(options).map(entry => entry.component), [extra, team])
-    assert.equal(active, true, 'modern extension capability does not depend on a plugin name')
-    state = { ...state, composerModelPickerConflict: false }
     const unregister = core.register({ name: menu, priority: -10 }, external)
     sync()
     assert.equal(core.entriesOfSlot(menu)[0].component, external)
     assert.deepEqual(core.entriesOfSlot(options).map(entry => entry.component), [team])
+    assert.equal(active, false)
     unregister()
     state = { ...state, composerModelPicker: 'dsh' }
     sync()
@@ -257,65 +231,8 @@ test('the subscription extends the rc.2 model menu without shadowing Team or a t
     sync()
     assert.equal(core.entriesOfSlot(menu)[0].component, native)
     assert.deepEqual(core.entriesOfSlot(options).map(entry => entry.component), [extra, team])
+    assert.equal(active, true, 'saved legacy preference activates native picker extensions')
   } finally { dispose() }
-})
-
-test('the classic picker toggles supported speed inside the model menu and shows its bolt', async () => {
-  const profile = { status: 'ready', writable: true, disabledModels: [], fastModels: ['gpt-6.1-sol'], ultrafastModels: [], verbosityModels: ['gpt-6.1-sol'], speedMode: 'fast', outputVerbosity: 'high' }
-  const a = { status: 'ready', writable: true, speedMode: 'standard', outputVerbosity: 'default' }
-  const b = { ...a, outputVerbosity: 'medium' }
-  const snapshots = new Map([['a', a], ['b', b]])
-  const models = [{ id: 'gpt-6.1-sol', name: 'GPT-6.1-Sol' }]
-  const state = { status: 'ready', groups: [{ id: 'openai-codex', models }], current: { provider: 'openai-codex', model: models[0].id }, failures: [], error: null }
-  const sessionPreferences = { set: async (id, patch, expected) => {
-    assert.equal(snapshots.get(id), expected)
-    Object.assign(expected, patch)
-  } }
-  const props = { available: true, sessionId: 'a', sessionPreferences, directory: { subscribe: () => () => {}, getSnapshot: () => state },
-    preference: { set: () => assert.fail('menu must not write profile defaults') }, t: key => key, load() {} }
-  const h = await component('client-model-select.jsx', 'CodexModelSelect', props, { './settings-contract.js': settingsContract, './client-shared.js': {
-    usePreferenceSnapshot: () => profile, useSessionPreferenceSnapshot: (_controller, id) => snapshots.get(id) ?? {},
-  } })
-  const find = (className, label) => nodes(h.tree, node => node.props.className === className && (!label || nodes(node, item => item.props.children === label).length))[0]
-  const trigger = () => find('codexModelSelectTrigger')
-  const bolt = () => find('codexModelSelectBolt')
-  const openSpeed = () => { trigger().props.onClick(); h.render(); find('codexModelSelectCell', 'speedTitle').props.onClick(); h.render() }
-  try {
-    assert.equal(bolt(), undefined)
-    openSpeed()
-    find('codexModelSelectOption', 'speedFast').props.onClick(); h.render()
-    assert.equal(a.speedMode, 'fast')
-    assert.match(trigger().props['aria-label'], /speedFast/u)
-    assert.ok(bolt())
-    openSpeed()
-    find('codexModelSelectOption', 'speedStandard').props.onClick(); h.render()
-    assert.equal(a.speedMode, 'standard')
-    assert.equal(bolt(), undefined)
-    profile.ultrafastModels = [models[0].id]
-    openSpeed()
-    find('codexModelSelectOption', 'speedUltrafast').props.onClick(); h.render()
-    assert.equal(a.speedMode, 'ultrafast')
-    assert.ok(bolt())
-    assert.match(trigger().props['aria-label'], /speedUltrafast/u)
-
-    openSpeed()
-    h.render({ sessionId: 'b' })
-    assert.equal(trigger().props['aria-expanded'], false, 'the open picker belongs to the previous session')
-    assert.equal(bolt(), undefined, 'global Fast and session A Ultrafast do not leak into B')
-    trigger().props.onClick(); h.render()
-    find('codexModelSelectCell', 'verbosityTitle').props.onClick(); h.render()
-    assert.equal(find('codexModelSelectOption', 'verbosityMedium').props['aria-checked'], true)
-    find('codexModelSelectOption', 'verbosityLow').props.onClick(); h.render()
-    assert.equal(b.outputVerbosity, 'low')
-    assert.equal(a.outputVerbosity, 'default')
-    assert.equal(profile.speedMode, 'fast')
-    assert.equal(profile.outputVerbosity, 'high')
-    state.current = { provider: 'deepseek', model: 'v4' }
-    h.render()
-    assert.equal(bolt(), undefined)
-    trigger().props.onClick(); h.render()
-    assert.equal(find('codexModelSelectCell', 'speedTitle'), undefined)
-  } finally { h.dispose() }
 })
 
 test('native model choices write their session and reject a stale detached submenu', async () => {
@@ -414,10 +331,10 @@ test('a third-party owner can expose standard options; labels yield without repl
   core.register({ name: options, id: 'team' }, team)
   let state = { status: 'ready', composerModelPicker: 'auto', speedMode: 'fast' }, sync
   const preference = { getSnapshot: () => state, subscribe: fn => { sync = fn; return () => {} }, setComposerModelPickerActive() {} }
-  const dispose = registerLegacyModelPicker({
+  const dispose = registerModelPickerExtensions({
     inject: (_key, fn) => fn(), entries: key => core.entries(key), subscribe: (key, fn) => core.subscribe(key, fn),
     register: (opts, component) => core.register(opts, component),
-  }, preference, () => ({}), legacy, extra, bolt, () => { throw Error('modern owners must not inspect plugin identities') })
+  }, preference, () => ({}), extra, bolt)
   try {
     assert.deepEqual(core.entries(menu).map(e => e.component), [owner])
     assert.deepEqual(core.entries(options).map(e => e.component), [extra, team])
@@ -458,29 +375,8 @@ test('inline speed indication preserves model badges and never marks another pro
   } finally { h.dispose() }
 })
 
-test('the host inventory tracks Claude Style enablement and ignores stale responses', async () => {
-  const old = deferred()
-  let rows = old.promise, refresh
-  const updates = []
-  const unwatch = watchComposerModelPickerConflict({ listPlugins: async () => ({ ok: true, value: await rows }) }, {
-    $on(event, listener) { assert.equal(event, 'plugin-manager/changed'); refresh = listener; return () => { refresh = undefined } },
-  }, value => updates.push(value))
-  try {
-    assert.deepEqual(updates, [true], 'wait for the initial inventory before claiming the seat')
-    rows = [{ moduleName: 'dsh-claude-style', enabled: false }]
-    await refresh()
-    old.resolve([{ moduleName: 'dsh-claude-style', enabled: true }])
-    await flush()
-    assert.deepEqual(updates, [true, false])
-    rows = [{ moduleName: 'dsh-claude-style', enabled: true }]
-    await refresh()
-    assert.deepEqual(updates, [true, false, true])
-  } finally { unwatch() }
-  assert.equal(refresh, undefined)
-})
-
-test('yielding the model menu keeps speed available in settings and preserves the saved speed', async () => {
-  const snapshot = { status: 'ready', writable: true, composerModelPicker: 'auto', composerModelPickerActive: true, speedMode: 'fast', ultrafastModels: [] }
+test('yielding the model menu keeps speed available in settings and maps saved legacy choice to auto', async () => {
+  const snapshot = { status: 'ready', writable: true, composerModelPicker: 'legacy', composerModelPickerActive: true, speedMode: 'fast', ultrafastModels: [] }
   const preference = { set: async patch => { Object.assign(snapshot, patch) } }
   const h = await component('client-pages.jsx', 'ModelsPage', { preference, t: key => key }, {
     './client-shared.js': { usePreferenceSnapshot: () => snapshot },
@@ -494,11 +390,15 @@ test('yielding the model menu keeps speed available in settings and preserves th
   }
   try {
     assert.equal(speed().props.snapshot.speedMode, 'fast')
-    assert.deepEqual([...control().props.values], ['auto', 'dsh', 'legacy'])
+    assert.deepEqual([...control().props.values], ['auto', 'dsh'])
+    assert.equal(control().props.snapshot.composerModelPicker, 'auto')
     snapshot.composerModelPickerActive = false
     h.render()
     assert.equal(speed().props.snapshot.speedMode, 'fast')
     assert.equal(snapshot.speedMode, 'fast')
+    snapshot.composerModelPicker = 'dsh'
+    h.render()
+    assert.equal(control().props.snapshot.composerModelPicker, 'dsh')
     snapshot.composerModelPickerActive = true
     h.render()
     assert.equal(speed().props.snapshot.speedMode, 'fast')
