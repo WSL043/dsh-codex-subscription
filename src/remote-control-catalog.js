@@ -12,7 +12,14 @@ export const findCatalogModel = (value, provider, modelId) => value?.groups
   ?.find(group => group.id === provider)?.models
   ?.find(model => model.id === modelId)
 
+// Persistent must be an explicit choice, never a nearest-effort or default fallback.
+const canFallbackTo = id => id !== 'persistent'
+const phoneEfforts = model => Array.isArray(model?.reasoning?.efforts)
+  ? model.reasoning.efforts.filter(entry => typeof entry?.id === 'string' && entry.id && (canFallbackTo(entry.id) || model.id === 'gpt-6.3-astra'))
+  : []
+
 export function clampEffort(requested, supported, defaultEffort) {
+  if (requested === 'persistent') return supported.includes(requested) ? requested : undefined
   const targetRank = EFFORT_ORDER.indexOf(requested)
   if (targetRank >= 0) {
     let best, bestDist = Infinity
@@ -24,14 +31,15 @@ export function clampEffort(requested, supported, defaultEffort) {
     }
     if (best !== undefined) return best
   }
-  return defaultEffort && supported.includes(defaultEffort) ? defaultEffort : supported[0]
+  return defaultEffort && canFallbackTo(defaultEffort) && supported.includes(defaultEffort) ? defaultEffort : supported.find(canFallbackTo)
 }
 
 export function resolveReasoningEffort(modelEntry, requestedEffort, currentEffort, sameModel) {
-  if (!modelEntry) return requestedEffort ?? (sameModel ? currentEffort : undefined)
-  const supported = Array.isArray(modelEntry.reasoning?.efforts)
-    ? modelEntry.reasoning.efforts.map(entry => entry?.id).filter(id => typeof id === 'string' && id.length > 0)
-    : []
+  if (!modelEntry) {
+    const effort = requestedEffort ?? (sameModel ? currentEffort : undefined)
+    return canFallbackTo(effort) ? effort : undefined
+  }
+  const supported = phoneEfforts(modelEntry).map(entry => entry.id)
   if (supported.length === 0) return undefined
   if (requestedEffort) {
     return supported.includes(requestedEffort)
@@ -41,7 +49,7 @@ export function resolveReasoningEffort(modelEntry, requestedEffort, currentEffor
   if (sameModel && currentEffort && supported.includes(currentEffort)) return currentEffort
   if (!sameModel) {
     const fallback = modelEntry.reasoning?.defaultEffort
-    return fallback && supported.includes(fallback) ? fallback : undefined
+    return fallback && canFallbackTo(fallback) && supported.includes(fallback) ? fallback : undefined
   }
   return undefined
 }
@@ -71,7 +79,9 @@ export function createCatalogManager({ service, modelController, llm, modelMetad
     if (remembered && sameSelection(saved, remembered.was)) return remembered.selection
     // A model DSH no longer offers (a retired one) would leave the phone's picker on nothing: show the default instead.
     const offered = !saved || !catalog?.groups || catalog.groups.some(group => group.id === saved.provider && (group.models ?? []).some(model => model.id === saved.model))
-    return offered ? saved ?? catalog?.default : catalog?.default
+    if (offered && saved) return saved
+    const fallback = catalog?.default
+    return canFallbackTo(fallback?.reasoningEffort) ? fallback : { provider: fallback.provider, model: fallback.model }
   }
 
   const tiersOf = (provider, model) => { try { return speed?.tiers?.(provider, model) ?? [] } catch { return [] } }
@@ -103,13 +113,17 @@ export function createCatalogManager({ service, modelController, llm, modelMetad
     const model = picked?.model ?? current.model
     if (!provider || !model) return
     const sameModel = provider === current.provider && model === current.model
-    let currentCatalog = catalog ?? await loadCatalog().catch(() => undefined)
+    // An account change can revoke the preset after the phone opened the picker.
+    let currentCatalog = effort === 'persistent' ? await loadCatalog() : catalog ?? await loadCatalog().catch(() => undefined)
     let modelEntry = findCatalogModel(currentCatalog, provider, model)
-    if (!modelEntry && currentCatalog) {
+    if (!modelEntry && currentCatalog && effort !== 'persistent') {
       currentCatalog = await loadCatalog().catch(() => currentCatalog)
       modelEntry = findCatalogModel(currentCatalog, provider, model)
     }
     const reasoningEffort = resolveReasoningEffort(modelEntry, effort, current.reasoningEffort, sameModel)
+    if (effort === 'persistent' && reasoningEffort !== effort) {
+      throw Object.assign(new Error('Persistent reasoning effort is unavailable for this model'), { code: 'session/model-unavailable' })
+    }
     const next = { provider, model, ...(reasoningEffort !== undefined ? { reasoningEffort } : {}) }
     if (next.provider === current.provider && next.model === current.model && next.reasoningEffort === current.reasoningEffort) return
     try {
@@ -118,6 +132,7 @@ export function createCatalogManager({ service, modelController, llm, modelMetad
       if (pickedBy.size > 500) pickedBy.delete(pickedBy.keys().next().value)
     } catch (error) {
       const effortRejected = next.reasoningEffort !== undefined
+        && canFallbackTo(next.reasoningEffort)
         && error?.code === 'session/model-unavailable'
         && /reasoning effort/iu.test(String(error?.message ?? ''))
       if (effortRejected) {
@@ -148,11 +163,14 @@ export function createCatalogManager({ service, modelController, llm, modelMetad
       const modalities = groupModalities[i]
       for (const model of group.models ?? []) {
         const key = modelKey({ provider: group.id, model: model.id })
-        const efforts = (model.reasoning?.efforts ?? []).map(effort => ({ reasoningEffort: effort.id, description: effort.name ?? effort.id }))
+        const efforts = phoneEfforts(model).map(effort => ({ reasoningEffort: effort.id, description: effort.name ?? effort.id }))
         const supported = efforts.length > 0 ? efforts : [{ reasoningEffort: 'medium', description: 'Default' }]
+        const preferred = model.reasoning?.defaultEffort
+        const defaultReasoningEffort = preferred && canFallbackTo(preferred) ? preferred
+          : supported.find(entry => canFallbackTo(entry.reasoningEffort))?.reasoningEffort ?? 'medium'
         data.push({
           id: key, model: key, displayName: model.name ?? model.id, description: group.name ?? '', hidden: false, isDefault: key === defaultKey,
-          supportedReasoningEfforts: supported, defaultReasoningEffort: model.reasoning?.defaultEffort ?? supported[0].reasoningEffort,
+          supportedReasoningEfforts: supported, defaultReasoningEffort,
           inputModalities: modalities.get(model.id)?.length ? modalities.get(model.id) : ['text'], supportsPersonality: false, additionalSpeedTiers: tiersOf(group.id, model.id).map(tier => tier.id), ...phoneModelUpgrade(modelMetadata(group.id, model.id), target => modelKey({ provider: group.id, model: target })), availabilityNux: null, serviceTiers: tiersOf(group.id, model.id), defaultServiceTier: null,
         })
       }

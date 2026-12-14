@@ -7,7 +7,7 @@ import { REASONING_STATE_KEY, isReasoningState, reasoningDigest, reasoningHash, 
 const MAX_SESSIONS = 256
 const ownMessage = message => message.role === 'assistant' || message.source?.kind === 'model'
 /** Internal request scope, like the compaction bridge. No global patch or parallel session store. */
-export function createReasoningBridge({ enabled = () => false, cloud = () => false, unlimited = () => false, supportsModel = () => false, resolveSession, accountScope, diagnostic = () => {}, lockDiagnostic = () => {}, now = Date.now } = {}) {
+export function createReasoningBridge({ enabled = () => false, cloud = () => false, unlimited = () => false, supportsModel = () => false, supportsPersistent = () => false, resolveSession, accountScope, diagnostic = () => {}, lockDiagnostic = () => {}, now = Date.now } = {}) {
   const scope = new AsyncLocalStorage(), fresh = new Set(), pending = new Map(), busy = new Map()
   const startedAt = now(), diagnosticSalt = randomUUID()
   let requestId = 0
@@ -134,7 +134,7 @@ export function createReasoningBridge({ enabled = () => false, cloud = () => fal
     },
     preparePayload(payload, model) {
       const request = scope.getStore()
-      model = { ...model, supportsReasoningEffortUpdates: supportsModel(model?.id) === true }
+      model = { ...model, supportsReasoningEffortUpdates: supportsModel(model?.id) === true, persistent: supportsPersistent(model?.id) }
       if (!request || !supportsReasoningUpdates(model)) return payload
       request.candidate = undefined
       const argumentsFor = previous => ({ model, scope: request.identity, previous, fresh: request.fresh })

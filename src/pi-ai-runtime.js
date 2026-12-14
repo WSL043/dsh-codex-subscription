@@ -151,6 +151,7 @@ export function openaiCodexSubscriptionProvider({
   compaction,
   reasoning,
   ultra,
+  persistent,
   runNetwork = (_area, operation) => operation(),
   runOAuthRefresh = operation => operation(),
   beginModelAttempt = createModelAttempt,
@@ -214,7 +215,10 @@ export function openaiCodexSubscriptionProvider({
         const detailed = inputImageDetail === 'auto'
           ? next ?? managed
           : withInputImageDetail(next ?? managed, inputImageDetail)
-        const { temperature: _dropped, ...accepted } = withReasoningSummary(detailed, reasoningSummary)
+        // Persistent creates a reasoning block even when Pi omitted it. Normalize
+        // before applying summary preferences and replaying configuration_update.
+        const wire = persistent?.preparePayload(detailed) ?? detailed
+        const { temperature: _dropped, ...accepted } = withReasoningSummary(wire, reasoningSummary)
         const finalPayload = {
           ...accepted,
           ...(textVerbosity === undefined ? {} : { text: { ...(detailed.text ?? {}), verbosity: textVerbosity } }),

@@ -84,6 +84,7 @@ import { createReasoningBridge } from './subscription-reasoning.js'
 import { createSubscriptionRpcHandler } from './subscription-rpc.js'
 import { registerSubscriptionTransport } from './subscription-transport.js'
 import { createUltraExecutionPreset } from './ultra-execution.js'
+import { createPersistentPreset } from './persistent-execution.js'
 import { createUsageProfileReader } from './usage-profile.js'
 import { createCodexUsageReader } from './usage.js'
 import { PACKAGE_VERSION, USER_AGENT } from './version.js'
@@ -187,16 +188,20 @@ export function apply(ctx, config = {}) {
     modelSelection: () => ctx.get?.('subagentModelSelection')?.current(),
     projections: () => ctx.get?.('sessionProjections'),
   })
+  const resolveAgent = () => ctx.get?.('agents')?.currentInitiator?.()
+  const persistent = createPersistentPreset({ catalog: modelCatalog, resolveAgent })
   const ultra = createUltraExecutionPreset({
     catalog: modelCatalog,
-    resolveAgent: () => ctx.get?.('agents')?.currentInitiator?.(),
+    resolveAgent,
+    prepareRequest: persistent.prepareRequest,
     defaultEffort: () => settings.get()[DEFAULT_REASONING_EFFORT_FIELD],
   })
   ctx.inject(['systemPrompt'], scope => scope.effect(() => {
     const dispose = ultra.install(scope)
+    const disposePersistent = persistent.install(scope)
     ctx.llm.emitAdaptersUpdated?.()
-    return () => { dispose(); ctx.llm.emitAdaptersUpdated?.() }
-  }, 'codex-subscription: Ultra execution preset'))
+    return () => { disposePersistent(); dispose(); ctx.llm.emitAdaptersUpdated?.() }
+  }, 'codex-subscription: execution presets'))
 
   const connection = createSubscriptionConnection({ resolveMode: () => settings.get().connectionMode })
   const requestAccountBySession = new Map()
@@ -216,6 +221,7 @@ export function apply(ctx, config = {}) {
   const reasoning = createReasoningBridge({
     enabled: () => normalizeReasoningCache(settings.get().reasoningCache) === 'on',
     supportsModel: id => modelCatalog.metadata(id)?.supportsReasoningEffortUpdates === true,
+    supportsPersistent: id => !!modelCatalog.metadata(id)?.persistent,
     resolveSession: id => ctx.get?.('sessions')?.get?.(id),
     cloud: () => settings.get().compactionMode === 'cloud',
     unlimited: () => settings.get()[RETRY_POLICY_FIELD] === 'unlimited',
@@ -268,6 +274,7 @@ export function apply(ctx, config = {}) {
 
   const provider = openaiCodexSubscriptionProvider({
     ultra,
+    persistent,
     connection,
     compaction,
     reasoning,
@@ -533,7 +540,8 @@ export function apply(ctx, config = {}) {
   }), 'codex-subscription: default reasoning effort')
   ctx.effect(() => {
     const lifetime = new AbortController()
-    const defaults = withDefaultReasoningEffort(ultra.wrapAdapter(observeAdapter(reasoning.wrapAdapter(compaction.wrapAdapter(provider.wrapRetryAdapter(adapter))), provider)), {
+    const observed = observeAdapter(reasoning.wrapAdapter(compaction.wrapAdapter(provider.wrapRetryAdapter(adapter))), provider)
+    const defaults = withDefaultReasoningEffort(persistent.wrapAdapter(ultra.wrapAdapter(observed)), {
       preference: () => settings.get()[DEFAULT_REASONING_EFFORT_FIELD],
       modelDefault: id => modelCatalog.metadata(id)?.defaultReasoningEffort,
     })

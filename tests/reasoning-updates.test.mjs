@@ -18,6 +18,23 @@ test('advertised models use the same protocol without inferring support from the
   }
 })
 
+test('only a capable account may replay the Persistent transition across tool results', () => {
+  const astra = { ...model, id: 'gpt-6.3-astra', persistent: true }
+  const payload = (input, effort) => ({ ...body(input, effort), model: astra.id })
+  const start = [user('first')]
+  const first = rewrite(payload(start, 'high'), undefined, { model: astra })
+  const next = [...start, user('second')]
+  const enabled = rewrite(payload(next, 'disabled'), first.state, { model: astra })
+  const continued = payload([...next, { type: 'function_call_output', call_id: 'fixture', output: 'ok' }], 'disabled')
+  const replay = rewrite(continued, enabled.state, { model: astra })
+  assert.deepEqual(replay.payload.input.filter(item => item.type === 'configuration_update'), [
+    { type: 'configuration_update', reasoning: { effort: 'disabled' } },
+  ])
+  const revoked = rewrite(payload(continued.input, 'high'), replay.state, { model: { ...astra, persistent: false } })
+  assert.equal(revoked.reason, 'unsupported-request')
+  assert.deepEqual(revoked.payload.input, continued.input)
+})
+
 test('fixed baseline and original update positions survive switches, retries and tool-only continuations', () => {
   let input = [user('first')], current = rewrite(body(input))
   for (const [index, effort] of ['high', 'medium', 'xhigh', 'low', 'max'].entries()) {

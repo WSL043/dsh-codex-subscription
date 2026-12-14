@@ -5,6 +5,7 @@ import { createTestSession } from './helpers/dsh-session-compat.mjs'
 import { PiAiAdapter } from '@deepseek-ai/dsh-llm-pi-ai'
 import { openaiCodexProvider, openaiCodexSubscriptionProvider } from '../src/pi-ai-runtime.js'
 import { createReasoningBridge } from '../src/subscription-reasoning.js'
+import { createPersistentPreset } from '../src/persistent-execution.js'
 import { createCompactionBridge } from '../src/subscription-compaction.js'
 import { REASONING_STATE_KEY } from '../src/reasoning-updates.js'
 
@@ -21,7 +22,7 @@ function reply(index) {
     { type: 'response.done', response: { id: `resp_${index}`, status: 'completed', output: [item], usage: { input_tokens: 20, input_tokens_details: { cached_tokens: 8 }, output_tokens: 1, total_tokens: 21 } } },
   ]), { headers: { 'content-type': 'text/event-stream' } })
 }
-function fixture(t, { enabled = true, cloud = false, reject = false } = {}) {
+function fixture(t, { enabled = true, cloud = false, reject = false, astra = false } = {}) {
   const previousFetch = globalThis.fetch, wires = [], headers = [], diagnostics = []
   globalThis.fetch = async (_url, init) => {
     const requestHeaders = new Headers(init.headers)
@@ -32,15 +33,21 @@ function fixture(t, { enabled = true, cloud = false, reject = false } = {}) {
   }
   t.after(() => { globalThis.fetch = previousFetch })
   const native = openaiCodexProvider(), base = native.getModels().find(model => model.id === 'gpt-6.1-sol') ?? native.getModels()[0]
-  const model = { ...base, id: 'gpt-6.1-sol', name: 'Synthetic Sol descriptor', reasoning: true }
-  const reasoning = createReasoningBridge({ enabled: () => enabled, cloud: () => cloud, supportsModel: () => true, accountScope: async () => 'synthetic-account', diagnostic: reason => diagnostics.push(reason) })
+  const model = { ...base, id: astra ? 'gpt-6.3-astra' : 'gpt-6.1-sol', name: 'Synthetic Sol descriptor', reasoning: true }
+  const agent = { session: { id: 'new-session', header: {} } }
+  const catalog = { getModels: () => [model], metadata: () => ({ supportsFast: true, persistent: astra && { budgetSeconds: 86400, refreshIntervalSeconds: 43200 } }) }
+  const persistent = createPersistentPreset({ catalog, resolveAgent: () => agent })
+  const prompt = { context: () => () => {}, refreshContext() {} }
+  if (astra) t.after(persistent.install({ get: name => name === 'systemPrompt' && prompt, on: () => () => {} }))
+  const reasoning = createReasoningBridge({ enabled: () => enabled, cloud: () => cloud, supportsModel: () => true, supportsPersistent: () => astra, accountScope: async () => 'synthetic-account', diagnostic: reason => diagnostics.push(reason) })
   const compaction = createCompactionBridge({ enabled: () => cloud, accountScope: async () => 'synthetic-account' })
-  const provider = openaiCodexSubscriptionProvider({ reasoning, compaction, catalog: { getModels: () => [model], metadata: () => ({ supportsFast: true }) }, resolveSpeedMode: () => 'fast', resolveOutputVerbosity: () => 'low', resolveReasoningSummary: () => 'concise' })
+  const provider = openaiCodexSubscriptionProvider({ reasoning, compaction, catalog, persistent, resolveSpeedMode: () => 'fast', resolveOutputVerbosity: () => 'low', resolveReasoningSummary: () => 'concise' })
   const profiles = new Map([['openai-codex', { provider: 'openai-codex', piProvider: provider, configuredMaxTokens: new Map(), modelErrors: new Map(), transport: 'sse', cacheRetention: 'short', streamIdleTimeoutMs: 3000 }]])
   const target = new PiAiAdapter({ profiles: () => profiles, resolveApiKey: async () => jwt })
-  const adapter = reasoning.wrapAdapter(compaction.wrapAdapter(target))
+  const adapter = persistent.wrapAdapter(reasoning.wrapAdapter(compaction.wrapAdapter(target)))
   const create = id => reasoning.sessionCreated(createTestSession(id))
   const run = async (messages, effort = 'medium', id = 'new-session', signal) => {
+    if (astra) await persistent.prepareRequest(agent, { provider: 'openai-codex', model: model.id, reasoningEffort: effort }, signal ?? new AbortController().signal, 1)
     const events = [], content = []
     for await (const event of adapter.stream({ provider: 'openai-codex', model: model.id, messages, sessionId: id, reasoningEffort: effort, signal })) {
       events.push(event); if (event.type === 'block-end') content[event.index] = event.block
@@ -50,6 +57,23 @@ function fixture(t, { enabled = true, cloud = false, reject = false } = {}) {
   }
   return { reasoning, wires, headers, diagnostics, create, run }
 }
+
+test('Astra sends disabled on the subscription wire, including cached effort changes and cloud compaction', async t => {
+  for (const mode of [{ enabled: true }, { enabled: false }, { cloud: true }]) {
+    const f = fixture(t, { astra: true, ...mode }); f.create('new-session')
+    const messages = [user('first')]
+    for (const effort of ['medium', 'persistent', 'persistent', 'high']) {
+      const result = await f.run(messages, effort)
+      assert.equal(result.finish.reason.kind, 'stop', JSON.stringify(result.finish))
+      messages.push(result.message, user('continue'))
+    }
+    const updates = wire => wire.input.filter(item => item.type === 'configuration_update').map(item => item.reasoning.effort)
+    assert.deepEqual(f.wires.map(wire => updates(wire).at(-1) ?? wire.reasoning.effort), ['medium', 'disabled', 'disabled', 'high'])
+    if (mode.enabled) assert.deepEqual(f.wires.map(updates), [[], ['disabled'], ['disabled'], ['disabled', 'high']])
+    assert.ok(f.wires.every(wire => !JSON.stringify(wire).includes('persistent') && wire.reasoning.summary === 'concise'))
+    assert.equal(f.wires[1].context_management !== undefined, mode.cloud === true)
+  }
+})
 
 test('real PiAiAdapter/provider path persists local metadata but never sends it to the service', async t => {
   const f = fixture(t); f.create('new-session')

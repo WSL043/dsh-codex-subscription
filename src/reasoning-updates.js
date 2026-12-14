@@ -6,7 +6,7 @@ import { boundedStringify } from './reasoning-json.js'
 export const REASONING_STATE_KEY = 'codexReasoningV1'
 export const REASONING_LIMITS = Object.freeze({ items: 20_000, bytes: 16 * 1024 * 1024, updates: 128 })
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value)
-const efforts = new Set(['low', 'medium', 'high', 'xhigh', 'max'])
+const efforts = new Set(['low', 'medium', 'high', 'xhigh', 'max', 'disabled'])
 const isHash = value => typeof value === 'string' && /^[a-f0-9]{64}$/u.test(value)
 export const reasoningHash = text => createHash('sha256').update(text).digest('hex')
 export const reasoningDigest = value => {
@@ -48,6 +48,8 @@ export function rewriteReasoning(payload, { model, scope, previous, fresh = fals
     payload.input.some(item => ['configuration_update', 'agent_message', 'compaction', 'compaction_trigger'].includes(item?.type))) return skip('incompatible-history')
   if (!isHash(scope) || !payload.input.length) return skip('unknown-window')
   if (previous !== undefined && (!isReasoningState(previous) || previous.scope !== scope)) return skip('changed-account-or-state')
+  if (!model.persistent && (payload.reasoning.effort === 'disabled' || previous?.baseline === 'disabled' ||
+    previous?.updates.some(update => update.effort === 'disabled'))) return skip('unsupported-request')
   if (previous === undefined && !fresh) return skip('unknown-window')
   if (payload.input.length > REASONING_LIMITS.items) return skip('history-limit')
   const hash = createHash('sha256'), hashes = [hash.copy().digest('hex')]

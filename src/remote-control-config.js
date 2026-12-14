@@ -18,6 +18,11 @@ export function createPhoneConfig(file) {
   let value = {}
   try { if (file) value = JSON.parse(readFileSync(file, 'utf8')) } catch { /* a first run has none */ }
   if (value === null || typeof value !== 'object' || Array.isArray(value)) value = {}
+  // Long-running work requires an explicit per-thread selection, not a saved phone default.
+  const dropPersistent = () => {
+    if (typeof value.model_reasoning_effort === 'string' && value.model_reasoning_effort.trim() === 'persistent') delete value.model_reasoning_effort
+  }
+  dropPersistent()
   const save = () => { if (!file) return; try { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, JSON.stringify(value)) } catch { /* the defaults then last for this run */ } }
   const FORBIDDEN = new Set(['__proto__', 'constructor', 'prototype', ...Object.getOwnPropertyNames(Object.prototype)])
   return {
@@ -35,6 +40,7 @@ export function createPhoneConfig(file) {
         if (edit.value === null || edit.value === undefined) delete node[path.at(-1)]
         else node[path.at(-1)] = edit.value
       }
+      dropPersistent()
       save()
     },
   }

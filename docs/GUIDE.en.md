@@ -195,6 +195,12 @@ Subagents retain DSH's existing approvals, sandbox, concurrency and depth limits
 
 **Acceptance coverage:** real-account tests on the full DSH **0.2.1-rc.3** host verified GPT-6.1-Sol completing a native subtask, cancellation, restoring Ultra and switching back to High. Selecting Ultra in the iPhone menu has not yet been confirmed on the device. This is a DSH execution preset, not a claim to reproduce the official client's entire orchestration.
 
+### Persistent mode (experimental)
+
+Choose **Persistent** in the conversation’s reasoning menu when the account catalog offers `persistent` for GPT-6.3 Astra. Select an ordinary effort to turn it off. The phone protocol can list and select it, but does not save it as the default for new chats. Long tasks may consume substantially more quota.
+
+The root conversation is encouraged to continue, verify and improve in-scope work. Its model-visible budget is typically 24 hours, renewed on the first request after 12 hours according to the catalog. This does not extend host timeouts, bypass approvals, start another turn or schedule a job. Where available, `codex_sleep` wakes on incoming input; calls through `run_code` remain subject to its outer timeout. Subagents, titles and compaction calls do not run in Persistent mode.
+
 <a id="phone"></a>
 
 ### Phone remote control (Beta)
