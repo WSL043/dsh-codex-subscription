@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { BoltIcon } from '@heroicons/react/16/solid'
 import { IconCheckOutline16, IconChevronDownOutline14, IconChevronRightOutline14, Input, useAnchoredPosition, useDismissOnOutsidePointer, usePopover } from './client-primitives.jsx'
-import { effectiveCodexSpeedMode, OUTPUT_VERBOSITY_DEFAULT, OUTPUT_VERBOSITY_FIELD, OUTPUT_VERBOSITY_HIGH, OUTPUT_VERBOSITY_LOW, OUTPUT_VERBOSITY_MEDIUM, SPEED_MODE_FAST, SPEED_MODE_FIELD, SPEED_MODE_STANDARD, SPEED_MODE_ULTRAFAST, supportsCodexFastMode } from './settings-contract.js'
+import { effectiveCodexSpeedMode, isAstraModel, OUTPUT_VERBOSITY_DEFAULT, OUTPUT_VERBOSITY_FIELD, OUTPUT_VERBOSITY_HIGH, OUTPUT_VERBOSITY_LOW, OUTPUT_VERBOSITY_MEDIUM, SPEED_MODE_FAST, SPEED_MODE_FIELD, SPEED_MODE_STANDARD, SPEED_MODE_ULTRAFAST, supportsCodexFastMode } from './settings-contract.js'
 import { fill, usePreferenceSnapshot, useSessionPreferenceSnapshot } from './client-shared.js'
 import { resolveSessionSpeedMode } from './settings-contract.js'
 export function createModelOptionsMenu() {
@@ -372,7 +372,7 @@ export function CodexModelSelect({ locked, available, sessionId, sessionPreferen
     content = <>
       {option({ key: 'default', label: t('speedFollowDefault'), selected: local.speedMode === 'default', disabled: !sessionWritable, onClick: () => choosePreference(SPEED_MODE_FIELD, 'default') })}
       {option({ key: SPEED_MODE_STANDARD, label: t('speedStandard'), description: t('speedStandardHint'), selected: sessionReady && local.speedMode !== 'default' && !fast, disabled: !sessionWritable, onClick: () => choosePreference(SPEED_MODE_FIELD, SPEED_MODE_STANDARD) })}
-      {speedSupported && option({ key: SPEED_MODE_FAST, label: t('speedFast'), description: t(state.current?.model === 'gpt-6-astra' ? 'speedFastAstraHint' : 'speedFastHint'), selected: local.speedMode !== 'default' && fast && !ultrafast, disabled: !sessionWritable, onClick: () => choosePreference(SPEED_MODE_FIELD, SPEED_MODE_FAST) })}
+      {speedSupported && option({ key: SPEED_MODE_FAST, label: t('speedFast'), description: t(isAstraModel(state.current?.model) ? 'speedFastAstraHint' : 'speedFastHint'), selected: local.speedMode !== 'default' && fast && !ultrafast, disabled: !sessionWritable, onClick: () => choosePreference(SPEED_MODE_FIELD, SPEED_MODE_FAST) })}
       {ultrafastSupported && option({ key: SPEED_MODE_ULTRAFAST, label: t('speedUltrafast'), description: t('speedUltrafastHint'), selected: local.speedMode !== 'default' && ultrafast, disabled: !sessionWritable, onClick: () => choosePreference(SPEED_MODE_FIELD, SPEED_MODE_ULTRAFAST) })}
     </>
   } else if (pane === 'verbosity') {

@@ -5,6 +5,7 @@ import { changeSketchLayer, strokeCount, resizeSketch } from './sketch-layers.js
 import { expandSvgCommands, MAX_SVG_CHARACTERS } from './sketch-svg.js'
 import { normalizeBlur, normalizeBlend, normalizeClip, normalizeGradient, gradientFits } from './sketch-effects.js'
 import { recordReplayStrokeOrder } from './sketch-replay.js'
+import { randomUuid } from './browser-uuid.js'
 
 export const MAX_SKETCH_POINTS = 200_000
 // A stale or missing revision is the caller's to correct; it must not end the drawing run.
@@ -57,7 +58,7 @@ export function applySketchCommands(source, commands, report) {
       if(!layer?.visible || index<0 || index===undefined)throw Error('Object missing or hidden; inspect again')
       const strokes=layer.strokes.slice(), original=strokes[index]
       if(command.action==='delete')strokes.splice(index,1)
-      else if(command.action==='duplicate'){strokes.splice(index+1,0,{...original,id:crypto.randomUUID(),points:original.points.map(p=>({...p}))})}
+      else if(command.action==='duplicate'){strokes.splice(index+1,0,{...original,id:randomUuid(),points:original.points.map(p=>({...p}))})}
       else if(command.action==='update'){
         const patch=command.patch??{}
         if(Object.keys(patch).some(k=>!['color','width','opacity','fill','text','points','gradient','blur','blend','clip'].includes(k)))throw Error('Unsupported object property')
@@ -86,7 +87,7 @@ export function applySketchCommands(source, commands, report) {
     const layer = doc.layers.find(layer => layer.id === (command.layer ?? doc.active))
     if (!layer?.visible) throw Error('Target layer is missing or hidden')
     if(shape==='text' && (typeof command.text!=='string'||!command.text.trim()||command.text.length>500||points[0].x===points[1].x||points[0].y===points[1].y))throw Error('Text requires 1–500 characters and a non-empty bounding box')
-    const id=command.id??crypto.randomUUID()
+    const id=command.id??randomUuid()
     if(typeof id!=='string'||!id.length||id.length>100||layer.strokes.some(s=>s.id===id))throw Error('Invalid or duplicate object id')
     const gradient=normalizeGradient(command.gradient),blur=normalizeBlur(command.blur),blend=normalizeBlend(command.blend),clip=normalizeClip(command.clip)
     if(gradient&&!gradientFits(shape,fill))throw Error('A gradient needs fill:true on a rectangle, circle, polygon or bezier shape')

@@ -221,6 +221,8 @@ export const normalizeQuickQuotaMode = (value, legacyVisible = false) => (
       : DEFAULT_QUICK_QUOTA_MODE
 )
 
+export const isAstraModel = modelId => typeof modelId === 'string' && /^gpt-6(?:\.\d+)*-astra$/u.test(modelId)
+
 export const supportsCodexFastMode = modelId => typeof modelId === 'string' && (
-  /^gpt-5\.(?:5|6)(?:$|-)/u.test(modelId) || modelId === 'gpt-5.4' || modelId === 'gpt-6-astra'
+  /^gpt-5\.(?:5|6)(?:$|-)/u.test(modelId) || modelId === 'gpt-5.4' || isAstraModel(modelId)
 )

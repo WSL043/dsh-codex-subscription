@@ -2,6 +2,7 @@
 // Supported peer cohorts are audited here so upstream updates do not silently
 // change authentication, replay or cache semantics.
 import { diagnosticLog } from './diagnostic-log.js'
+import { withNativeAudioAttachments } from './codex-audio.js'
 import { redactRequest } from './failure-capture.js'
 import { hoistLeadingSystem, runtimeVersions, understandsSystemMessages } from './pi-ai-compat.js'
 import { openaiCodexProvider as createOpenAICodexProvider } from '@earendil-works/pi-ai/providers/openai-codex'
@@ -142,6 +143,9 @@ export function openaiCodexSubscriptionProvider({
   resolveContextMode = () => undefined,
   resolveCustomContextWindow = () => undefined,
   resolveReviewModel = () => REVIEW_MODEL_SESSION,
+  resolveAttachments = () => undefined,
+  resolveSessionMessages = () => undefined,
+  resolveFileText,
   catalog,
   connection,
   compaction,
@@ -192,10 +196,17 @@ export function openaiCodexSubscriptionProvider({
       ...(rest.headers === undefined ? {} : { headers: withoutUserAgent(rest.headers) }),
       ...(textVerbosity === undefined ? {} : { textVerbosity }),
       ...(serviceTier === undefined ? {} : { serviceTier }),
-      async onPayload(payload, requestModel) {
+      async onPayload(payload, requestModel, requestSignal) {
+        const withAudio = await withNativeAudioAttachments(payload, {
+          metadata,
+          sessionMessages: typeof options.sessionId === 'string' ? resolveSessionMessages(options.sessionId) : undefined,
+          attachments: resolveAttachments(),
+          resolveFileText,
+          signal: requestSignal ?? options.signal,
+        })
         const preferred = {
-          ...withUserPreferences(withCacheableInstructions(payload, model), instructions, model),
-          ...(textVerbosity === undefined ? {} : { text: { ...(payload.text ?? {}), verbosity: textVerbosity } }),
+          ...withUserPreferences(withCacheableInstructions(withAudio, model), instructions, model),
+          ...(textVerbosity === undefined ? {} : { text: { ...(withAudio.text ?? {}), verbosity: textVerbosity } }),
           ...(serviceTier === undefined ? {} : { service_tier: serviceTier }),
         }
         const managed = compaction?.preparePayload(preferred, model?.contextWindow, options.maxTokens) ?? preferred
@@ -385,7 +396,7 @@ export function openaiCodexSubscriptionProvider({
               onProviderStreamEvent(event) { health.providerEvent(); return next.onProviderStreamEvent?.(event) },
               async onPayload(payload, requestModel) {
                 stage = 'payload'; signal.throwIfAborted()
-                const body = await next.onPayload?.(payload, requestModel)
+                const body = await next.onPayload?.(payload, requestModel, signal)
                 const outgoing = body ?? payload
                 attempt.configure({ model: requestModel?.id,
                   cloudCompactionRequested: Array.isArray(outgoing?.context_management) && outgoing.context_management.some(item => item?.type === 'compaction'),

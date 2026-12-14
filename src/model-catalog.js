@@ -92,7 +92,7 @@ function unsupportedCapabilities(value) {
   const reasoning = capabilityNames((value.supported_reasoning_levels ?? []).map(item => item?.effort))
     .filter(level => !['none', ...LEVELS.slice(1), ...(ultraCatalogPreset(value) ? ['ultra'] : [])].includes(level))
   const inputs = capabilityNames(Array.isArray(value.input_modalities) ? value.input_modalities : [])
-    .filter(input => !['text', 'image'].includes(input))
+    .filter(input => !['text', 'image', 'audio'].includes(input))
   const speeds = capabilityNames([
     ...(Array.isArray(value.additional_speed_tiers) ? value.additional_speed_tiers : []),
     ...(Array.isArray(value.service_tiers) ? value.service_tiers.map(tier => tier?.id) : []),
@@ -115,9 +115,8 @@ function visibleModel(value, displayNames, now) {
   const thinkingLevelMap = reasoningMap(supported)
   const defaultEffort = value.default_reasoning_level === 'none' ? 'off' : value.default_reasoning_level
   const defaultReasoningEffort = LEVELS.includes(defaultEffort) && thinkingLevelMap[defaultEffort] != null ? defaultEffort : undefined
-  const input = Array.isArray(value.input_modalities)
-    ? value.input_modalities.filter(item => ['text', 'image'].includes(item))
-    : ['text', 'image']
+  const rawInputs = Array.isArray(value.input_modalities) ? value.input_modalities : ['text', 'image']
+  const input = rawInputs.filter(item => ['text', 'image'].includes(item))
   const unsupported = unsupportedCapabilities({ ...value, supported_reasoning_levels: supported })
   const upgradeTo = upgradeModelId(value)
   const retirement = retirementNotice(value, now, displayNames.get(upgradeTo))
@@ -148,6 +147,7 @@ function visibleModel(value, displayNames, now) {
     supportsFast: speedTierIds(value).some(tier => tier === 'fast' || tier === 'priority'),
     // Only offered when this account's catalog lists it for the model (Pro 500 today).
     supportsUltrafast: speedTierIds(value).includes('ultrafast'),
+    supportsAudio: rawInputs.includes('audio'),
   }
 }
 

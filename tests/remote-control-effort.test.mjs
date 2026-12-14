@@ -175,6 +175,29 @@ test('stale catalog fallback retries selectModel without reasoningEffort when DS
   ])
 })
 
+test('phone model/list reads the dedicated model controller on DSH 0.3', async () => {
+  const models = {
+    async catalog() {
+      return {
+        default: { provider: 'a', model: 'm1' },
+        groups: [{ id: 'a', models: [{ id: 'm1' }] }],
+      }
+    },
+  }
+  const bridge = createDshRemoteControl({ controller: () => ({}), modelController: () => models })
+  const { data } = await bridge.methods['model/list']()
+  assert.deepEqual(data.map(({ id, isDefault }) => [id, isDefault]), [['a/m1', true]])
+})
+
+test('phone model/list propagates a catalog failure without trying the legacy session method', async () => {
+  const failure = new Error('catalog unavailable')
+  const bridge = createDshRemoteControl({
+    controller: () => ({ modelCatalog: async () => ({ groups: [] }) }),
+    modelController: () => ({ catalog: async () => { throw failure } }),
+  })
+  await assert.rejects(bridge.methods['model/list'](), error => error === failure)
+})
+
 test('concurrent model/list calls coalesce into one modelCatalog fetch', async () => {
   const { bridge, getCatalogCalls } = createHarness({
     catalog: {

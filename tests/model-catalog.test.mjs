@@ -9,7 +9,7 @@ import { PiAiAdapter } from '@deepseek-ai/dsh-llm-pi-ai'
 import { CODEX_MODELS_URL, createOfficialModelCatalog, latestCodexLuna, parseOfficialModelCatalog, retirementNotice, withModelCatalogReady } from '../src/model-catalog.js'
 import { clearModelCatalogCache, loadModelCatalogCache, saveModelCatalogCache } from '../src/model-catalog-cache.js'
 import { openaiCodexProvider, openaiCodexSubscriptionProvider } from '../src/pi-ai-runtime.js'
-import { contextModelGroups } from '../src/settings-contract.js'
+import { contextModelGroups, isAstraModel, supportsCodexFastMode } from '../src/settings-contract.js'
 
 const base = [{
   id: 'gpt-base', name: 'GPT Base', api: 'openai-codex-responses', provider: 'openai-codex',
@@ -224,25 +224,58 @@ test('unsupported catalog capabilities are diagnostic-only and follow catalog li
     readCredential: async () => ({ type: 'oauth', access: 'test-token', accountId: 'test-account' }),
     fetch: async () => unchanged ? new Response(null, { status: 304 }) : Response.json({ models: [remote({
       supported_reasoning_levels: [{ effort: 'max' }, { effort: 'ultra' }, { effort: 'persistent' }, { effort: 'private text' }],
-      input_modalities: ['text', 'image', 'audio', null],
+      input_modalities: ['text', 'image', 'audio', 'video', null],
       additional_speed_tiers: ['fast', 'burst', 'https://private.invalid'],
     })] }, { headers: { etag: 'revision-one' } }),
   })
   await catalog.refresh()
-  const expected = [{ model: 'gpt-next', reasoning: ['persistent'], inputs: ['audio'], speeds: ['burst'] }]
+  const expected = [{ model: 'gpt-next', reasoning: ['persistent'], inputs: ['video'], speeds: ['burst'] }]
   assert.deepEqual(catalog.capabilityGaps(), expected)
   const [model] = catalog.getModels([])
   assert.deepEqual(model.input, ['text', 'image'])
+  assert.equal(catalog.metadata('gpt-next').supportsAudio, true)
   assert.equal(model.thinkingLevelMap.ultra, undefined)
   assert.equal(model.unsupported, undefined)
   const copy = catalog.capabilityGaps()
-  copy[0].inputs.push('video')
+  copy[0].inputs.push('hologram')
   assert.deepEqual(catalog.capabilityGaps(), expected)
   unchanged = true
   await catalog.refresh()
   assert.deepEqual(catalog.capabilityGaps(), expected)
   catalog.clear()
   assert.deepEqual(catalog.capabilityGaps(), [])
+})
+
+test('gpt-6.3-astra adapts native audio input while keeping DSH modalities and Astra fast mode consistent', async () => {
+  const catalog = createOfficialModelCatalog({
+    baseModels: () => base,
+    getAuth: async () => ({ auth: { apiKey: 'test-token' } }),
+    readCredential: async () => ({ type: 'oauth', access: 'test-token', accountId: 'test-account' }),
+    fetch: async () => Response.json({ models: [remote({
+      slug: 'gpt-6.3-astra',
+      display_name: 'GPT-6.3 Astra',
+      input_modalities: ['text', 'image', 'audio', 'video'],
+      context_window: 272_000,
+      max_context_window: 872_000,
+      additional_speed_tiers: ['fast'],
+    })] }),
+  })
+  await catalog.refresh()
+  const [model] = catalog.getModels()
+  assert.equal(model.id, 'gpt-6.3-astra')
+  assert.deepEqual(model.input, ['text', 'image'])
+  assert.equal(catalog.metadata('gpt-6.3-astra').supportsAudio, true)
+  assert.equal(catalog.metadata('gpt-6.3-astra').supportsFast, true)
+  assert.deepEqual(catalog.capabilityGaps(), [{ model: 'gpt-6.3-astra', inputs: ['video'] }])
+  assert.equal(isAstraModel('gpt-6-astra'), true)
+  assert.equal(isAstraModel('gpt-6.2-astra'), true)
+  assert.equal(isAstraModel('gpt-6.3-astra'), true)
+  assert.equal(isAstraModel('gpt-6.3-sol'), false)
+  assert.equal(supportsCodexFastMode('gpt-6.3-astra'), true)
+  assert.equal(supportsCodexFastMode('gpt-6.2-astra'), true)
+  const [group] = contextModelGroups([model])
+  assert.equal(group.key, 'gpt-6.3-astra')
+  assert.equal(group.maximum, 872_000)
 })
 
 test('official model catalog filters hidden entries and preserves advertised capabilities', () => {
@@ -255,7 +288,7 @@ test('official model catalog filters hidden entries and preserves advertised cap
     id: 'gpt-next', name: 'GPT Next', description: 'Current account model', priority: 10,
     input: ['text', 'image'], contextWindow: 400_000, effectiveContextWindowPercent: 95, reasoning: true, supportsReasoningEffortUpdates: false,
     thinkingLevelMap: { off: null, minimal: null, low: 'low', medium: null, high: null, xhigh: null, max: 'max' },
-    supportVerbosity: true, defaultVerbosity: 'medium', serviceTiers: [{ id: 'priority', name: 'Fast', description: 'Priority' }], supportsFast: true, supportsUltrafast: false,
+    supportVerbosity: true, defaultVerbosity: 'medium', serviceTiers: [{ id: 'priority', name: 'Fast', description: 'Priority' }], supportsFast: true, supportsUltrafast: false, supportsAudio: false,
   })
 })
 

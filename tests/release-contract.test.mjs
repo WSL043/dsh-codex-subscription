@@ -125,7 +125,7 @@ test('release is a prebuilt, documented, removable DSH bundle', () => {
   }
   for (const version of supportedDshReleases) assert.ok(declaresDshCompatibility(pkg, version), version)
   assert.ok(declaresDshCompatibility(pkg, '0.2.2-rc.3'))
-  for (const version of ['0.2.3-alpha.3', '0.2.3-rc.1', '0.2.3-rc.20', '0.2.3']) {
+  for (const version of ['0.2.3-alpha.3', '0.2.3-rc.1', '0.2.3-rc.20', '0.2.3', '0.3.0-rc.1', '0.3.0']) {
     assert.ok(declaresDshCompatibility(pkg, version), version)
   }
   for (const version of ['0.2.3-alpha.1', '0.2.4-alpha.1', '0.2.4-rc.1', '0.2.4']) {
@@ -144,7 +144,7 @@ test('release is a prebuilt, documented, removable DSH bundle', () => {
   assert.equal(pkg.dsh.client.inject.includes('@deepseek-ai/dsh-api-remotes'), true)
   assert.equal(pkg.devDependencies['@deepseek-ai/cordis'], '4.0.4')
   assert.equal(pkg.devDependencies['@deepseek-ai/schemastery'], '3.18.4')
-  assert.equal(pkg.peerDependencies['@deepseek-ai/schemastery'], '3.18.1 || ^3.18.2 || 3.18.6-alpha.1 || ~3.20.0-alpha.1')
+  assert.equal(pkg.peerDependencies['@deepseek-ai/schemastery'], '3.18.1 || ^3.18.2 || 3.18.6-alpha.1 || ~3.20.0-alpha.1 || ~3.20.0')
   assert.equal(pkg.peerDependencies['@earendil-works/pi-ai'], '0.82.1 || 0.85.1 || 0.87.1 || ^1.1.0')
   assert.doesNotMatch(text('lib/index.js'), /@earendil-works\/pi-ai\/utils\/overflow/u)
   assert.equal(pkg.packageManager, 'pnpm@11.26.0')

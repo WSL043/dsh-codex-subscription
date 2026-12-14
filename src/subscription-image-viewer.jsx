@@ -12,6 +12,7 @@ import { useImageTransform } from './subscription-image-transform.js'
 import { paintEraseMask, paintEraseStrokes } from './image-official-tools.js'
 import { createPortal } from 'react-dom'
 import { useImageSource } from './use-image-source.js'
+import { randomUuid } from './browser-uuid.js'
 import { ArrowsPointingOutIcon, ChatBubbleLeftEllipsisIcon, EllipsisHorizontalIcon, PaintBrushIcon, PencilIcon, ScissorsIcon } from '@heroicons/react/24/outline'
 
 const TOOL_ICONS = { 'remove-background': ScissorsIcon, erase: PaintBrushIcon, resize: ArrowsPointingOutIcon, sketch: PencilIcon, annotate: ChatBubbleLeftEllipsisIcon }
@@ -389,7 +390,7 @@ export function SubscriptionImageViewerOverlay({ service, t }) {
     const bounds = surfaceRef.current?.getBoundingClientRect()
     if (bounds === undefined) return
     const annotation = {
-      id: crypto.randomUUID(),
+      id: randomUuid(),
       x: clamp((event.clientX - bounds.left) / bounds.width, 0, 1),
       y: clamp((event.clientY - bounds.top) / bounds.height, 0, 1),
       note: '',

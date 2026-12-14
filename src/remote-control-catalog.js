@@ -49,13 +49,14 @@ export function resolveReasoningEffort(modelEntry, requestedEffort, currentEffor
 /** Default or null means standard speed; an absent or unknown tier leaves the setting alone. */
 export const modeOfTier = tier => tier === null ? 'standard' : typeof tier === 'string' && Object.hasOwn(MODE_OF, tier) ? MODE_OF[tier] : undefined
 
-export function createCatalogManager({ service, llm, modelMetadata, speed, recorded, pickedBy, phoneLog }) {
+export function createCatalogManager({ service, modelController, llm, modelMetadata, speed, recorded, pickedBy, phoneLog }) {
   let catalog
   let loadingCatalog
 
   const loadCatalog = async () => {
     if (loadingCatalog) return loadingCatalog
-    loadingCatalog = Promise.resolve(service().modelCatalog()).then(value => {
+    const models = modelController?.()
+    loadingCatalog = Promise.resolve(models ? models.catalog() : service().modelCatalog()).then(value => {
       catalog = value
       return value
     }).finally(() => {

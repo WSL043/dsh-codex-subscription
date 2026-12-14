@@ -28,7 +28,7 @@ test('6.2 and later cache reusable instructions without mutating history or repl
     { type: 'function_call_output', call_id: 'c1', output: 'Result' },
   ] }
   const before = structuredClone(payload)
-  for (const id of ['gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6.3-luna', 'gpt-7-sol', 'gpt-7.0-sol']) {
+  for (const id of ['gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6.3-astra', 'gpt-6.3-luna', 'gpt-7-sol', 'gpt-7.0-sol']) {
     const wire = await capture(payload, { id, preferences: 'Be concise.' })
     assert.ok(wire.instructions.endsWith('Be concise.'))
     assert.equal(wire.input[0].role, 'developer')

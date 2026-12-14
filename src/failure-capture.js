@@ -5,7 +5,7 @@
 // the person wrote. `undefined` is kept as a marker because "missing" and
 // "undefined" are exactly what such failures turn on.
 const KEEP = new Set(['method', 'type', 'role', 'name', 'api', 'provider', 'model', 'stopReason', 'reasoning', 'reasoningEffort', 'transport', 'mimeType', 'kind', 'effort', 'toolChoice', 'cacheRetention', 'textVerbosity', 'serviceTier'])
-const DROP = new Set(['apiKey', 'headers', 'env', 'authorization', 'token', 'signal', 'fetch', 'cookie'])
+const DROP = new Set(['apiKey', 'headers', 'env', 'authorization', 'token', 'signal', 'fetch', 'cookie', 'audio_url'])
 const MAX_DEPTH = 10
 const MAX_ARRAY = 40
 const MAX_KEYS = 80

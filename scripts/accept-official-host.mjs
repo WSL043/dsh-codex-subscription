@@ -168,7 +168,19 @@ async function verifyNonCodexFetchReady(runner, { profile, env }) {
       if (!web) throw new Error('web service did not become ready');
       const selected = web.selectFetchProvider?.()?.id;
       const ready = await web.fetchReady('deepseek');
-      console.log(JSON.stringify({ selected, readyType: typeof ready, ready }));
+      const modelController = ctx.get?.('modelController');
+      const modelCatalogResult = typeof modelController?.catalog === 'function' ? await modelController.catalog() : undefined;
+      const attachments = ctx.get?.('attachments');
+      const llm = ctx.get?.('llm');
+      console.log(JSON.stringify({
+        selected,
+        readyType: typeof ready,
+        ready,
+        hasModelControllerCatalog: typeof modelController?.catalog === 'function',
+        modelControllerGroups: Array.isArray(modelCatalogResult?.groups) ? modelCatalogResult.groups.length : null,
+        hasReadFileStream: typeof attachments?.readFileStream === 'function',
+        hasFileRequestText: typeof llm?.fileRequestText === 'function',
+      }));
     } finally {
       await shutdown.shutdown(0);
     }
@@ -524,6 +536,12 @@ async function main() {
       assert.equal(fetchReadyCheck.selected, 'codex-subscription-fetch-chain')
       assert.equal(fetchReadyCheck.readyType, 'boolean')
       assert.equal(fetchReadyCheck.ready, true)
+      assert.equal(fetchReadyCheck.hasReadFileStream, true, 'Host attachments service must expose readFileStream for native audio')
+      assert.equal(fetchReadyCheck.hasFileRequestText, true, 'Host llm service must expose fileRequestText for native audio')
+      if (expectedDshVersion && expectedDshVersion.startsWith('0.3.')) {
+        assert.equal(fetchReadyCheck.hasModelControllerCatalog, true, 'DSH 0.3 host must expose modelController.catalog()')
+        assert.equal(typeof fetchReadyCheck.modelControllerGroups, 'number', 'DSH 0.3 modelController.catalog() must return groups array')
+      }
     }
 
     console.log('\n# verify clean removal and reinstall')

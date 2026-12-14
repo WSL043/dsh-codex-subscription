@@ -136,9 +136,12 @@ test('an official host versions feature-only rebuilds and invalidates previously
     for (const key of ['table', 'sources', 'pkgMeta', 'responses', 'batchResponses', 'previousBatchResponses']) registry[key] = new Map()
     registry.rebuildListeners = new Set(); registry.graphListeners = new Set()
     registry.readSourceMap = () => undefined
+    registry.syncedConfig = { apply: entries => entries }
     registry.table.set(ownerId, {
-      entry: { id: ownerId, rev: 'initial', external: [], inject: [] },
-      meta: { clientPath: entry, external: [], inject: [], immediately: false }, bundle: Buffer.from(source),
+      entry: { id: ownerId, rev: 'initial', external: [], inject: [], isolation: { script: false, style: false } },
+      meta: { clientPath: entry, external: [], inject: [], immediately: false },
+      isolation: { script: false, style: false },
+      bundle: Buffer.from(source),
     })
     const firstRevision = registry.rebuilt(ownerId)
     const row = registry.graph().entries.find(value => value.id === ownerId)
@@ -153,7 +156,7 @@ test('an official host versions feature-only rebuilds and invalidates previously
     let loads = 0
     const modules = new bootstrapExports.ClientModuleSystem({
       manifest: { rev: firstRevision, plugins: [], modules: [{ ...row, inject: [], external: [], initialUrl: row.url }] },
-      staticModules: {}, bootstrapModule: { id: '@deepseek-ai/dsh-client-modules', exports: bootstrapExports }, registrationTarget: target,
+      staticModules: [], bootstrapModule: { id: '@deepseek-ai/dsh-client-modules', exports: bootstrapExports }, registrationTarget: target,
       loadBundle: async url => {
         loads++
         const response = await registry.bundleResource('GET', url)

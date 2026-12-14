@@ -284,6 +284,9 @@ export function apply(ctx, config = {}) {
       return normalizeCustomContextWindow(settings.get()[field] ?? CUSTOM_CONTEXT_MODEL_DEFAULTS[modelKey], CUSTOM_CONTEXT_MODEL_CAPS[modelKey])
     },
     resolveReviewModel: () => settings.get().reviewModel,
+    resolveAttachments: () => ctx.get?.('attachments'),
+    resolveSessionMessages: sessionId => ctx.get?.('sessions')?.get?.(sessionId)?.deriveMessages?.() ?? [],
+    resolveFileText: ref => { try { return ctx.llm.fileRequestText?.(ref) } catch { return undefined } },
     catalog: modelCatalog,
     runNetwork: network.run,
     runOAuthRefresh: network.refreshOAuth,
@@ -574,6 +577,7 @@ export function apply(ctx, config = {}) {
     skills: () => ctx.get?.('skills'),
     commands: () => ctx.get?.('commands'),
     llm: () => ctx.llm,
+    modelController: () => ctx.get?.('modelController'),
     modelMetadata: (provider, model) => provider === PROVIDER ? modelCatalog.metadata(model) : undefined,
     historySource: createRemoteHistorySource({ query: () => ctx.get?.('sessionQuery') }),
     speed: {
