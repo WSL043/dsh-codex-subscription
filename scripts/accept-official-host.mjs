@@ -254,7 +254,8 @@ async function runChromeUiVerification(url) {
     })()`)
     await chrome.wait(500)
 
-    // Open Settings (directly or via the bottom-left More menu)
+    // Open Settings (directly or via the bottom-left Account menu / More button),
+    // retrying briefly so cold CI runners finish mounting the sidebar and popover.
     const openedSettings = await chrome.eval(`(async () => {
       const matchesAny = (el, re) => [
         el.textContent,
@@ -262,17 +263,34 @@ async function runChromeUiVerification(url) {
         el.getAttribute('title'),
       ].some(value => re.test((value || '').trim()));
       const findBtn = re => [...document.querySelectorAll('button, a, [role="button"], [role="menuitem"]')].find(el => matchesAny(el, re));
-      let target = findBtn(/^(Settings|设置|設定)$/iu);
-      if (!target) {
-        const mores = [...document.querySelectorAll('button, [role="button"]')].filter(el => matchesAny(el, /^(More|更多|その他)$/iu));
-        for (const more of [...mores].reverse()) {
-          more.click();
-          await new Promise(r => setTimeout(r, 600));
-          target = findBtn(/Settings|设置|設定/iu);
+      const dismissNotice = () => {
+        const btn = [...document.querySelectorAll('button')].find(el => /^(Continue|続ける|继续)$/iu.test((el.textContent || '').trim()));
+        if (btn) btn.click();
+      };
+      const deadline = Date.now() + 15_000;
+      let target;
+      while (Date.now() < deadline) {
+        dismissNotice();
+        target = findBtn(/^(Settings|设置|設定)$/iu);
+        if (target) break;
+        const triggers = [
+          ...document.querySelectorAll('button[aria-label="Account menu"]'),
+          ...[...document.querySelectorAll('button, [role="button"]')].filter(el => matchesAny(el, /^(More|更多|その他)$/iu)).reverse(),
+        ].filter((el, i, arr) => arr.indexOf(el) === i);
+        for (const trigger of triggers) {
+          trigger.click();
+          const pollUntil = Date.now() + 2000;
+          while (Date.now() < pollUntil) {
+            target = findBtn(/Settings|设置|設定/iu);
+            if (target) break;
+            await new Promise(r => setTimeout(r, 150));
+          }
           if (target) break;
           document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
           await new Promise(r => setTimeout(r, 150));
         }
+        if (target) break;
+        await new Promise(r => setTimeout(r, 300));
       }
       if (!target) {
         const sample = [...document.querySelectorAll('button, a, [role="button"], [role="menuitem"]')].map(el => (el.textContent || el.getAttribute('aria-label') || '').trim()).filter(Boolean).slice(0, 20);
