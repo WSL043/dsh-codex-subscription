@@ -264,11 +264,14 @@ async function runChromeUiVerification(url) {
       const findBtn = re => [...document.querySelectorAll('button, a, [role="button"], [role="menuitem"]')].find(el => matchesAny(el, re));
       let target = findBtn(/^(Settings|设置|設定)$/iu);
       if (!target) {
-        const more = [...document.querySelectorAll('button, [role="button"]')].filter(el => matchesAny(el, /^(More|更多|その他)$/iu)).at(-1);
-        if (more) {
+        const mores = [...document.querySelectorAll('button, [role="button"]')].filter(el => matchesAny(el, /^(More|更多|その他)$/iu));
+        for (const more of [...mores].reverse()) {
           more.click();
-          await new Promise(r => setTimeout(r, 500));
+          await new Promise(r => setTimeout(r, 600));
           target = findBtn(/Settings|设置|設定/iu);
+          if (target) break;
+          document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+          await new Promise(r => setTimeout(r, 150));
         }
       }
       if (!target) {
