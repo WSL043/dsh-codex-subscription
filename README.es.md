@@ -164,9 +164,15 @@ La pizarra admite capas, curvas nativas, pinceles, degradados, desenfoque, modos
 <details>
 <summary>Ejemplo de dibujo del Agente: chica ballena</summary>
 
-Los agentes dibujaron estos ejemplos en la pizarra de bocetos con trazos nativos editables, sin recurrir a la generación de imágenes. Los tres usaron la misma referencia y la misma configuración de herramientas de dibujo. Son ejecuciones individuales con distintos niveles de razonamiento y duraciones.
+Los agentes dibujaron estos ejemplos en la pizarra de bocetos con trazos nativos editables, sin recurrir a la generación de imágenes. Todos usaron la misma referencia y la misma configuración de herramientas de dibujo. Son ejecuciones individuales con distintos niveles de razonamiento y duraciones.
 
 <p align="center"><b>Imagen de referencia</b><br><img src="docs/assets/sketch-niang-reference.webp" width="320" alt="Imagen de referencia original de la chica ballena"></p>
+
+<table>
+<tr><th width="50%">GPT-6.3-Astra</th><th width="50%">DeepSeek-V4.1-Flash-1214</th></tr>
+<tr><td><img src="docs/assets/sketch-niang-astra-6-3.png" width="320" alt="Dibujo de una chica ballena creado por GPT-6.3-Astra en el tablero de bocetos"></td><td><img src="docs/assets/sketch-niang-deepseek-v4-1-flash-1214.png" width="320" alt="Dibujo de una chica ballena creado por DeepSeek-V4.1-Flash-1214 en el tablero de bocetos"></td></tr>
+<tr><td>Medio · 14 min 1 s<br>497 trazos</td><td>Alto · 23 min 21 s<br>1,044 trazos</td></tr>
+</table>
 
 <table>
 <tr><th width="33%">GPT-6-Astra</th><th width="33%">GPT-6.1-Sol</th><th width="33%">DeepSeek Flash</th></tr>

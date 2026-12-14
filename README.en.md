@@ -164,9 +164,15 @@ The board supports layers, native curves, brushes, gradients, blur, blend modes,
 <details>
 <summary>Agent drawing example: whale girl</summary>
 
-The agents drew these examples on the sketch board using native editable strokes, without calling image generation. All three used the same reference and drawing-tool baseline. These are individual runs with different effort levels and durations.
+The agents drew these examples on the sketch board using native editable strokes, without calling image generation. All runs used the same reference and drawing-tool baseline. These are individual runs with different effort levels and durations.
 
 <p align="center"><b>Reference image</b><br><img src="docs/assets/sketch-niang-reference.webp" width="320" alt="Original whale-girl reference image"></p>
+
+<table>
+<tr><th width="50%">GPT-6.3-Astra</th><th width="50%">DeepSeek-V4.1-Flash-1214</th></tr>
+<tr><td><img src="docs/assets/sketch-niang-astra-6-3.png" width="320" alt="Whale-girl drawing made by GPT-6.3-Astra on the sketch board"></td><td><img src="docs/assets/sketch-niang-deepseek-v4-1-flash-1214.png" width="320" alt="Whale-girl drawing made by DeepSeek-V4.1-Flash-1214 on the sketch board"></td></tr>
+<tr><td>Medium · 14 min 1 s<br>497 strokes</td><td>High · 23 min 21 s<br>1,044 strokes</td></tr>
+</table>
 
 <table>
 <tr><th width="33%">GPT-6-Astra</th><th width="33%">GPT-6.1-Sol</th><th width="33%">DeepSeek Flash</th></tr>

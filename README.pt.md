@@ -169,6 +169,12 @@ Os agentes desenharam estes exemplos no quadro de esboço usando traços nativos
 <p align="center"><b>Imagem de referência</b><br><img src="docs/assets/sketch-niang-reference.webp" width="320" alt="Imagem de referência original da garota-baleia"></p>
 
 <table>
+<tr><th width="50%">GPT-6.3-Astra</th><th width="50%">DeepSeek-V4.1-Flash-1214</th></tr>
+<tr><td><img src="docs/assets/sketch-niang-astra-6-3.png" width="320" alt="Desenho da garota-baleia feito por GPT-6.3-Astra no quadro de esboços"></td><td><img src="docs/assets/sketch-niang-deepseek-v4-1-flash-1214.png" width="320" alt="Desenho da garota-baleia feito por DeepSeek-V4.1-Flash-1214 no quadro de esboços"></td></tr>
+<tr><td>Médio · 14 min 1 s<br>497 traços</td><td>Alto · 23 min 21 s<br>1.044 traços</td></tr>
+</table>
+
+<table>
 <tr><th width="33%">GPT-6-Astra</th><th width="33%">GPT-6.1-Sol</th><th width="33%">DeepSeek Flash</th></tr>
 <tr><td><img src="docs/assets/sketch-niang-astra-compare.webp" width="280" alt="Desenho da garota-baleia feito por GPT-6-Astra no quadro de esboços"></td><td><img src="docs/assets/sketch-niang-sol-6-1.png" width="280" alt="Desenho da garota-baleia feito por GPT-6.1-Sol no quadro de esboços"></td><td><img src="docs/assets/sketch-niang-deepseek-flash.png" width="280" alt="Desenho da garota-baleia feito por DeepSeek Flash no quadro de esboços"></td></tr>
 <tr><td>Médio · 20 min 57 s<br>686 traços</td><td>Alto · primeira rodada: 23 min<br>1.020 traços</td><td>Alto · 9 min 33 s<br>623 traços</td></tr>

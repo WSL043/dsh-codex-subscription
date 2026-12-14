@@ -164,9 +164,15 @@ Die Tafel unterstützt Ebenen, native Kurven, Pinsel, Verläufe, Weichzeichnen, 
 <details>
 <summary>Beispiel für eine Zeichnung des Agents: Wal-Mädchen</summary>
 
-Die Agents haben diese Beispiele auf der Skizzentafel mit nativen, bearbeitbaren Strichen gezeichnet, ohne Bildgenerierung aufzurufen. Für alle drei wurden dieselbe Referenz und dieselben grundlegenden Zeichentools verwendet. Es handelt sich um einzelne Durchläufe mit unterschiedlichen Aufwandsstufen und Laufzeiten.
+Die Agents haben diese Beispiele auf der Skizzentafel mit nativen, bearbeitbaren Strichen gezeichnet, ohne Bildgenerierung aufzurufen. Für alle Durchläufe wurden dieselbe Referenz und dieselben grundlegenden Zeichentools verwendet. Es handelt sich um einzelne Durchläufe mit unterschiedlichen Aufwandsstufen und Laufzeiten.
 
 <p align="center"><b>Referenzbild</b><br><img src="docs/assets/sketch-niang-reference.webp" width="320" alt="Originales Referenzbild des Wal-Mädchens"></p>
+
+<table>
+<tr><th width="50%">GPT-6.3-Astra</th><th width="50%">DeepSeek-V4.1-Flash-1214</th></tr>
+<tr><td><img src="docs/assets/sketch-niang-astra-6-3.png" width="320" alt="Zeichnung des Wal-Mädchens von GPT-6.3-Astra auf der Skizzenfläche"></td><td><img src="docs/assets/sketch-niang-deepseek-v4-1-flash-1214.png" width="320" alt="Zeichnung des Wal-Mädchens von DeepSeek-V4.1-Flash-1214 auf der Skizzenfläche"></td></tr>
+<tr><td>Mittel · 14 Min. 1 Sek.<br>497 Striche</td><td>Hoch · 23 Min. 21 Sek.<br>1.044 Striche</td></tr>
+</table>
 
 <table>
 <tr><th width="33%">GPT-6-Astra</th><th width="33%">GPT-6.1-Sol</th><th width="33%">DeepSeek Flash</th></tr>
