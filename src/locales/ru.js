@@ -130,7 +130,7 @@ export default {
   "featureLoadFailed": "Не удалось загрузить. Нажмите, чтобы повторить попытку",
   "featureRetry": "Повторить",
   "defaultUltraHint": "Ultra — это пресет проактивного делегирования DSH, использующий выбранный по каталогу уровень усилий модели. Он не предоставляет дополнительных разрешений и доступен только для поддерживаемых моделей.",
-  "defaultReasoningEffort_ultra": "Ультра (проактивное делегирование)",
+  "defaultReasoningEffort_ultra": "Ультра",
   "defaultReasoningEffort_auto": "По умолчанию для модели",
   "defaultReasoningEffort_off": "Выкл.",
   "defaultReasoningEffort_minimal": "Минимальный",

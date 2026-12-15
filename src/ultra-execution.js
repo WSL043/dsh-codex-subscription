@@ -98,7 +98,7 @@ export function createUltraExecutionPreset({ catalog, resolveAgent = () => undef
   const describe = info => !info?.reasoning || !supported(info.id) || resolveAgent() &&
     (!delegations(context, resolveAgent()).length || typeof scopedTools(resolveAgent())?.guard !== 'function') ? info : {
     ...info, reasoning: { ...info.reasoning, efforts: [...info.reasoning.efforts.filter(effort => effort.id !== 'ultra'), {
-      id: 'ultra', name: `Ultra (DSH parallel · ${metadata(info.id).effectiveEffort})`,
+      id: 'ultra', name: 'Ultra',
     }] },
   }
   const stream = (factory, options, captured) => (async function* () {

@@ -125,7 +125,7 @@ export default {
   "featureLoadFailed": "読み込めませんでした。クリックして再試行してください",
   "featureRetry": "再試行",
   "defaultUltraHint": "Ultra は、カタログで解決されたモデルの推論レベルを使う DSH の積極的な委任プリセットです。追加の権限は付与されず、対応モデルでのみ表示されます。",
-  "defaultReasoningEffort_ultra": "ウルトラ（積極的な委任）",
+  "defaultReasoningEffort_ultra": "ウルトラ",
   "defaultReasoningEffort_auto": "モデルのデフォルト",
   "defaultReasoningEffort_off": "オフ",
   "defaultReasoningEffort_minimal": "最小限",

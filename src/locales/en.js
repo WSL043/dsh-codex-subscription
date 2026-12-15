@@ -145,7 +145,7 @@ export const en = {
   "featureLoadFailed": "Could not load. Click to retry",
   "featureRetry": "Retry",
   "defaultUltraHint": "Ultra is a DSH proactive delegation preset using the catalog-resolved model effort. It grants no additional permissions and appears only for supported models.",
-  "defaultReasoningEffort_ultra": "Ultra (proactive delegation)",
+  "defaultReasoningEffort_ultra": "Ultra",
   "defaultReasoningEffort_auto": "Model default",
   "defaultReasoningEffort_off": "Off",
   "defaultReasoningEffort_minimal": "Minimal",

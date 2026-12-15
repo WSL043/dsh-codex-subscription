@@ -78,6 +78,7 @@ test('preset needs an active root, including on prepared calls; auxiliaries and 
   const f = fixture(t)
   const call = await f.adapter.prepareCall(route.provider, route.model)
   assert.deepEqual(call.model.reasoning.efforts.map(entry => entry.id), ['high', 'persistent'])
+  assert.equal(call.model.reasoning.efforts.at(-1).name, 'Persistent')
   assert.equal(call.model.reasoning.defaultEffort, 'high')
   await assert.rejects(f.run(), /Persistent/)
   await f.request(0)

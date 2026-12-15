@@ -130,7 +130,7 @@ export default {
   "featureLoadFailed": "Laden fehlgeschlagen. Zum erneuten Versuchen klicken",
   "featureRetry": "Erneut versuchen",
   "defaultUltraHint": "Ultra ist eine proaktive DSH-Delegierungsvoreinstellung, die den im Katalog ermittelten Modellaufwand verwendet. Sie gewährt keine zusätzlichen Berechtigungen und wird nur für unterstützte Modelle angezeigt.",
-  "defaultReasoningEffort_ultra": "Ultra (proaktive Delegation)",
+  "defaultReasoningEffort_ultra": "Ultra",
   "defaultReasoningEffort_auto": "Modellstandard",
   "defaultReasoningEffort_off": "Aus",
   "defaultReasoningEffort_minimal": "Minimal",

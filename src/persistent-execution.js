@@ -47,7 +47,7 @@ export function createPersistentPreset({ catalog, resolveAgent, now = Date.now }
   const describe = info => {
     if (!metadata(info.id) || !info.reasoning?.efforts?.length) return info
     const efforts = info.reasoning.efforts.filter(entry => entry.id !== 'persistent')
-    return { ...info, reasoning: { ...info.reasoning, efforts: [...efforts, { id: 'persistent', name: 'Persistent (long-running)' }] } }
+    return { ...info, reasoning: { ...info.reasoning, efforts: [...efforts, { id: 'persistent', name: 'Persistent' }] } }
   }
   const guidance = ({ agent, signal }) => {
     const request = turns.get(agent?.session)?.request

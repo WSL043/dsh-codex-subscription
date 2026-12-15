@@ -130,7 +130,7 @@ export default {
   "featureLoadFailed": "No se pudo cargar. Haz clic para reintentar",
   "featureRetry": "Reintentar",
   "defaultUltraHint": "Ultra es un ajuste preestablecido de delegación proactiva de DSH que usa el nivel de esfuerzo del modelo resuelto a partir del catálogo. No concede permisos adicionales y solo aparece en modelos compatibles.",
-  "defaultReasoningEffort_ultra": "Ultra (delegación proactiva)",
+  "defaultReasoningEffort_ultra": "Ultra",
   "defaultReasoningEffort_auto": "Predeterminado del modelo",
   "defaultReasoningEffort_off": "Desactivado",
   "defaultReasoningEffort_minimal": "Mínimo",

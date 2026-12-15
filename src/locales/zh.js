@@ -127,7 +127,7 @@ export const zh = {
   "featureLoadFailed": "加载失败，点击重试",
   "featureRetry": "重试",
   "defaultUltraHint": "Ultra 是 DSH 主动分工预设，使用模型目录指定的实际推理档，不扩大权限；仅支持的模型显示。",
-  "defaultReasoningEffort_ultra": "Ultra（主动分工）",
+  "defaultReasoningEffort_ultra": "Ultra",
   "defaultReasoningEffort_auto": "模型默认",
   "defaultReasoningEffort_off": "关闭推理",
   "defaultReasoningEffort_minimal": "极低",

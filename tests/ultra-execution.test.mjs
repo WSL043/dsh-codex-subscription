@@ -144,7 +144,7 @@ sessionTest('unbound direct requests cannot turn an effort alias into ungoverned
 sessionTest('prepared calls preserve the resolved model snapshot; stale new preparation rejects safely', async () => {
   const h = fixture(); await h.request('ultra')
   const call = await h.adapter.prepareCall('openai-codex', 'fixture')
-  assert.match(call.model.reasoning.efforts.at(-1).name, /DSH parallel.*max/)
+  assert.equal(call.model.reasoning.efforts.at(-1).name, 'Ultra')
   h.effort('high')
   await h.drain(call.stream({ provider: 'openai-codex', model: 'fixture', sessionId: h.session.id, reasoningEffort: 'ultra', messages: [user('fixture')] }))
   assert.equal(h.wires[0].reasoning.effort, 'max')
