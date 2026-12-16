@@ -46,6 +46,8 @@ export async function launchChrome({ width = 1280, height = 800, captureWarnings
     `--user-data-dir=${profile}`,
     '--no-first-run',
     '--no-default-browser-check',
+    '--disable-background-networking',
+    '--disable-component-update',
     '--disable-gpu',
     '--hide-scrollbars',
     'about:blank',

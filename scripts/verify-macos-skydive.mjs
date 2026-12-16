@@ -77,7 +77,14 @@ async function verifyChromeSkydiveToggle(url) {
   try {
     await chrome.goto(url, { waitMs: 2500 })
     await chrome.until('document.body && document.body.innerText.trim().length > 0', 20_000, 'DSH web app root')
-    await chrome.wait(1000)
+    await chrome.wait(1200)
+
+    // Dismiss first-run preview notice if shown
+    await chrome.eval(`(() => {
+      const btn = [...document.querySelectorAll('button')].find(el => /^(Continue|続ける|继续)$/iu.test((el.textContent || '').trim()));
+      if (btn) btn.click();
+    })()`)
+    await chrome.wait(500)
 
     const openedSettings = await chrome.eval(`(async () => {
       const matchesAny = (el, re) => [
@@ -120,26 +127,46 @@ async function verifyChromeSkydiveToggle(url) {
       return { found: true };
     })()`)
     assert.equal(openedSettings.found, true, 'Could not open Settings in DSH Web UI on macOS')
-    await chrome.wait(1000)
+    await chrome.wait(1200)
 
-    const clickedCodex = await chrome.eval(`(() => {
-      const codexNav = [...document.querySelectorAll('button, a, [role="tab"], [role="menuitem"]')]
-        .find(el => /^Codex(?:\\s*(?:Subscription|订阅|サブスクリプション))?$/iu.test((el.textContent || '').trim()));
-      if (codexNav) codexNav.click();
-      return Boolean(codexNav);
+    // Poll for Codex nav inside Settings and re-click until the 5 Codex settings tabs mount
+    const tabsResult = await chrome.eval(`(async () => {
+      const readTabs = () => [...document.querySelectorAll('.codexSettingsTabs button[role="tab"], [role="tablist"] button[role="tab"]')]
+        .map(t => (t.textContent || '').trim())
+        .filter(Boolean);
+      const deadline = Date.now() + 25_000;
+      let clicked = false;
+      while (Date.now() < deadline) {
+        const existing = readTabs();
+        if (existing.length >= 5) return { ok: true, tabs: existing };
+        const roots = [...document.querySelectorAll('[role="dialog"]'), document];
+        let codexNav = null;
+        for (const scope of roots) {
+          codexNav = [...scope.querySelectorAll('button, a, [role="tab"], [role="menuitem"], [role="button"]')]
+            .find(el => /^Codex(?:\\s*(?:Subscription|订阅|サブスクリプション))?$/iu.test((el.textContent || '').trim()));
+          if (codexNav) break;
+        }
+        if (codexNav) {
+          clicked = true;
+          codexNav.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+          codexNav.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+          codexNav.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+          codexNav.click();
+        }
+        await new Promise(r => setTimeout(r, 500));
+      }
+      return {
+        ok: false,
+        clicked,
+        sample: (document.body.innerText || '').slice(0, 600),
+      };
     })()`)
-    assert.equal(clickedCodex, true, 'Could not find Codex section in Settings on macOS')
-    await chrome.wait(800)
-
-    // Switch to the 3rd tab ("Web & tools")
-    const tabs = await chrome.until(
-      `(() => {
-        const list = [...document.querySelectorAll('.codexSettingsTabs button[role="tab"], [role="tablist"] button[role="tab"]')].map(t => (t.textContent || '').trim()).filter(Boolean);
-        return list.length >= 5 ? list : null;
-      })()`,
-      15_000,
-      'Codex settings tabs',
+    assert.equal(
+      tabsResult.ok,
+      true,
+      `Codex settings tabs did not mount on macOS (clicked=${tabsResult.clicked}, sample=${JSON.stringify(tabsResult.sample ?? '')})`,
     )
+    const tabs = tabsResult.tabs
     await chrome.clickElement('.codexSettingsTabs button[role="tab"], [role="tablist"] button[role="tab"]', tabs[2])
     await chrome.wait(600)
 
