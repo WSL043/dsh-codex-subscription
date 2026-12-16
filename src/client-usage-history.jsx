@@ -1,29 +1,47 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { IconChevronDownOutline14, Menu } from './client-primitives.jsx'
 import { recoveryCall } from './client-recovery.js'
 import { accessFailureText, fill, windowLabel } from './client-shared.js'
 import { historyPeriodKey, reportedHistoryPeriods, selectHistoryPeriod } from './history-pending.js'
 import { uiLocale } from './client-usage-overview.jsx'
 
 const DIMENSIONS = ['model', 'surface', 'thread_source', 'turn_trigger']
+const COMPACT_PILL_MAX = 4
 const LABELS = new Map([
-  ['desktop_app', 'historyDesktopApp'], ['cli', 'historyCli'], ['ide_extension', 'historyIde'], ['web', 'historyWeb'], ['mobile', 'historyMobile'],
+  ['desktop_app', 'historyDesktopApp'], ['work_desktop', 'historyDesktopApp'],
+  ['cli', 'historyCli'], ['exec', 'historyCli'],
+  ['ide_extension', 'historyIde'],
+  ['web', 'historyWeb'], ['work_web', 'historyWeb'],
+  ['mobile', 'historyMobile'], ['work_mobile', 'historyMobile'],
   ['user', 'historyUser'], ['subagent', 'historySubagent'], ['memory_consolidation', 'historyMemory'],
   ['review', 'historyReview'], ['code_review', 'historyReview'], ['github_code_review', 'historyReview'],
   ['guardian_review', 'historyReview'], ['automated_review', 'historyReview'], ['guardian_classifier', 'historyReview'],
   ['composer', 'historyComposer'], ['composer_queue', 'historyComposer'], ['composer_queue_run_now', 'historyComposer'],
   ['automation', 'historyAutomation'], ['automation_cron_scheduled', 'historyAutomation'], ['automation_cron_run_now', 'historyAutomation'],
   ['automation_heartbeat_scheduled', 'historyAutomation'], ['automation_heartbeat_run_now', 'historyAutomation'],
+  ['image_generation', 'historyImages'],
+  ['thread_title', 'historyThreadTitle'],
+  ['system', 'historySystem'],
+  ['agent_identity', 'historyWorkspaceAgents'],
+  ['goal', 'historyGoals'],
+  ['app_tool_create_thread', 'historyAppTools'], ['app_tool_send_message', 'historyAppTools'],
+  ['unknown', 'historyOther'], ['other', 'historyOther'],
 ])
 const BRAND_LABELS = new Map([
-  ['vscode', 'VS Code'], ['jetbrains', 'JetBrains'], ['github', 'GitHub'], ['sdk', 'SDK'], ['slack', 'Slack'], ['linear', 'Linear'],
-  ['exec', 'Exec'], ['work_web', 'Work web'], ['work_desktop', 'Work desktop'], ['work_mobile', 'Work mobile'],
-  ['image_generation', 'Image generation'], ['thread_title', 'Thread titles'], ['system', 'System'], ['agent_identity', 'Workspace agents'],
-  ['goal', 'Goals'], ['app_tool_create_thread', 'App new thread'], ['app_tool_send_message', 'App message'],
+  ['vscode', 'VS Code'], ['jetbrains', 'JetBrains'], ['github', 'GitHub'],
+  ['sdk', 'SDK'], ['slack', 'Slack'], ['linear', 'Linear'],
 ])
 const day = value => new Date(value).toLocaleDateString(uiLocale(), { month: 'numeric', day: 'numeric' })
-const shortPeriodLabel = item => item.windowMinutes !== undefined && item.windowMinutes < 1440
-  ? `${new Date(item.startsAt).toLocaleString(uiLocale(), { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}–${new Date(item.endsAt).toLocaleTimeString(uiLocale(), { hour: '2-digit', minute: '2-digit' })}`
-  : `${day(item.startsAt)}–${day(item.endsAt)}`
+const time = value => new Date(value).toLocaleTimeString(uiLocale(), { hour: '2-digit', minute: '2-digit' })
+const shortPeriodLabel = item => {
+  const startDay = day(item.startsAt), endDay = day(item.endsAt)
+  if (item.windowMinutes !== undefined && item.windowMinutes < 1440) {
+    return startDay === endDay
+      ? `${startDay} ${time(item.startsAt)}–${time(item.endsAt)}`
+      : `${startDay} ${time(item.startsAt)}–${endDay} ${time(item.endsAt)}`
+  }
+  return `${startDay}–${endDay}`
+}
 const amount = value => value > 0 && value < 0.1 ? `<${(0.1).toLocaleString(uiLocale())}` : (value >= 10 ? Math.round(value) : Math.round(value * 10) / 10).toLocaleString(uiLocale())
 const labelOf = (dimension, key, t) => (dimension === 'model' ? key : LABELS.has(key) ? t(LABELS.get(key)) : BRAND_LABELS.get(key) ?? key.replaceAll('_', ' '))
 
@@ -44,9 +62,10 @@ export function UsageHistory({ rpc, t, signedIn, resetKey, refreshKey, forceRefr
   const [state, setState] = useState({ status: 'idle' })
   const [selected, setSelected] = useState()
   const [bucket, setBucket] = useState('weekly')
+  const [menuOpen, setMenuOpen] = useState(false)
   const request = useRef(0)
   const lastForceRefresh = useRef(forceRefreshKey)
-  useEffect(() => { setSelected(undefined); setBucket('weekly') }, [signedIn, resetKey])
+  useEffect(() => { setSelected(undefined); setBucket('weekly'); setMenuOpen(false) }, [signedIn, resetKey])
   const load = useCallback(force => {
     if (!signedIn) return
     const id = ++request.current
@@ -70,27 +89,55 @@ export function UsageHistory({ rpc, t, signedIn, resetKey, refreshKey, forceRefr
   const periods = hasBothBuckets ? (bucket === 'short' ? shortPeriods : weeklyPeriods) : allPeriods
   const period = selectHistoryPeriod(periods, selected)
   if (period === undefined) return null
+  const currentIndex = Math.max(0, periods.indexOf(period))
+  const selectedKey = historyPeriodKey(period)
   const present = DIMENSIONS.filter(dimension => period?.breakdowns?.[dimension]?.length > 0)
-  return <details className="codexSubscriptionHistory">
+  const periodMenuItems = periods.map(item => ({
+    id: historyPeriodKey(item),
+    label: item.usedPercent === undefined ? shortPeriodLabel(item) : `${shortPeriodLabel(item)}  ·  ${amount(item.usedPercent)}%`,
+  }))
+  return <details className="codexSubscriptionHistory" onToggle={event => { if (!event.currentTarget.open) setMenuOpen(false) }}>
     <summary>{t('historyTitle')}</summary>
-    <button className="codexSubscriptionHistoryRefresh" type="button" disabled={state.status === 'loading'} onClick={() => load(true)}>{t('historyRefresh')}</button>
+    <div className="codexSubscriptionHistoryToolbar">
+      {hasBothBuckets ? <div className="codexSubscriptionQuotaModes codexSubscriptionHistoryBuckets" role="group">
+        <button type="button" className="codexSubscriptionQuotaMode" data-active={bucket !== 'short' || undefined} aria-pressed={bucket !== 'short'}
+          onClick={() => { setBucket('weekly'); setSelected(undefined); setMenuOpen(false) }}>{windowLabel(604_800, t)}</button>
+        <button type="button" className="codexSubscriptionQuotaMode" data-active={bucket === 'short' || undefined} aria-pressed={bucket === 'short'}
+          onClick={() => { setBucket('short'); setSelected(undefined); setMenuOpen(false) }}>{windowLabel((shortPeriods[0]?.windowMinutes ?? 300) * 60, t)}</button>
+      </div> : null}
+      <button className="codexSubscriptionHistoryRefresh" type="button" disabled={state.status === 'loading'} onClick={() => load(true)}>{t('historyRefresh')}</button>
+    </div>
     <div aria-live="polite">
       {state.status === 'loading' ? <p className="codexSubscriptionEmpty" role="status">{t('historyLoading')}</p> : null}
       {state.status === 'error' ? <p className="codexSubscriptionError" role="alert">{accessFailureText(state.message, t)}</p> : null}
     </div>
-      {hasBothBuckets ? <div className="codexSubscriptionHistoryPeriods" role="group">
-        <button type="button" aria-pressed={bucket !== 'short'} onClick={() => { setBucket('weekly'); setSelected(undefined) }}>{windowLabel(604_800, t)}</button>
-        <button type="button" aria-pressed={bucket === 'short'} onClick={() => { setBucket('short'); setSelected(undefined) }}>{windowLabel((shortPeriods[0]?.windowMinutes ?? 300) * 60, t)}</button>
-      </div> : null}
-      <div className="codexSubscriptionHistoryPeriods" role="group" aria-label={t('historyPeriods')}>
-        {periods.map(item => <button type="button" key={historyPeriodKey(item)} aria-pressed={item === period} onClick={() => setSelected(historyPeriodKey(item))}>{shortPeriodLabel(item)}</button>)}
+    {periods.length <= COMPACT_PILL_MAX ? <div className="codexSubscriptionHistoryPeriods" role="group" aria-label={t('historyPeriods')}>
+      {periods.map(item => <button type="button" key={historyPeriodKey(item)} aria-pressed={item === period} onClick={() => setSelected(historyPeriodKey(item))}>{shortPeriodLabel(item)}</button>)}
+    </div> : <div className="codexSubscriptionHistoryPicker" role="group" aria-label={t('historyPeriods')}>
+      <Menu open={menuOpen} items={periodMenuItems} selectedId={selectedKey} align="start" side="bottom"
+        onClose={() => setMenuOpen(false)}
+        onSelect={key => { setMenuOpen(false); setSelected(key) }}
+        anchor={<button className="codexSubscriptionContextTrigger codexSubscriptionHistoryTrigger" type="button"
+          aria-label={t('historyPeriods')} aria-haspopup="menu" aria-expanded={menuOpen}
+          onClick={() => setMenuOpen(current => !current)}>
+          <span>{shortPeriodLabel(period)}</span>
+          {period.usedPercent !== undefined ? <span className="codexSubscriptionHistoryTriggerMeta">{amount(period.usedPercent)}%</span> : null}
+          <IconChevronDownOutline14 />
+        </button>} />
+      <div className="codexSubscriptionHistoryPager">
+        <button type="button" className="codexSubscriptionHistoryStep" aria-label={t('historyNewerPeriod')} disabled={currentIndex <= 0}
+          onClick={() => setSelected(historyPeriodKey(periods[currentIndex - 1]))}>‹</button>
+        <span className="codexSubscriptionHistoryCount">{currentIndex + 1} / {periods.length}</span>
+        <button type="button" className="codexSubscriptionHistoryStep" aria-label={t('historyOlderPeriod')} disabled={currentIndex >= periods.length - 1}
+          onClick={() => setSelected(historyPeriodKey(periods[currentIndex + 1]))}>›</button>
       </div>
-      {period.usedPercent !== undefined
-        ? <p className="codexSubscriptionHistorySummary">{fill(t('historyUsed'), { value: amount(period.usedPercent) })}{period.complete ? '' : ` ${t('historyPartial')}`}</p>
-        : <p className="codexSubscriptionEmpty" role="status">{t('historyTotalUnavailable')}</p>}
-      {present.length === 0 ? <p className="codexSubscriptionEmpty" role="status">{t('historyNoBreakdown')}</p> : null}
-      {present.map(dimension => <Rows key={dimension} dimension={dimension} rows={period.breakdowns[dimension]} total={period.usedPercent} t={t} />)}
-      {value.asOf ? <p className="codexSubscriptionCreditNote">{fill(t('historyAsOf'), { date: new Date(value.asOf).toLocaleDateString(uiLocale(), { month: 'numeric', day: 'numeric' }) })}</p> : null}
-      {value.approximate ? <p className="codexSubscriptionCreditNote">{t('historyApproximate')}</p> : null}
+    </div>}
+    {period.usedPercent !== undefined
+      ? <p className="codexSubscriptionHistorySummary">{fill(t('historyUsed'), { value: amount(period.usedPercent) })}{period.complete ? '' : ` ${t('historyPartial')}`}</p>
+      : <p className="codexSubscriptionEmpty" role="status">{t('historyTotalUnavailable')}</p>}
+    {present.length === 0 ? <p className="codexSubscriptionEmpty" role="status">{t('historyNoBreakdown')}</p> : null}
+    {present.map(dimension => <Rows key={dimension} dimension={dimension} rows={period.breakdowns[dimension]} total={period.usedPercent} t={t} />)}
+    {value.asOf ? <p className="codexSubscriptionCreditNote">{fill(t('historyAsOf'), { date: new Date(value.asOf).toLocaleDateString(uiLocale(), { month: 'numeric', day: 'numeric' }) })}</p> : null}
+    {value.approximate ? <p className="codexSubscriptionCreditNote">{t('historyApproximate')}</p> : null}
   </details>
 }
