@@ -12,7 +12,7 @@
 
 - 普通 Codex 对话使用 ChatGPT 订阅，无需 OpenAI API Key。搜索与有序网页读取分别选择提供方；Codex 选项使用订阅服务，DeepSeek Search / Fetch API 按其 API 规则计费，HTTP 使用 DSH 的常规网页获取。
 - 只有选择官方 Codex 子智能体后端时才需要对应 CLI 部件（从 DSH 插件页安装，并在「联网与工具 → 独立子任务」按需准备 CLI）；普通对话、搜索、生图与 Mac 上的 Skydive 无需额外安装 Codex CLI。
-- 模型可读取有权限访问的本地图片作为参考（支持音频的模型还可直接读取 `.wav` / `.mp3`）。图片评论针在关闭查看器时保存，点击「添加到输入框」会把图片、遮罩或修改指令带入草稿。
+- 模型可读取有权限访问的本地图片作为参考（支持音频的模型还可直接读取 `.wav` / `.mp3` / `.m4a` / `.ogg` / `.opus` / `.webm`）。图片评论针在关闭查看器时保存，点击「添加到输入框」会把图片、遮罩或修改指令带入草稿。
 - 额度预测基于已保存的用量记录，会随使用节奏和其他设备的用量变化。Beta 选项需手动启用，可用性取决于账号和平台。
 
 [使用指南](https://github.com/WSL043/dsh-codex-subscription/blob/main/README.zh-CN.md) · [反馈问题](https://github.com/WSL043/dsh-codex-subscription/issues)

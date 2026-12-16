@@ -2,7 +2,7 @@ const record = value => value !== null && typeof value === 'object' && !Array.is
 const decimal = value => typeof value === 'string' && /^-?\d+(?:\.\d+)?$/u.test(value) ? value : null
 const integer = value => Number.isSafeInteger(value) && value >= 0
 const percentage = value => Number.isFinite(value) && value >= 0 && value <= 100
-const plans = new Set(['free', 'go', 'plus', 'pro', 'prolite', 'promax', 'team', 'self_serve_business_prolite', 'self_serve_business_usage_based', 'business', 'ent26', 'enterprise_cbp_automation', 'enterprise_cbp_usage_based', 'enterprise', 'edu', 'edu_plus', 'edu_pro', 'unknown'])
+const plans = new Set(['free', 'go', 'plus', 'pro', 'prolite', 'promax', 'team', 'self_serve_business_prolite', 'self_serve_business_usage_based', 'business', 'ent26', 'hc', 'hc_consumption', 'law', 'finserv', 'enterprise_cbp_automation', 'enterprise_cbp_usage_based', 'enterprise', 'edu', 'education', 'edu_plus', 'edu_pro', 'sci', 'sci_plus', 'unknown'])
 const reachedTypes = new Set(['rate_limit_reached', 'workspace_owner_credits_depleted', 'workspace_member_credits_depleted', 'workspace_owner_usage_limit_reached', 'workspace_member_usage_limit_reached'])
 
 function creditsOf(value) {

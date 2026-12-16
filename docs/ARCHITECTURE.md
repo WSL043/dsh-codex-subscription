@@ -1,6 +1,6 @@
 # Architecture
 
-This overview covers subscription plugin `3.2.10` and DSH `0.2.2-rc.1`. See the [development index](DEVELOPMENT.md), [DSH extension contracts](dsh-plugin-contracts.md) and [Desktop checks](ui-smoke.md).
+This overview covers subscription plugin `3.3.3` and DSH `0.3.0-rc.3`. See the [development index](DEVELOPMENT.md), [DSH extension contracts](dsh-plugin-contracts.md) and [Desktop checks](ui-smoke.md).
 
 ## Execution paths
 

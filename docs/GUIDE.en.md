@@ -40,7 +40,7 @@ When the account’s official catalog advertises `gpt-reserve`, it appears at th
 
 GPT-6.3-Astra, GPT-6.2-Sol, GPT-6.1-Sol, GPT-6.1-Terra, GPT-6-Sol, and GPT-6-Luna are discovered automatically from the current account's Codex model catalog, so no model ID needs to be added manually; models do not appear before the account gets access (see [OpenAI's Codex model guidance](https://learn.chatgpt.com/docs/models)). Astra balances long-horizon agentic work and multimodal input, Sol and Terra suit complex coding and engineering, and Luna suits focused, high-volume tasks. Extended context limits and Fast / Ultrafast availability follow the account catalog; models marked for retirement show their retirement date next to the model name without switching your selection automatically.
 
-When the account catalog advertises `audio` input for a model (such as GPT-6.3-Astra), you can attach `.wav` or `.mp3` files directly in a conversation as native `input_audio` (up to 16 MiB per file, and up to 8 audio files / 24 MiB per request). For models using the `Responses-Lite` pipeline or lacking `original` image detail support, the plugin automatically upgrades rejected `low` input image detail to `auto` and downgrades unsupported `original` detail to `high`.
+When the account catalog advertises `audio` input for a model (such as GPT-6.3-Astra), you can attach `.wav`, `.mp3`, `.m4a`, `.ogg`, `.opus`, or `.webm` audio files directly in a conversation as native `input_audio` (up to 50 MiB per file and 50 MiB total across up to 8 audio files per request). For models using the `Responses-Lite` pipeline or lacking `original` image detail support, the plugin automatically upgrades rejected `low` input image detail to `auto` and downgrades unsupported `original` detail to `high`.
 
 ### Model-aware context budget
 
@@ -92,7 +92,7 @@ On hosts that expose the shared provider settings, the search control edits the 
 
 - **Auto** prefers subscription search for Codex models and DSH search for other models. It tries the other source only when sign-in or a key is missing, or the preferred service is unavailable.
 - **DeepSeek (Legacy)** uses DeepSeek's model-side search. Only DeepSeek model tokens are billed. **DeepSeek Search API** costs CNY 5 per 1,000 successful searches. Older hosts show **DSH** and use its configured provider. [DeepSeek pricing](https://api-docs.deepseek.com/zh-cn/guides/search/#计费)
-- **Codex** uses subscription search. With subscription features for other models turned off, non-Codex conversations use native DSH search.
+- **Codex** uses subscription search with Live, Indexed, Cached, or Disabled modes plus optional allowed-domain filtering. With subscription features for other models turned off, non-Codex conversations use native DSH search.
 
 #### Ordered webpage reading
 
@@ -138,7 +138,7 @@ Under the quota card, "Usage overview" shows the official usage statistics: life
 
 ### Where the allowance went
 
-Under the quota card, "Where the allowance went (weekly)" shows how each week's allowance was spent: by model, by surface (desktop app and so on), by source (your chats, subtasks, memory upkeep) and by trigger, as a percentage of that period's allowance. It comes from the official usage report, so only periods that have been counted show a split, usually a day or two late; accounts without the report do not show the section. It is read only when you expand it and does not affect normal quota refreshes.
+Under the quota card, "Where the allowance went" shows how each period's allowance was spent (switching between Weekly and 5-hour tabs when the service returns both window histories): by model, by surface (desktop app, VS Code, JetBrains, GitHub, and so on), by source (your chats, subtasks, guardian review, memory upkeep, and so on) and by trigger, as a percentage of that period's allowance. It comes from the official usage report, so only periods that have been counted show a split, usually a day or two late; accounts without the report do not show the section. It is read only when you expand it and does not affect normal quota refreshes.
 
 <a id="quota-reset"></a>
 
@@ -160,7 +160,7 @@ New and edited images return the exact original path on the current DSH host in 
 
 Use the built-in viewer's official actions for **Remove background**, **Erase** (mask brushing), and **Resize** (`1:1` / `3:4` / `9:16` / `4:3` / `16:9`), or use **Annotate** to add numbered region notes (press **Enter** to save a note or **Shift+Enter** for a new line). Closing the viewer preserves the notes for the current DSH page session. **Add to composer** attaches the image, mask, or numbered reference with notes into a draft; when using numbered pins, every marker needs a note before the draft can be prepared. Review the draft and send it when ready.
 
-A new image request does not silently include earlier images. GPT Image 2 is used by default, and Image 2.5 and 2.6 Flare and Sunburst are available as experimental request options (open tool result details to see the requested model and any service-reported model). For a new animation, explicitly ask for an animated GIF; if the subscription service returns an animation, open its preview to play it and download the original (if your connection does not yet have GIF access, you can try [ChatGPT Images](https://chatgpt.com/images) separately). Detailed text, exact composition, or repeated-character consistency may still need another pass.
+A new image request does not silently include earlier images. GPT Image 2 is used by default, and Image 2.5 and 2.6 Flare and Sunburst are available as experimental request options (open tool result details to see the requested model and any service-reported model). For an animation (either from text or guided by static reference images), explicitly ask for an animated GIF; if the subscription service returns an animation, open its preview to play it and download the original (if your connection does not yet have GIF access, you can try [ChatGPT Images](https://chatgpt.com/images) separately). Detailed text, exact composition, or repeated-character consistency may still need another pass.
 
 <a id="sketch"></a>
 
@@ -307,10 +307,10 @@ On Windows, the child CLI prefers Codex's MXC sandbox when the CLI, device and p
 
 ### Manual installation and offline preparation
 
-Use the same profile as the subscription plugin. Install the official component matching the DSH host version; do not substitute `@next`. For example, on DSH `0.3.0-rc.2`:
+Use the same profile as the subscription plugin. Install the official component matching the DSH host version; do not substitute `@next`. For example, on DSH `0.3.0-rc.3`:
 
 ```sh
-dsh plugin --profile web add @deepseek-ai/dsh-subagent-codex@0.3.0-rc.2
+dsh plugin --profile web add @deepseek-ai/dsh-subagent-codex@0.3.0-rc.3
 ```
 
 If the bundled CLI is unavailable or too old for the required sandbox, use **Prepare CLI** if shown, or install the latest stable CLI explicitly. Windows requires at least `0.167.0`; the minimum on other platforms is `0.153.4`:

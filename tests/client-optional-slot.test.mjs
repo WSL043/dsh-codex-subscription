@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { SlotCore } from '@deepseek-ai/dsh-client-ui-slots'
+import { SlotCore } from './helpers/slot-core-compat.mjs'
 import { registerOptionalKeyedSlot, registerOptionalSingleSlot, isSlotConflictError } from '../src/client-optional-slot.js'
 import { registerSubscriptionSettings } from '../src/subscription-settings-entry.js'
 import { registerModelPickerExtensions } from '../src/client-model-picker-slot.js'

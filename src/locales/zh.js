@@ -430,6 +430,7 @@ export const zh = {
   "pickerModelsHint": "只控制输入框中的模型列表；不会影响已选模型或模型请求。新模型默认显示。",
   "searchMode": "订阅搜索模式",
   "searchMode_live": "实时",
+  "searchMode_indexed": "索引",
   "searchMode_cached": "缓存（实验）",
   "searchMode_disabled": "停用",
   "searchModeHint": "仅影响 Codex 订阅搜索。缓存模式请求已有索引，需实机确认账户支持；失败时不会自动切换来源。",

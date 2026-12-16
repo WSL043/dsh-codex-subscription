@@ -40,6 +40,7 @@ test('preparation checks the dedicated CLI without shell or PATH and supports re
     for (const platform of ['win32', 'linux', 'darwin']) {
       const runtime = await loadSubagentRuntime({ resolve, run, cli, platform, importModule: async () => ({ JsonRpcLineTransport: class {} }) })
       assert.equal(runtime.argv.includes('features.prefer_mxc=true'), platform === 'win32')
+      assert.equal(runtime.argv.includes('features.hooks=false'), true)
       assert.ok(runtime.argv.includes('stdio://'))
       assert.ok(!runtime.argv.includes('--stdio'), 'the current official CLI uses --listen stdio://')
       assert.ok(!runtime.argv.some(value => /danger|bypass/u.test(value)), 'preparation never disables the sandbox')

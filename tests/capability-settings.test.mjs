@@ -16,7 +16,8 @@ test('future model contexts preserve catalog defaults and enforce explicit maxim
 test('capability updates reject malformed settings and normalize domain spelling', () => {
   assert.equal(readCapabilitySettings().searchMode, 'live')
   assert.deepEqual(capabilityPatch({ searchDomains: ['Example.COM', 'example.com'] }), { searchDomains: ['example.com'] })
-  for (const patch of [{ searchMode: 'indexed' }, { quotaAlerts: 'always' }, { customContextModels: { model: -1 } }, { customContextModels: JSON.parse('{"__proto__":400000}') }, { searchDomains: ['https://example.com'] }, { searchDomains: ['*.example.com'] }, { searchDomains: Array(21).fill('example.com') }]) assert.throws(() => capabilityPatch(patch))
+  assert.deepEqual(capabilityPatch({ searchMode: 'indexed' }), { searchMode: 'indexed' })
+  for (const patch of [{ searchMode: 'invalid' }, { quotaAlerts: 'always' }, { customContextModels: { model: -1 } }, { customContextModels: JSON.parse('{"__proto__":400000}') }, { searchDomains: ['https://example.com'] }, { searchDomains: ['*.example.com'] }, { searchDomains: Array(21).fill('example.com') }]) assert.throws(() => capabilityPatch(patch))
 })
 
 test('dynamic contexts migrate legacy values and accept object writes through the host', async () => {
@@ -82,7 +83,11 @@ test('search settings control the request and filter domains without suffix conf
   preferences = { searchMode: 'cached', searchDomains: ['example.com'] }
   assert.deepEqual((await provider.search({ query: 'query' })).sources.map(source => source.title), ['example.com', 'docs.example.com'])
   assert.equal(bodies[0].settings.external_web_access, false)
+  assert.deepEqual(bodies[0].settings.filters, { allowed_domains: ['example.com'] })
+  preferences = { searchMode: 'indexed' }
+  assert.equal((await provider.search({ query: 'query' })).sources.length, 4)
+  assert.equal(bodies[1].settings.external_web_access, 'indexed')
   preferences = { searchMode: 'live' }
   assert.equal((await provider.search({ query: 'query' })).sources.length, 4)
-  assert.equal(bodies[1].settings.external_web_access, true)
+  assert.equal(bodies[2].settings.external_web_access, true)
 })

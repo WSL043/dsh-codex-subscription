@@ -433,6 +433,7 @@ export default {
   "pickerModelsHint": "Controla apenas a lista de modelos da caixa de mensagem. Os modelos selecionados e as solicitações continuam funcionando. Novos modelos aparecem por padrão.",
   "searchMode": "Modo de pesquisa da assinatura",
   "searchMode_live": "Ao vivo",
+  "searchMode_indexed": "Indexado",
   "searchMode_cached": "Em cache (experimental)",
   "searchMode_disabled": "Desativado",
   "searchModeHint": "Aplica-se apenas à pesquisa da assinatura Codex. O modo em cache solicita resultados indexados; o suporte da conta precisa ser confirmado por uma solicitação real aceita pelo serviço. Falhas não trocam de provedor.",

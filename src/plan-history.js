@@ -1,3 +1,4 @@
+import { fedrampHeaders } from './account-vault.js'
 import { readSubscriptionCredentials } from './subscription-credentials.js'
 import { USER_AGENT } from './version.js'
 import { authFailureMessage, ACCESS_DENIED } from './http-failure.js'
@@ -39,6 +40,7 @@ export function parsePlanHistory(value) {
       if (rows.length > 0) breakdowns[group.dimension] = rows
     }
     periods.push({
+      ...(text(raw.id, 96) === undefined ? {} : { id: raw.id }),
       startsAt, endsAt,
       ...(Number.isInteger(raw.window_minutes) && raw.window_minutes > 0 ? { windowMinutes: raw.window_minutes } : {}),
       ...(text(raw.plan_type, 32) === undefined ? {} : { planType: raw.plan_type }),
@@ -69,7 +71,7 @@ export function createReportReader({ url, parse, label, getAuth, readCredential,
     const timeout = AbortSignal.timeout(TIMEOUT_MS)
     const response = await fetchReport(url, {
       method: 'GET', redirect: 'error',
-      headers: { authorization: `Bearer ${access}`, 'chatgpt-account-id': accountId, accept: 'application/json', 'cache-control': 'no-store', 'user-agent': USER_AGENT },
+      headers: { authorization: `Bearer ${access}`, 'chatgpt-account-id': accountId, ...fedrampHeaders(access), accept: 'application/json', 'cache-control': 'no-store', 'user-agent': USER_AGENT },
       signal: signal === undefined ? timeout : AbortSignal.any([signal, timeout]),
     })
     if (response.status === 404) return { available: false, fetchedAt: now() }

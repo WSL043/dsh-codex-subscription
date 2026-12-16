@@ -12,7 +12,7 @@ Sign in to ChatGPT under **Start** below, then choose a Codex model in the conve
 
 - Ordinary Codex chats use your ChatGPT subscription and need no OpenAI API key. Search and ordered page fetching have separate provider choices. Codex uses the subscription service, DeepSeek Search / Fetch API follows its API billing, and HTTP uses DSH’s ordinary page fetching.
 - The official Codex subagent backend needs its CLI component, installed from DSH’s Plugins page and prepared under **Web & tools → Independent subtasks** if prompted. Ordinary chat, search, image generation, and Skydive on Mac work without an additional Codex CLI installation.
-- The model can read permitted local images (and native `.wav` / `.mp3` audio on supported models) as references. Closing the image viewer saves comment pins. **Add to composer** inserts the image, mask, or editing instructions into a draft.
+- The model can read permitted local images (and native `.wav` / `.mp3` / `.m4a` / `.ogg` / `.opus` / `.webm` audio on supported models) as references. Closing the image viewer saves comment pins. **Add to composer** inserts the image, mask, or editing instructions into a draft.
 - Quota forecasts use saved usage history and change with your pace and activity on other devices. Beta options require enabling and depend on account and platform availability.
 
 [User guide](https://github.com/WSL043/dsh-codex-subscription/blob/main/README.en.md) · [Report an issue](https://github.com/WSL043/dsh-codex-subscription/issues)

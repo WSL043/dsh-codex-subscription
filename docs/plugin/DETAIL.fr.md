@@ -12,7 +12,7 @@ Connectez-vous à ChatGPT dans **Démarrage**, puis choisissez un modèle Codex 
 
 - Les conversations Codex utilisent votre abonnement ChatGPT sans clé API OpenAI. La recherche et la lecture ordonnée de pages ont des fournisseurs distincts. Codex utilise l’abonnement ; DeepSeek Search / Fetch API applique sa tarification API ; HTTP utilise la lecture habituelle de DSH.
 - Le backend officiel des sous-agents Codex nécessite son composant CLI, installé depuis les Plugins de DSH et préparé sous **Web et outils → Sous-tâches indépendantes** si demandé. Le chat, la recherche, les images et Skydive sur Mac fonctionnent sans Codex CLI supplémentaire.
-- Le modèle peut lire les images locales autorisées (ainsi que l’audio `.wav` / `.mp3` natif sur les modèles compatibles). Fermer la visionneuse enregistre les commentaires. **Ajouter au champ de saisie** insère l’image, le masque ou les instructions dans un brouillon.
+- Le modèle peut lire les images locales autorisées (ainsi que l’audio `.wav` / `.mp3` / `.m4a` / `.ogg` / `.opus` / `.webm` natif sur les modèles compatibles). Fermer la visionneuse enregistre les commentaires. **Ajouter au champ de saisie** insère l’image, le masque ou les instructions dans un brouillon.
 - Les prévisions reposent sur l’historique enregistré et varient selon votre rythme et les autres appareils. Les options Beta doivent être activées et dépendent du compte et de la plateforme.
 
 [Guide d’utilisation](https://github.com/WSL043/dsh-codex-subscription/blob/main/README.fr.md) · [Signaler un problème](https://github.com/WSL043/dsh-codex-subscription/issues)

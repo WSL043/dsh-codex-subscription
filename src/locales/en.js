@@ -448,6 +448,7 @@ export const en = {
   "pickerModelsHint": "Only controls the composer model list. Selected models and requests still work. New models appear by default.",
   "searchMode": "Subscription search mode",
   "searchMode_live": "Live",
+  "searchMode_indexed": "Indexed",
   "searchMode_cached": "Cached (experimental)",
   "searchMode_disabled": "Disabled",
   "searchModeHint": "Applies only to Codex subscription search. Cached mode requests indexed results; account support needs live acceptance. Failures do not switch providers.",

@@ -25,7 +25,11 @@ export function firstWeekday(locale) {
  * day would otherwise fall off the grid.
  */
 export function heatmapCells(days, { now = new Date(), weeks = 26, firstDay = 0 } = {}) {
-  const byDate = new Map(days.map(day => [day.date, day.tokens]))
+  const byDate = new Map()
+  for (const day of days) {
+    if (typeof day?.date !== 'string' || !Number.isFinite(day?.tokens) || day.tokens < 0) continue
+    byDate.set(day.date, (byDate.get(day.date) ?? 0) + day.tokens)
+  }
   const end = new Date(now); end.setHours(0, 0, 0, 0)
   for (const day of days) {
     const [year, month, date] = day.date.split('-').map(Number)

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { WebError } from '@deepseek-ai/dsh-web'
+import { fedrampHeaders } from './account-vault.js'
 import { readSubscriptionCredentials, subscriptionCredentialReady } from './subscription-credentials.js'
 import { CODEX_SEARCH_URL } from './codex-search.js'
 import { authFailureMessage, isRestrictionFailureMessage, SIGN_IN_RENEW } from './http-failure.js'
@@ -57,9 +58,9 @@ export function createCodexFetchProvider(options) {
         for (let attempt = 1; attempt <= 2; attempt++) {
           const response = await fetchPage(CODEX_SEARCH_URL, {
             method: 'POST', redirect: 'error',
-            headers: { authorization: `Bearer ${access}`, 'chatgpt-account-id': accountId, accept: 'application/json', 'content-type': 'application/json', originator: 'pi', 'user-agent': USER_AGENT },
+            headers: { authorization: `Bearer ${access}`, 'chatgpt-account-id': accountId, ...fedrampHeaders(access), accept: 'application/json', 'content-type': 'application/json', originator: 'pi', 'user-agent': USER_AGENT },
             body: JSON.stringify({
-              id: options.resolveSessionId?.() || randomUUID(), model: options.resolveModel?.() || 'gpt-5.6-luna', input: url,
+              id: options.resolveSessionId?.() || randomUUID(), model: options.resolveModel?.() || 'gpt-6-luna', input: url,
               commands: { open: [{ ref_id: url }], response_length: 'long' },
               settings: { allowed_callers: ['direct'], external_web_access: true }, max_output_tokens: 4096,
             }),

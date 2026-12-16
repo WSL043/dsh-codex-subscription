@@ -9,7 +9,7 @@ const V1_VOICES = ['juniper', 'maple', 'spruce', 'ember', 'vale', 'breeze', 'arb
 export const REALTIME_VOICES = {
   v1: V1_VOICES,
   v2: ['alloy', 'ash', 'ballad', 'coral', 'echo', 'sage', 'shimmer', 'verse', 'marin', 'cedar'],
-  v3: [...V1_VOICES, 'aube', 'bubbie', 'haetsal', 'hanul', 'himari', 'leher', 'miko', 'neer', 'porto', 'rindo', 'rio', 'rivage', 'selva', 'sonna', 'tinta', 'viola'],
+  v3: [...V1_VOICES, 'marin', 'aube', 'bubbie', 'haetsal', 'hanul', 'himari', 'leher', 'miko', 'neer', 'porto', 'rindo', 'rio', 'rivage', 'selva', 'sonna', 'tinta', 'viola'],
   defaultV1: 'cove', defaultV2: 'marin',
 }
 
@@ -58,7 +58,7 @@ export function permissionPresetFromParams(params) {
 }
 
 export const projectOf = (entry, position) => ({
-  id: String(entry.id), name: entry.title || String(entry.path).split(/[\/]/u).filter(Boolean).at(-1) || 'Workspace',
+  id: String(entry.id), name: entry.title || String(entry.path).split(/[\\/]/u).filter(Boolean).at(-1) || 'Workspace',
   roots: [{ path: entry.path }], metadata: {}, position, createdAt: seconds(entry.createdAt), updatedAt: seconds(entry.updatedAt),
   recencyAt: entry.sessionIds?.length ? seconds(entry.updatedAt) : null,
 })

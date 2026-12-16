@@ -149,6 +149,9 @@ export async function editImages(values, attachments, signal, messages) {
   const images = []
   let totalBytes = 0
   for (const reference of references) {
+    if (reference.mediaType === 'image/gif') {
+      throw new Error('Raw GIF files cannot be passed directly in referenceImages; use a PNG, JPEG, or WebP frame or spritesheet instead')
+    }
     const stored = await attachments.readImage(reference, signal)
     totalBytes += stored.data.byteLength
     if (totalBytes > attachments.imageLimits.maxMessageImageBytes) {

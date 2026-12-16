@@ -433,6 +433,7 @@ export default {
   "pickerModelsHint": "Steuert nur die Modellliste im Eingabefeld. Ausgewählte Modelle und Anfragen funktionieren weiterhin. Neue Modelle werden standardmäßig angezeigt.",
   "searchMode": "Suchmodus des Abos",
   "searchMode_live": "Live",
+  "searchMode_indexed": "Indiziert",
   "searchMode_cached": "Zwischengespeichert (experimentell)",
   "searchMode_disabled": "Deaktiviert",
   "searchModeHint": "Gilt nur für die Suche über das Codex-Abo. Der zwischengespeicherte Modus fragt indexierte Ergebnisse ab; ob das Konto dies unterstützt, muss durch eine tatsächliche Anfrage bestätigt werden. Bei Fehlern wird nicht zu einem anderen Anbieter gewechselt.",

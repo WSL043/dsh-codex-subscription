@@ -36,8 +36,31 @@ export function subagentThreadPolicy(parent, policy, requested = {}, platform = 
  * connected apps (calendar, site deploys, ...) and plugin installs, all
  * auto-approved. A DSH subtask gets the workspace tools only.
  */
+export const CHILD_DISABLED_FEATURES = Object.freeze([
+  'apps',
+  'plugins',
+  'plugin_sharing',
+  'remote_plugin',
+  'tool_suggest',
+  'browser_use',
+  'browser_use_external',
+  'browser_use_full_cdp_access',
+  'computer_use',
+  'in_app_browser',
+  'hooks',
+  'goals',
+  'in_app_local_automation',
+  'image_generation',
+  'skill_mcp_dependency_install',
+  'external_agent_memory_import',
+  'daemon_auto_start',
+  'mcp_connection_sharing',
+  'memories',
+  'chronicle',
+])
+
 const CHILD_FEATURES_OFF = Object.freeze({
-  features: Object.freeze(Object.fromEntries(['apps', 'plugins', 'plugin_sharing', 'remote_plugin', 'tool_suggest', 'browser_use', 'browser_use_external', 'browser_use_full_cdp_access', 'computer_use', 'in_app_browser'].map(name => [name, false]))),
+  features: Object.freeze(Object.fromEntries(CHILD_DISABLED_FEATURES.map(name => [name, false]))),
 })
 
 /** Reuse the official DSH process/turn provider; keep only subscription auth here. */

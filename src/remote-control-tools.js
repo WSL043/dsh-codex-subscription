@@ -41,7 +41,15 @@ export function page(list, params) {
 export const seconds = value => Math.floor((Number.isFinite(value) ? value : Date.now()) / 1000)
 export const emptyTurn = () => ({ id: randomUUID(), items: [], itemsView: 'full', status: 'inProgress', error: null, startedAt: seconds(Date.now()), completedAt: null, durationMs: null })
 export const textOf = content => (content ?? []).map(block => block?.type === 'text' ? block.text : '').filter(Boolean).join('\n')
-export const inputText = input => (Array.isArray(input) ? input : []).map(part => part?.type === 'text' ? part.text : '').filter(Boolean).join('\n')
+export const inputText = input => {
+  const items = Array.isArray(input) ? input : []
+  const text = items.map(part => part?.type === 'text' ? part.text : '').filter(Boolean).join('\n')
+  const mentions = items
+    .filter(part => part?.type === 'mention' && typeof (part.path ?? part.name) === 'string' && String(part.path ?? part.name).trim() !== '')
+    .map(part => `@${String(part.path ?? part.name).trim()}`)
+    .filter(ref => !text.includes(ref))
+  return [...mentions, ...(text ? [text] : [])].join('\n')
+}
 /** Skills the phone picked, written the way DSH invokes a skill: a /name gesture ahead of the text. */
 export const skillGestures = input => (Array.isArray(input) ? input : []).filter(part => part?.type === 'skill' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(String(part.name))).map(part => `/${part.name}`)
 export const notFound = id => new RpcError(-32602, `Thread not found: ${String(id).slice(0, 80)}`)

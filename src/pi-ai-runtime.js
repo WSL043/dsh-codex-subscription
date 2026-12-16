@@ -70,8 +70,13 @@ export const withoutUserAgent = headers => headers && typeof headers === 'object
   : headers
 
 // The summary level the person chose goes on the request's reasoning block; "none" asks for no summary at all.
-function withReasoningSummary(payload, summary) {
-  if (summary === 'auto' || payload?.reasoning === undefined || payload.reasoning === null) return payload
+function withReasoningSummary(payload, summary, supportsSummaryParameter = true) {
+  if (payload?.reasoning === undefined || payload.reasoning === null) return payload
+  if (supportsSummaryParameter === false) {
+    const { summary: _previous, ...rest } = payload.reasoning
+    return { ...payload, reasoning: rest }
+  }
+  if (summary === 'auto') return payload
   const { summary: _previous, ...rest } = payload.reasoning
   return { ...payload, reasoning: summary === 'none' ? rest : { ...rest, summary } }
 }
@@ -218,7 +223,7 @@ export function openaiCodexSubscriptionProvider({
         // Persistent creates a reasoning block even when Pi omitted it. Normalize
         // before applying summary preferences and replaying configuration_update.
         const wire = persistent?.preparePayload(detailed) ?? detailed
-        const { temperature: _dropped, ...accepted } = withReasoningSummary(wire, reasoningSummary)
+        const { temperature: _dropped, ...accepted } = withReasoningSummary(wire, reasoningSummary, metadata?.supportsReasoningSummaryParameter)
         const finalPayload = {
           ...accepted,
           ...(textVerbosity === undefined ? {} : { text: { ...(detailed.text ?? {}), verbosity: textVerbosity } }),
@@ -285,10 +290,15 @@ export function openaiCodexSubscriptionProvider({
         const next = await onPayload?.(payload, requestModel) ?? payload
         // The reviewer keeps DSH's prompt and answer contract; only the model and effort change.
         const { temperature: _dropped, service_tier: _tier, text: _text, ...accepted } = next
+        const fallbackReasoning = route.effort !== undefined
+          ? { ...(accepted.reasoning ?? {}), effort: route.effort }
+          : accepted.reasoning?.effort === 'disabled'
+            ? undefined
+            : accepted.reasoning
         return {
           ...accepted,
           model: route.id,
-          ...(route.effort === undefined ? {} : { reasoning: { ...(accepted.reasoning ?? {}), effort: route.effort } }),
+          ...(fallbackReasoning === undefined ? (accepted.reasoning === undefined ? {} : { reasoning: undefined }) : { reasoning: fallbackReasoning }),
         }
       },
     }

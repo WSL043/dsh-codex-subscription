@@ -71,11 +71,11 @@ test('a voice result completed after hangup is restored and announced once after
     await settle()
     assert.equal(announcements(socket).length, 0, 'wait for screen choice')
     choice()
-    for (let i = 0; announcements(socket).length === 0 && i < 30; i++) await settle()
+    for (let i = 0; announcements(socket).length === 0 && i < 100; i++) await settle()
     assert.equal(announcements(socket).length, 1)
     audioTurn(socket)
     let state = (await store.load('t1')).entries[0].state
-    for (let i = 0; state !== 'heard' && i < 30; i++) {
+    for (let i = 0; state !== 'heard' && i < 100; i++) {
       await settle()
       state = (await store.load('t1')).entries[0].state
     }

@@ -80,9 +80,9 @@ export function createRemoteControlHost({ methods, notifications = {}, onConnect
         }
       }
       /** Ask the phone something (approvals); settles with its result or rejects. */
-      const ask = (method, params, signal) => new Promise((resolve, reject) => {
+      const ask = (method, params, signal, onSettled) => new Promise((resolve, reject) => {
         const id = `s${randomUUID()}`
-        const done = () => { pending.delete(id); signal?.removeEventListener('abort', onAbort) }
+        const done = () => { pending.delete(id); signal?.removeEventListener('abort', onAbort); try { onSettled?.(id) } catch {} }
         const onAbort = () => { done(); reject(new RpcError(-32800, 'Request cancelled')) }
         if (signal?.aborted) return onAbort()
         signal?.addEventListener('abort', onAbort, { once: true })

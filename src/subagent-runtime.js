@@ -74,6 +74,6 @@ export async function loadSubagentRuntime({ resolve = require.resolve, cli, run 
   // Standalone Codex does not enable a Windows sandbox by default. Prefer the
   // official desktop's MXC isolation; unsupported machines retain Codex's own
   // configured legacy sandbox or fail closed. Never disable confinement.
-  return { official, Transport, version, source: runtime.source, argv: [process.execPath, wrapper, 'app-server', ...transport, '-c', 'features.apps=false', '-c', 'features.plugins=false',
+  return { official, Transport, version, source: runtime.source, argv: [process.execPath, wrapper, 'app-server', ...transport, '-c', 'features.apps=false', '-c', 'features.plugins=false', '-c', 'features.hooks=false',
     ...(platform === 'win32' ? ['-c', 'features.prefer_mxc=true'] : [])] }
 }

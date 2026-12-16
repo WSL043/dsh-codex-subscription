@@ -1,3 +1,4 @@
+import { fedrampHeaders } from './account-vault.js'
 import { readSubscriptionCredentials } from './subscription-credentials.js'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import { defineTool } from '@deepseek-ai/dsh-tools'
@@ -78,8 +79,8 @@ export function createCodexImageTool(options) {
         additionalProperties: false,
         description: 'Only for an explicit request for a new animated GIF. Availability depends on the subscription service. Never replace an unavailable GIF with a static image.',
         properties: {
-          frameCount: { type: 'integer', description: '2–16 frames, defaults to 6.' },
-          frameDurationMs: { type: 'integer', description: '20–655350 milliseconds, defaults to 150.' },
+          frameCount: { type: 'integer', description: '2–16 frames, defaults to 9.' },
+          frameDurationMs: { type: 'integer', description: '20–2000 milliseconds, defaults to 200.' },
         },
       },
       referenceImages: {
@@ -154,11 +155,10 @@ export function createCodexImageTool(options) {
       const animated = args.gif !== undefined
       const mediaType = animated ? 'image/gif' : 'image/png'
       if (animated) {
-        if (editing) throw new Error('Animated GIF editing is not supported on the Codex subscription route')
         if (!record(args.gif)) throw new Error('Invalid animated GIF options')
         const { frameCount, frameDurationMs } = args.gif
         if ((frameCount !== undefined && (!Number.isInteger(frameCount) || frameCount < 2 || frameCount > 16))
-          || (frameDurationMs !== undefined && (!Number.isInteger(frameDurationMs) || frameDurationMs < 20 || frameDurationMs > 655350))) {
+          || (frameDurationMs !== undefined && (!Number.isInteger(frameDurationMs) || frameDurationMs < 20 || frameDurationMs > 2000))) {
           throw new Error('Invalid animated GIF options')
         }
         imageOptions.animation = {
@@ -195,6 +195,7 @@ export function createCodexImageTool(options) {
           headers: {
             authorization: `Bearer ${access}`,
             'chatgpt-account-id': accountId,
+            ...fedrampHeaders(access),
             accept: 'application/json',
             'content-type': 'application/json',
             originator: 'pi',

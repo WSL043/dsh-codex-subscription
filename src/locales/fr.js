@@ -433,6 +433,7 @@ export default {
   "pickerModelsHint": "Contrôle uniquement la liste des modèles de la zone de saisie des messages. Les modèles sélectionnés et les requêtes restent utilisables. Les nouveaux modèles apparaissent par défaut.",
   "searchMode": "Mode de recherche avec abonnement",
   "searchMode_live": "En direct",
+  "searchMode_indexed": "Indexé",
   "searchMode_cached": "En cache (expérimental)",
   "searchMode_disabled": "Désactivé",
   "searchModeHint": "S’applique uniquement à la recherche avec abonnement Codex. Le mode en cache demande des résultats indexés ; la prise en charge par le compte doit être confirmée par l’acceptation d’une requête réelle. En cas d’échec, aucun autre fournisseur n’est utilisé.",

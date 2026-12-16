@@ -8,8 +8,9 @@ function openPreview(props, item, opener, sourceInDraft = false, group = [item])
   const { service, preference, t, attachForEdit } = props
   const settings = preference.getSnapshot()
   const items = group.map(item => {
+    const isGif = /\.gif$/iu.test(String(item.name ?? '')) || item.mediaType === 'image/gif'
     const referenceName = `annotated-${String(item.name).replace(/\.[a-z0-9]+$/iu, '')}.png`
-    return { ...item, actions: settings.imageEditing ? [{
+    return { ...item, actions: settings.imageEditing && !isGif ? [{
       id: 'edit', label: t('imageEdit'), pendingLabel: t('imageEditPreparing'),
       errorLabel: t('imageEditFailed'), closeOnSuccess: true,
       onInvoke: ({ annotations, src, signal }) => attachForEdit(src, item.name,

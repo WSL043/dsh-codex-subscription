@@ -151,7 +151,8 @@ export function decodeAnimatedGif(value, maximumBytes) {
       if (frameWidth === 0 || frameHeight === 0 || frameWidth > width || frameHeight > height) break
       const flags = data[offset + 8]
       offset += 10 + (flags & 0x80 ? 3 * (2 << (flags & 7)) : 0)
-      if (++frames > 16) break
+      if (offset >= data.length) break
+      frames += 1
     } else break
     while (offset < data.length && data[offset] !== 0) offset += 1 + data[offset]
     offset++
@@ -165,6 +166,21 @@ export function supportId(response) {
   return typeof id === 'string' && SUPPORT_ID.test(id) ? ` (request ${id})` : ''
 }
 
+function rateLimitResetMillis(rateLimits) {
+  const entries = Array.isArray(rateLimits) ? rateLimits : record(rateLimits) ? [rateLimits] : []
+  let maxSeconds = 0
+  for (const entry of entries) {
+    if (!record(entry)) continue
+    for (const win of [entry.primary, entry.secondary, entry.rate_limit?.primary_window, entry.rate_limit?.secondary_window]) {
+      if (!record(win)) continue
+      const used = Number(win.used_percent)
+      const reset = Number(win.resets_at ?? win.reset_at)
+      if ((Number.isNaN(used) || used >= 100) && Number.isSafeInteger(reset) && reset > maxSeconds) maxSeconds = reset
+    }
+  }
+  return maxSeconds > 0 ? maxSeconds * 1000 : undefined
+}
+
 /** What a 429 from the image endpoint says: when the limit resets, when the response tells us. */
 export async function limitMessage(response, now = Date.now()) {
   const fallback = 'Codex image generation quota is unavailable'
@@ -172,7 +188,8 @@ export async function limitMessage(response, now = Date.now()) {
   try { error = JSON.parse(await readTextWithin(response, 16 * 1024))?.error } catch { return fallback }
   if (!record(error)) return fallback
   const at = Number.isSafeInteger(error.resets_at) && error.resets_at > 0 ? error.resets_at * 1000
-    : Number.isSafeInteger(error.resets_in_seconds) && error.resets_in_seconds > 0 ? now + error.resets_in_seconds * 1000 : undefined
+    : Number.isSafeInteger(error.resets_in_seconds) && error.resets_in_seconds > 0 ? now + error.resets_in_seconds * 1000
+    : rateLimitResetMillis(error.rate_limits)
   if (at === undefined) return fallback
   const minutes = Math.max(1, Math.ceil((at - now) / 60_000))
   return `Codex image generation limit reached; it resets in about ${minutes >= 120 ? `${Math.round(minutes / 60)} hours` : `${minutes} minutes`}`

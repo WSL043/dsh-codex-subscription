@@ -1,4 +1,5 @@
 import { defineTool } from '@deepseek-ai/dsh-tools'
+import { fedrampHeaders } from './account-vault.js'
 import { readSubscriptionCredentials } from './subscription-credentials.js'
 import { USER_AGENT } from './version.js'
 import { authFailureMessage, ACCESS_DENIED } from './http-failure.js'
@@ -10,13 +11,23 @@ export const CODEX_CONNECTORS_URL = 'https://chatgpt.com/backend-api/ps/mcp'
 const LIST_TTL_MS = 10 * 60_000
 const LIST_TIMEOUT_MS = 30_000
 const CALL_TIMEOUT_MS = 60_000
-const MAX_PAGES = 10
+const MAX_PAGES = 100
+const MAX_TOOLS = 8_192
+const MAX_CURSOR_BYTES = 65_536
 const MAX_TEXT = 40_000
 const MAX_SCHEMA = 20_000
 const MAX_RESPONSE_BYTES = 16 * 1024 * 1024
 
 // Account, safety and ChatGPT-internal tools stay out of reach: they are not what a coding agent should drive.
-const BLOCKED_PREFIXES = Object.freeze(['safety_settings.', 'plugin_management.', 'plugin_creator.', 'hotline.', 'search_service.', 'codex_document_control.', 'pets.', 'chatgpt_space.'])
+const BLOCKED_PREFIXES = Object.freeze([
+  'safety_settings.', 'plugin_management.', 'plugin_creator.', 'hotline.', 'search_service.', 'search_service__',
+  'codex_document_control.', 'codex_dream_memory.', 'automations.', 'user_messaging.', 'user_message.', 'pets.', 'chatgpt_space.',
+])
+const BLOCKED_CONNECTOR_IDS = new Set([
+  'connector_openai_search_service', 'connector_openai_codex_dream_memory', 'connector_openai_automations',
+  'connector_20205bf7d4e99a89d7154bb849718324', 'connector_openai_browser', 'connector_openai_orbit_user_channel',
+  'connector_openai_threads', 'connector_openai_olympic', 'connector_openai_pages',
+])
 
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value)
 const clip = (value, max) => (typeof value === 'string' && value.length > max ? `${value.slice(0, max - 1)}…` : value)
@@ -24,16 +35,35 @@ const oneLine = value => (typeof value === 'string' ? value.replace(/\s+/gu, ' '
 
 export function parseTools(result) {
   if (!record(result) || !Array.isArray(result.tools)) throw new Error('ChatGPT returned a malformed connector list')
+  const appCatalog = new Map()
+  const resultMeta = record(result._meta) ? result._meta : {}
+  for (const app of Array.isArray(resultMeta['openai/apps']) ? resultMeta['openai/apps'] : []) {
+    if (record(app) && typeof app.connectorId === 'string' && app.connectorId.length > 0) {
+      appCatalog.set(app.connectorId, app)
+    }
+  }
   const tools = []
   for (const raw of result.tools) {
     if (!record(raw) || typeof raw.name !== 'string' || raw.name.length === 0 || raw.name.length > 128) continue
     if (BLOCKED_PREFIXES.some(prefix => raw.name.startsWith(prefix))) continue
     const meta = record(raw._meta) ? raw._meta : {}
+    if (typeof meta.connector_id === 'string' && BLOCKED_CONNECTOR_IDS.has(meta.connector_id)) continue
+    if (Array.isArray(meta.ui?.visibility) && !meta.ui.visibility.includes('model')) continue
+    if (meta._codex_apps?.synthetic_link === true) continue
+    const app = typeof meta.connector_id === 'string' ? appCatalog.get(meta.connector_id) : undefined
+    const annotations = record(raw.annotations) ? raw.annotations : {}
+    const readOnly = annotations.readOnlyHint === true
+    const destructive = !readOnly && (annotations.destructiveHint ?? true)
+    const openWorld = annotations.openWorldHint ?? true
+    const title = clip(oneLine(raw.title || annotations.title), 120)
     tools.push({
       name: raw.name,
-      connector: clip(oneLine(meta.connector_name) || raw.name.split('.')[0], 80),
+      ...(title ? { title } : {}),
+      connector: clip(oneLine(meta.connector_name || app?.connectorName || meta.connector_display_name) || raw.name.split('.')[0], 80),
       description: clip(oneLine(raw.description), 600),
-      readOnly: record(raw.annotations) && raw.annotations.readOnlyHint === true,
+      readOnly,
+      destructive,
+      openWorld,
       inputSchema: record(raw.inputSchema) ? raw.inputSchema : { type: 'object' },
     })
   }
@@ -80,7 +110,7 @@ export function createConnectorsClient({ getAuth, readCredential, assertCurrent,
     const response = await fetchRpc(CODEX_CONNECTORS_URL, {
       method: 'POST', redirect: 'error',
       headers: {
-        authorization: `Bearer ${access}`, 'chatgpt-account-id': accountId, accept: 'application/json, text/event-stream', 'content-type': 'application/json',
+        authorization: `Bearer ${access}`, 'chatgpt-account-id': accountId, ...fedrampHeaders(access), accept: 'application/json, text/event-stream', 'content-type': 'application/json',
         'x-openai-product-sku': 'codex', originator: 'pi', 'user-agent': USER_AGENT,
       },
       body: JSON.stringify({ jsonrpc: '2.0', id: ++nextId, method, params }),
@@ -99,12 +129,23 @@ export function createConnectorsClient({ getAuth, readCredential, assertCurrent,
   }
   const load = async signal => {
     const tools = []
+    const seenNames = new Set()
+    const seenCursors = new Set()
     let cursor
     for (let page = 0; page < MAX_PAGES; page += 1) {
       const result = await rpc('tools/list', cursor === undefined ? {} : { cursor }, signal, LIST_TIMEOUT_MS)
-      tools.push(...parseTools(result))
-      cursor = typeof result?.nextCursor === 'string' && result.nextCursor.length > 0 ? result.nextCursor : undefined
-      if (cursor === undefined) break
+      for (const tool of parseTools(result)) {
+        if (seenNames.has(tool.name)) continue
+        seenNames.add(tool.name)
+        tools.push(tool)
+        if (tools.length >= MAX_TOOLS) break
+      }
+      if (tools.length >= MAX_TOOLS) break
+      cursor = typeof result?.nextCursor === 'string' && result.nextCursor.length > 0 && Buffer.byteLength(result.nextCursor) <= MAX_CURSOR_BYTES
+        ? result.nextCursor
+        : undefined
+      if (cursor === undefined || seenCursors.has(cursor)) break
+      seenCursors.add(cursor)
     }
     return { at: now(), tools }
   }
@@ -213,6 +254,8 @@ function resultOf(result) {
   let omitted = 0
   for (const part of parts) {
     if (record(part) && part.type === 'text' && typeof part.text === 'string') texts.push(part.text)
+    else if (record(part) && part.type === 'resource' && record(part.resource) && typeof part.resource.text === 'string') texts.push(part.resource.text)
+    else if (record(part) && part.type === 'resource_link' && typeof part.uri === 'string') texts.push(part.name ? `${part.name}: ${part.uri}` : part.uri)
     else omitted += 1
   }
   const text = texts.join('\n')

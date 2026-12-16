@@ -1,5 +1,6 @@
 // A short sample of each live voice for the settings page, from the same catalog ChatGPT's own voice picker reads
 // (GET settings/voices?spoken_language=...): samples are localized independently of descriptions.
+import { fedrampHeaders } from './account-vault.js'
 import { normalizeVoiceLanguage } from './settings-contract.js'
 import { createSharedRequests } from './shared-request.js'
 const BASE = 'https://chatgpt.com/backend-api'
@@ -42,7 +43,7 @@ export function createVoicePreview({ fetch, credentials, userAgent, now = Date.n
     return requests.run(`catalog:${language}`, async sharedSignal => {
       let value
       try {
-        const response = await fetch(`${base}/settings/voices?spoken_language=${language}`, { headers: { authorization: `Bearer ${auth.access}`, 'chatgpt-account-id': auth.accountId, accept: 'application/json', 'user-agent': userAgent }, signal: AbortSignal.any([sharedSignal, AbortSignal.timeout(15_000)]) })
+        const response = await fetch(`${base}/settings/voices?voice_mode=wingman&spoken_language=${language}`, { headers: { authorization: `Bearer ${auth.access}`, 'chatgpt-account-id': auth.accountId, ...fedrampHeaders(auth.access), accept: 'application/json', 'user-agent': userAgent }, signal: AbortSignal.any([sharedSignal, AbortSignal.timeout(15_000)]) })
         if (response.status === 401) throw failure('voice-auth', 'ChatGPT sign-in needs renewal')
         if (!response.ok) throw failure('voice-catalog', `voice catalog HTTP ${response.status}`)
         value = await response.json()
@@ -53,7 +54,9 @@ export function createVoicePreview({ fetch, credentials, userAgent, now = Date.n
         if (error?.code === 'voice-auth' || error?.code === 'voice-catalog') throw error
         throw failure('voice-catalog', 'Could not load the voice catalog')
       }
-      const voices = (Array.isArray(value?.voices) ? value.voices : []).filter(entry => typeof entry?.name === 'string' && typeof entry?.preview_url === 'string' && PREVIEW_HOSTS.test(entry.preview_url))
+      const voices = (Array.isArray(value?.voices) ? value.voices : [])
+        .filter(entry => (typeof entry?.name === 'string' || typeof entry?.voice === 'string') && typeof entry?.preview_url === 'string' && PREVIEW_HOSTS.test(entry.preview_url))
+        .map(entry => ({ ...entry, name: typeof entry.name === 'string' && entry.name ? entry.name : entry.voice }))
       if (auth.generation !== generation) throw cancelled()
       catalogs.set(language, { at: now(), voices })
       return voices
@@ -75,7 +78,7 @@ export function createVoicePreview({ fetch, credentials, userAgent, now = Date.n
       if (typeof voice !== 'string' || !/^[a-z]{2,16}$/u.test(voice)) return undefined
       const auth = await scope(signal)
       const language = languageOf(selectedLanguage)
-      const entry = (await readCatalog(auth, language, signal)).find(item => item.name.toLowerCase() === voice || item.voice === voice)
+      const entry = (await readCatalog(auth, language, signal)).find(item => item.name.toLowerCase() === voice || item.voice?.toLowerCase() === voice)
       signal?.throwIfAborted()
       if (auth.generation !== generation) throw cancelled()
       if (!entry) return undefined

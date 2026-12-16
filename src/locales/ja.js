@@ -428,6 +428,7 @@ export default {
   "pickerModelsHint": "入力欄のモデル一覧だけに適用されます。選択済みのモデルやリクエストには影響しません。新しいモデルは既定で表示されます。",
   "searchMode": "サブスクリプション検索モード",
   "searchMode_live": "ライブ",
+  "searchMode_indexed": "インデックス",
   "searchMode_cached": "キャッシュ（実験的）",
   "searchMode_disabled": "無効",
   "searchModeHint": "Codexサブスクリプション検索のみに適用されます。キャッシュモードではインデックス済みの結果を要求します。アカウントが対応しているかどうかは、実際のリクエストが受け付けられるかで確認する必要があります。失敗しても検索元は切り替わりません。",

@@ -3,7 +3,7 @@ export const CUSTOM_CONTEXT_OVERRIDES_FIELD = 'customContextModels'
 export const SEARCH_MODE_FIELD = 'searchMode'
 export const SEARCH_DOMAINS_FIELD = 'searchDomains'
 export const QUOTA_ALERTS_FIELD = 'quotaAlerts'
-export const SEARCH_MODES = ['live', 'cached', 'disabled']
+export const SEARCH_MODES = ['live', 'indexed', 'cached', 'disabled']
 export const QUOTA_ALERT_MODES = ['off', 'important', 'early', 'custom']
 export const QUOTA_THRESHOLD_FIELDS = ['quotaShortThreshold', 'quotaLongThreshold']
 export const validQuotaThreshold = value => Number.isInteger(value) && value >= 1 && value <= 100

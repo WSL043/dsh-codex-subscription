@@ -33,12 +33,22 @@ function emailFromAccessToken(access) {
   )
 }
 
+export function isFedrampAccessToken(access) {
+  return decodeJwtPayload(access)?.['https://api.openai.com/auth']?.chatgpt_account_is_fedramp === true
+}
+
+export function fedrampHeaders(access) {
+  return isFedrampAccessToken(access) ? { 'x-openai-fedramp': 'true' } : {}
+}
+
 function sameOAuthAccount(previous, next) {
   if (typeof previous.accountId !== 'string' || previous.accountId.length === 0 || previous.accountId !== next.accountId) return false
   const old = decodeJwtPayload(previous.access)
   const fresh = decodeJwtPayload(next.access)
-  const oldUser = old?.['https://api.openai.com/auth']?.chatgpt_user_id
-  const freshUser = fresh?.['https://api.openai.com/auth']?.chatgpt_user_id
+  const oldAuth = old?.['https://api.openai.com/auth']
+  const freshAuth = fresh?.['https://api.openai.com/auth']
+  const oldUser = oldAuth?.chatgpt_user_id ?? oldAuth?.user_id
+  const freshUser = freshAuth?.chatgpt_user_id ?? freshAuth?.user_id
   if (typeof oldUser === 'string' && oldUser && typeof freshUser === 'string' && freshUser) return oldUser === freshUser
   return typeof old?.sub === 'string' && old.sub.length > 0 && old.sub === fresh?.sub
 }

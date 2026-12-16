@@ -4,6 +4,7 @@
 // the DSH web client uses: listing, creating, prompting, model selection.
 
 import { randomUUID } from 'node:crypto'
+import { dirname } from 'node:path'
 import { RpcError, invalidParams } from './remote-control-host.js'
 import { homeFolderAnswer, runGit } from './remote-control-git.js'
 import { phoneGitProbe, runPhoneGitProbe } from './remote-control-git-probes.js'
@@ -713,9 +714,12 @@ export function createDshRemoteControl({ controller, modelController, agents, pe
 
   const phoneConfig = createPhoneConfig(configFile)
 
+  const defaultCodexHome = configFile ? dirname(configFile) : (process.platform === 'win32' ? 'C:\\dsh' : '/dsh')
+  const defaultConfigPath = configFile || (process.platform === 'win32' ? 'C:\\dsh\\config.toml' : '/dsh/config.toml')
+
   const methods = {
     initialize: () => ({
-      codexHome: '', platformFamily: process.platform === 'win32' ? 'windows' : 'unix',
+      codexHome: defaultCodexHome, platformFamily: process.platform === 'win32' ? 'windows' : 'unix',
       platformOs: ({ darwin: 'macos', win32: 'windows' })[process.platform] ?? process.platform, userAgent: appServerUserAgent,
     }),
     'account/read': async () => ({ account: { type: 'chatgpt', email: null, planType: (await usage()?.read?.().catch(() => undefined))?.planType ?? 'unknown' }, requiresOpenaiAuth: false }),
@@ -733,7 +737,7 @@ export function createDshRemoteControl({ controller, modelController, agents, pe
     // The phone keeps its defaults (model, effort, speed, permissions) in the host's config and reads them back with config/read.
     'config/batchWrite': params => {
       phoneConfig.write(params?.edits)
-      return { status: 'ok', version: '1', filePath: process.platform === 'win32' ? 'C:\dsh\config.toml' : '/dsh/config.toml', overriddenMetadata: null }
+      return { status: 'ok', version: '1', filePath: defaultConfigPath, overriddenMetadata: null }
     },
     // Arbitrary host commands bypass DSH's sandbox and approvals, so they stay off.
     // Only read-only git inside a conversation folder, for the phone's changes view; nothing else runs.
@@ -758,6 +762,10 @@ export function createDshRemoteControl({ controller, modelController, agents, pe
     'plugin/installed': () => ({ marketplaceLoadErrors: [], marketplaces: [] }),
     // The app prepares a working folder before a new chat; sessions here use DSH's own folders, so nothing is created.
     'fs/createDirectory': () => ({}),
+    'fs/createUniqueDirectory': params => ({
+      path: typeof params?.path === 'string' && params.path ? params.path : (process.platform === 'win32' ? 'C:\\dsh\\tmp' : '/tmp/codex'),
+      subdirectoriesCreated: Boolean(Array.isArray(params?.subdirectories) && params.subdirectories.length > 0),
+    }),
     'fs/writeFile': (params, { notify, signal }) => {
       signal?.throwIfAborted()
       return imageUploads.write(notify, params ?? {})
@@ -813,6 +821,8 @@ export function createDshRemoteControl({ controller, modelController, agents, pe
       const hits = threads.filter(entry => matches(entry, term, snippets)).map(entry => ({ thread: entry, snippet: snippets.get(entry.id) ?? entry.name ?? entry.preview }))
       return page(hits, params)
     },
+    'thread/search/stream': (params, context) => methods['thread/search'](params, context),
+    'thread/search/stream/cancel': () => ({}),
     // Matches inside one conversation, so the phone can jump to the message.
     'thread/searchOccurrences': async params => {
       const term = String(params?.searchTerm ?? '').trim()
@@ -837,7 +847,7 @@ export function createDshRemoteControl({ controller, modelController, agents, pe
       return { project: projectOf(list[index], index) }
     },
     // The same personal usage figures the official /usage dashboard shows, from the account's usage profile.
-    'account/usage/read': async () => {
+    'account/usage/read': async params => {
       const profile = await usageProfile()?.read?.().catch(() => undefined)
       const known = profile && profile.available !== false ? profile : undefined
       return {
@@ -846,6 +856,7 @@ export function createDshRemoteControl({ controller, modelController, agents, pe
           currentStreakDays: known?.currentStreakDays ?? null, longestStreakDays: known?.longestStreakDays ?? null,
         },
         dailyUsageBuckets: known ? known.days.map(day => ({ startDate: day.date, tokens: day.tokens })) : null,
+        ...(params?.threadId !== undefined ? { threadUsage: null } : {}),
       }
     },
     'currentTime/read': () => ({ currentTimeAt: seconds(Date.now()) }),
@@ -1094,7 +1105,9 @@ export function createDshRemoteControl({ controller, modelController, agents, pe
   const phoneFor = request => {
     const session = request.agent?.session
     const running = session ? active.get(session.id) : undefined
-    const phone = session ? [...(subscribers.get(session.id) ?? [])].find(notify => typeof notify.ask === 'function') : undefined
+    const phone = session
+      ? [...(subscribers.get(session.id) ?? [])].find(notify => typeof notify.ask === 'function' && !String(notify.clientId ?? '').startsWith('backend_'))
+      : undefined
     return running && phone ? { session, running, phone } : undefined
   }
 
@@ -1115,9 +1128,17 @@ export function createDshRemoteControl({ controller, modelController, agents, pe
     for (;;) {
       const phone = phoneFor(request)?.phone
       if (!phone) throw new RpcError(-32800, 'No phone')
-      try { return await phone.ask(method, params, request.signal) } catch (error) {
+      let resolvedRequestId
+      try {
+        const result = await phone.ask(method, params, request.signal, id => { resolvedRequestId = id })
+        if (resolvedRequestId !== undefined) emit(sessionId, 'serverRequest/resolved', { threadId: sessionId, requestId: resolvedRequestId })
+        return result
+      } catch (error) {
         // Still connected means the phone itself failed the request; only a dropped phone is waited for.
-        if (request.signal?.aborted || !active.has(sessionId) || phoneFor(request)?.phone === phone) throw error
+        if (request.signal?.aborted || !active.has(sessionId) || phoneFor(request)?.phone === phone) {
+          if (resolvedRequestId !== undefined) emit(sessionId, 'serverRequest/resolved', { threadId: sessionId, requestId: resolvedRequestId })
+          throw error
+        }
         trace({ method: `wait:${method}`, session: sessionId })
         if (!phoneFor(request) && !await phoneReturns(sessionId, phoneReturnMs, request.signal)) throw error
       }
@@ -1132,7 +1153,7 @@ export function createDshRemoteControl({ controller, modelController, agents, pe
     const { session, running } = found
     const labels = new Map(request.questions.map(question => [question.id, new Set((question.options ?? []).map(option => option.label))]))
     return askPhone(request, 'item/tool/requestUserInput', {
-      threadId: session.id, turnId: running.turn.id, itemId: request.wait?.callId ?? randomUUID(), isBlocking: true,
+      threadId: session.id, turnId: running.turn.id, itemId: request.wait?.callId ?? randomUUID(), isBlocking: true, autoResolutionMs: null,
       questions: request.questions.map(question => ({
         id: question.id, header: question.header ?? '', question: question.detail ? `${question.question}\n\n${question.detail}` : question.question,
         isOther: true, isSecret: false,
@@ -1182,12 +1203,17 @@ export function createDshRemoteControl({ controller, modelController, agents, pe
     const asked = call && (call.name === 'edit' || call.name === 'write')
       ? askPhone(request, 'item/fileChange/requestApproval', { ...common, reason, grantRoot: null })
       : askPhone(request, 'item/commandExecution/requestApproval', {
-        ...common, command: commandText(session, request), cwd: directoryOf(session) ?? null, reason,
-        commandActions: [], availableDecisions: ['accept', 'decline', 'cancel'],
+        ...common, kind: 'command', environmentId: null, command: commandText(session, request), cwd: directoryOf(session) ?? null, reason,
+        commandActions: [],
       })
     return asked.then(
       answer => {
-        const decision = typeof answer?.decision === 'string' ? answer.decision : ''
+        const rawDecision = answer?.decision
+        const decision = typeof rawDecision === 'string'
+          ? rawDecision
+          : rawDecision && typeof rawDecision === 'object' && ('acceptWithExecpolicyAmendment' in rawDecision || 'applyNetworkPolicyAmendment' in rawDecision)
+            ? 'accept'
+            : ''
         return decision === 'accept' || decision === 'acceptForSession' ? 'allowed-once' : decision === 'cancel' ? 'cancelled' : 'rejected'
       },
       () => next(),

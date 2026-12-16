@@ -1,11 +1,12 @@
+import { fedrampHeaders } from './account-vault.js'
 import { readSubscriptionCredentials } from './subscription-credentials.js'
 import { loadModelCatalogCache, saveModelCatalogCache } from './model-catalog-cache.js'
-import { PACKAGE_VERSION, USER_AGENT } from './version.js'
+import { CODEX_CLIENT_VERSION, USER_AGENT } from './version.js'
 import { ultraCatalogPreset } from './ultra-effort.js'
 import { effectiveContextPercent } from './context-budget.js'
 import { authFailureMessage, isRestrictionFailureMessage } from './http-failure.js'
 
-export const CODEX_MODELS_URL = `https://chatgpt.com/backend-api/codex/models?client_version=${encodeURIComponent(PACKAGE_VERSION)}`
+export const CODEX_MODELS_URL = `https://chatgpt.com/backend-api/codex/models?client_version=${encodeURIComponent(CODEX_CLIENT_VERSION)}`
 
 const LEVELS = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']
 const DEFAULT_REFRESH_TIMEOUT_MS = 60_000
@@ -152,6 +153,10 @@ function visibleModel(value, displayNames, now) {
     ...(positiveInteger(value.max_context_window) === undefined ? {} : { maxContextWindow: value.max_context_window }),
     reasoning: supported.length > 0,
     supportsReasoningEffortUpdates: value.supports_reasoning_effort_updates === true,
+    ...(typeof value.supports_reasoning_summary_parameter === 'boolean' ? { supportsReasoningSummaryParameter: value.supports_reasoning_summary_parameter } : {}),
+    ...( ['auto', 'concise', 'detailed', 'none'].includes(value.default_reasoning_summary)
+      ? { defaultReasoningSummary: value.default_reasoning_summary }
+      : {} ),
     ...(ultra === undefined ? {} : { ultra }),
     ...(persistent === undefined ? {} : { persistent }),
     thinkingLevelMap,
@@ -241,9 +246,11 @@ function mergeModel(baseModels, remote) {
  * @returns {object} 可初始化、刷新、查询和清除的模型目录
  */
 export function createOfficialModelCatalog(options = {}) {
-  const nativeVersion = options.nativeVersion
-  const endpoint = nativeVersion === undefined ? CODEX_MODELS_URL
-    : `https://chatgpt.com/backend-api/codex/models?client_version=${encodeURIComponent(nativeVersion)}`
+  const resolveNativeVersion = () => {
+    const raw = typeof options.nativeVersion === 'function' ? options.nativeVersion() : options.nativeVersion
+    const clean = nonEmpty(raw)?.replace(/-.*$/u, '')
+    return clean !== undefined && /^\d+\.\d+\.\d+$/u.test(clean) ? clean : undefined
+  }
   const fetchCatalog = options.fetch ?? fetch
   const getNow = options.now ?? Date.now
   const schedule = options.setTimeout ?? setTimeout
@@ -373,9 +380,12 @@ export function createOfficialModelCatalog(options = {}) {
         initialized = true
       }
       const id = credentials.accountId
+      const nativeVersion = resolveNativeVersion()
+      const endpoint = nativeVersion === undefined ? CODEX_MODELS_URL
+        : `https://chatgpt.com/backend-api/codex/models?client_version=${encodeURIComponent(nativeVersion)}`
       const response = await fetchCatalog(endpoint, {
         method: 'GET', redirect: 'error', signal: requestSignal,
-        headers: { authorization: `Bearer ${credentials.access}`, 'chatgpt-account-id': id, accept: 'application/json', originator: nativeVersion === undefined ? 'pi' : 'codex_cli_rs', 'user-agent': USER_AGENT, ...(etag === undefined ? {} : { 'if-none-match': etag }) },
+        headers: { authorization: `Bearer ${credentials.access}`, 'chatgpt-account-id': id, ...fedrampHeaders(credentials.access), accept: 'application/json', originator: nativeVersion === undefined ? 'pi' : 'codex_cli_rs', 'user-agent': USER_AGENT, ...(etag === undefined ? {} : { 'if-none-match': etag }) },
       })
       if (!current(flight) || accountId !== id) return false
       if (response.status !== 304 && !response.ok) throw new Error(await authFailureMessage(response) ?? `Codex model catalog failed (HTTP ${response.status})`)

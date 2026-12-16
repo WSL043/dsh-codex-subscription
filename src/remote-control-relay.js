@@ -5,6 +5,7 @@
 
 import { createHash, randomUUID } from 'node:crypto'
 import { HttpsProxyAgent } from 'https-proxy-agent'
+import { fedrampHeaders } from './account-vault.js'
 import { diagnosticLog } from './diagnostic-log.js'
 import { resolveCodexOAuthProxy } from './oauth-network.js'
 import { phoneLog } from './remote-control-log.js'
@@ -136,7 +137,7 @@ export function createRemoteControlRelay(options) {
     return response.json()
   }
 
-  const accountHeaders = (access, accountId) => ({ authorization: `Bearer ${access}`, 'chatgpt-account-id': accountId, accept: 'application/json', 'user-agent': options.userAgent })
+  const accountHeaders = (access, accountId) => ({ authorization: `Bearer ${access}`, 'chatgpt-account-id': accountId, ...fedrampHeaders(access), accept: 'application/json', 'user-agent': options.userAgent })
 
   const updateEnrollment = async signal => {
     const { access, accountId } = await options.credentials(signal)
@@ -144,6 +145,7 @@ export function createRemoteControlRelay(options) {
     const headers = {
       authorization: `Bearer ${access}`,
       'chatgpt-account-id': accountId,
+      ...fedrampHeaders(access),
       'content-type': 'application/json',
       'user-agent': options.userAgent,
       'x-codex-installation-id': installation,
@@ -160,7 +162,9 @@ export function createRemoteControlRelay(options) {
       }
     }
     if (!next) {
-      next = await send(endpoints.enroll, { app_server_version: options.appServerVersion ?? options.userAgent.split('/').at(-1), arch: process.arch, installation_id: installation, name: options.hostName, os: process.platform })
+      const enrollOs = ({ win32: 'windows', darwin: 'macos' })[process.platform] ?? process.platform
+      const enrollArch = ({ x64: 'x86_64', arm64: 'aarch64' })[process.arch] ?? process.arch
+      next = await send(endpoints.enroll, { app_server_version: options.appServerVersion ?? options.userAgent.split('/').at(-1), arch: enrollArch, installation_id: installation, name: options.hostName, os: enrollOs })
       savedEnrollment = { accountKey, serverId: next.serverId, environmentId: next.environmentId }
       await options.saveEnrollment?.(savedEnrollment)
     }
@@ -271,8 +275,8 @@ export function createRemoteControlRelay(options) {
     const envelope = { client_id: clientId, message, seq_id: sequence, stream_id: streamId, type: 'server_message' }
     const encoded = JSON.stringify(envelope)
     const put = async text => {
-      if (isRequest) return new Promise((resolve, reject) => socket.send(text, error => error ? reject(error) : resolve()))
       remember(key, sequence, undefined, text)
+      if (isRequest) return new Promise((resolve, reject) => socket.send(text, error => error ? reject(error) : resolve()))
       if (socket?.readyState === 1) await new Promise(resolve => socket.send(text, () => resolve()))
     }
     if (Buffer.byteLength(encoded) <= MAX_SEGMENT_BYTES) return put(encoded)
@@ -293,7 +297,10 @@ export function createRemoteControlRelay(options) {
         stream_id: streamId,
         type: 'server_message_chunk',
       })
-      if (isRequest) await put(text)
+      if (isRequest) {
+        remember(key, sequence, segmentId, text)
+        await new Promise((resolve, reject) => socket.send(text, error => error ? reject(error) : resolve()))
+      }
       else { remember(key, sequence, segmentId, text); if (socket?.readyState === 1) await new Promise(resolve => socket.send(text, () => resolve())) }
     }
     phoneLog('chunked send completed', { clientId, bytes: bytes.byteLength, segments: chunks.length, sequence, ms: now() - started })
@@ -391,10 +398,14 @@ export function createRemoteControlRelay(options) {
       if (typeof envelope.stream_id === 'string' && Number.isInteger(envelope.seq_id)) acknowledge(`${envelope.client_id}\u0000${envelope.stream_id}`, envelope.seq_id, Number.isInteger(envelope.segment_id) ? envelope.segment_id : undefined)
     } else if (envelope.type === 'client_closed') closeClient(envelope.client_id, envelope.stream_id)
     else if (envelope.type === 'ping') {
-      const known = typeof envelope.stream_id === 'string' ? clients.get(`${envelope.client_id}\u0000${envelope.stream_id}`) : undefined
+      const streamId = envelope.stream_id ?? randomUUID()
+      const key = `${envelope.client_id}\u0000${streamId}`
+      const known = typeof envelope.stream_id === 'string' ? clients.get(key) : undefined
       if (known) known.lastActivity = now()
+      const sequence = sequences.get(key) ?? 1
+      sequences.set(key, sequence + 1)
       // "unknown" is how a phone learns its stream is gone and that it has to introduce itself again.
-      await sendEnvelope({ client_id: envelope.client_id, seq_id: envelope.seq_id ?? 0, status: known ? 'active' : 'unknown', stream_id: envelope.stream_id ?? randomUUID(), type: 'pong' })
+      await sendEnvelope({ client_id: envelope.client_id, seq_id: sequence, status: known ? 'active' : 'unknown', stream_id: streamId, type: 'pong' })
     }
     // The relay's position in this phone's messages, given back on the next connection so it resumes from there.
     if (typeof envelope.cursor === 'string' && envelope.cursor !== '') subscribeCursor = envelope.cursor
@@ -467,9 +478,34 @@ export function createRemoteControlRelay(options) {
       ws.on('unexpected-response', (request, response) => {
         stopBeat()
         const error = new RemoteControlError(response?.statusCode === 401 || response?.statusCode === 403 ? 'unauthorized' : 'socket', `Unexpected server response: ${response?.statusCode}`)
-        // The relay no longer knows this host id (404): the old enrollment is stale, take a new one.
-        if (response?.statusCode === 404) { enrolled = undefined; savedEnrollment = undefined }
         if (response?.statusCode === 429 || response?.statusCode >= 500) error.retryAfterMs = retryAfterMs(String(response.headers?.['retry-after'] ?? ''), now())
+        if (response?.statusCode === 404) {
+          enrolled = undefined
+          let body = ''
+          let settled = false
+          const finish404 = () => {
+            if (settled) return
+            settled = true
+            // Match upstream websocket.rs: only drop persisted enrollment when the backend explicitly
+            // reports "Remote app server not found" (or gives an empty mock 404), never on CDN HTML 404s.
+            let shouldDrop = body.trim() === ''
+            if (!shouldDrop) {
+              try { shouldDrop = JSON.parse(body)?.detail === 'Remote app server not found' } catch { shouldDrop = false }
+            }
+            if (shouldDrop) savedEnrollment = undefined
+            try { request?.destroy?.() } catch { /* the socket is already closing */ }
+            reject(error)
+          }
+          if (typeof response.on === 'function') {
+            const timer = setTimeout(finish404, 250)
+            timer.unref?.()
+            response.on('data', chunk => { if (body.length < 2048) body += String(chunk) })
+            response.on('end', () => { clearTimeout(timer); finish404() })
+            response.on('error', () => { clearTimeout(timer); finish404() })
+            return
+          }
+          savedEnrollment = undefined
+        }
         try { request?.destroy?.() } catch { /* the socket is already closing */ }
         reject(error)
       })

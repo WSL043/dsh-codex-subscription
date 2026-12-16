@@ -1,3 +1,4 @@
+import { fedrampHeaders } from './account-vault.js'
 import { readSubscriptionCredentials } from './subscription-credentials.js'
 import { randomUUID as nodeRandomUUID } from 'node:crypto'
 
@@ -53,7 +54,8 @@ function parseDetails(value, now) {
   const available = value.credits
     .filter(credit => record(credit)
       && typeof credit.id === 'string' && credit.id.length > 0 && credit.id.length <= 256
-      && typeof credit.status === 'string' && credit.status.toLowerCase() === 'available')
+      && typeof credit.status === 'string' && credit.status.toLowerCase() === 'available'
+      && (!credit.reset_type || ['rate_limit', 'codex_rate_limits'].includes(credit.reset_type)))
     .map(credit => {
       const expiresAt = expirationOf(credit.expires_at)
       return { credit, expiresAt }
@@ -137,6 +139,7 @@ export function createCodexResetCreditService(options) {
       headers: {
         authorization: `Bearer ${access}`,
         'chatgpt-account-id': accountId,
+        ...fedrampHeaders(access),
         accept: 'application/json',
         'cache-control': 'no-store',
         'user-agent': USER_AGENT,
@@ -266,6 +269,7 @@ export function createCodexResetCreditService(options) {
             headers: {
               authorization: `Bearer ${access}`,
               'chatgpt-account-id': accountId,
+              ...fedrampHeaders(access),
               accept: 'application/json',
               'content-type': 'application/json',
               'cache-control': 'no-store',

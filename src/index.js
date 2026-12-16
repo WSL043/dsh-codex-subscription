@@ -103,7 +103,7 @@ export { createSearchProviderSwitcher } from './plugin-web-wiring.js'
 export { createSubscriptionRpcHandler } from './subscription-rpc.js'
 
 const PROVIDER = 'openai-codex'
-const OAUTH_EXPIRY_SKEW_MS = 60_000
+const OAUTH_EXPIRY_SKEW_MS = 5 * 60_000
 const CREDENTIAL_REF = dshCredentials.credentialRef('OPENAI_CODEX_SUBSCRIPTION_OAUTH')
 const LEGACY_CREDENTIAL_REF = dshCredentials.credentialRef('WSL043_OPENAI_CODEX_OAUTH')
 const ACCOUNT_VAULT_KEY = dshCredentials.credentialKey('codex-subscription', 'accounts')
@@ -177,6 +177,7 @@ export function apply(ctx, config = {}) {
   })
   const subagentCatalog = createOfficialModelCatalog({
     subagent: true,
+    nativeVersion: () => inspectSubagentRuntime(undefined, subagentCli).version,
     getAuth: options => resolveAuth(options),
     readCredential: options => store.read(PROVIDER, options),
     baseModels: () => baseProvider.getModels(),
@@ -610,7 +611,7 @@ export function apply(ctx, config = {}) {
       classifyHangUp: createVoiceHangupClassifier({
         stream: request => ctx.llm.stream(request),
         provider: PROVIDER,
-        model: () => latestLuna() ?? (modelCatalog.getModels().some(model => model.id === 'gpt-5.4-mini') ? 'gpt-5.4-mini' : 'gpt-5.6-luna'),
+        model: () => latestLuna() ?? (modelCatalog.getModels().some(model => model.id === 'gpt-5.4-mini') ? 'gpt-5.4-mini' : 'gpt-6-luna'),
       }),
     },
   })

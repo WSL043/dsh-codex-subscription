@@ -1,3 +1,4 @@
+import { fedrampHeaders } from './account-vault.js'
 import { readSubscriptionCredentials, subscriptionCredentialReady } from './subscription-credentials.js'
 import { randomUUID } from 'node:crypto'
 import { setTimeout as wait } from 'node:timers/promises'
@@ -12,7 +13,7 @@ export const CODEX_SEARCH_PROVIDER_ID = 'codex-subscription'
 export const CODEX_AUTO_SEARCH_PROVIDER_ID = 'codex-subscription-auto'
 export const CODEX_SEARCH_URL = 'https://chatgpt.com/backend-api/codex/alpha/search'
 
-const DEFAULT_MODEL = 'gpt-5.6-luna'
+const DEFAULT_MODEL = 'gpt-6-luna'
 const MAX_OUTPUT_TOKENS = 4096
 const MAX_SOURCE_DATE = 64
 const RETRYABLE_STATUSES = new Set([500, 502, 503, 504])
@@ -31,7 +32,7 @@ const boundedDisplayText = (value, maximum) => {
 }
 
 function sourceOf(value) {
-  if (!record(value)) return undefined
+  if (!record(value) || value.type === 'error' || value.title === 'Internal Error') return undefined
   const url = nonEmpty(value.url)
   if (url === undefined) return undefined
   let parsed
@@ -54,12 +55,15 @@ function sourceOf(value) {
 }
 
 function parseSearchResponse(value) {
-  if (!record(value) || !Array.isArray(value.results)) {
+  const results = record(value) && value.results == null && typeof value.output === 'string'
+    ? []
+    : value?.results
+  if (!record(value) || !Array.isArray(results)) {
     throw new Error('Codex returned a malformed search response')
   }
   const seen = new Set()
   const sources = []
-  for (const result of value.results ?? []) {
+  for (const result of results) {
     const source = sourceOf(result)
     if (source === undefined || seen.has(source.url)) continue
     seen.add(source.url)
@@ -98,6 +102,7 @@ export function createCodexSearchProvider(options) {
           headers: {
             authorization: `Bearer ${access}`,
             'chatgpt-account-id': accountId,
+            ...fedrampHeaders(access),
             accept: 'application/json',
             'content-type': 'application/json',
             originator: 'pi',
@@ -113,7 +118,8 @@ export function createCodexSearchProvider(options) {
             },
             settings: {
               allowed_callers: ['direct'],
-              external_web_access: preferences.searchMode === 'live',
+              external_web_access: preferences.searchMode === 'indexed' ? 'indexed' : preferences.searchMode === 'live',
+              ...(preferences.searchDomains.length > 0 ? { filters: { allowed_domains: preferences.searchDomains } } : {}),
             },
             max_output_tokens: MAX_OUTPUT_TOKENS,
           }),

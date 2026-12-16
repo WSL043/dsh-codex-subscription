@@ -1,3 +1,4 @@
+import { fedrampHeaders } from './account-vault.js'
 import { readSubscriptionCredentials } from './subscription-credentials.js'
 import { USER_AGENT } from './version.js'
 import { creditExpiry } from './credit-expiry.js'
@@ -86,9 +87,9 @@ function creditsOf(value, planType) {
 
 // The weekly "ChatPass" windows share the rate-limit window shape. They are kept out of rateLimits so
 // quota warnings, retries and the sidebar keep meaning Codex/Work usage only.
-function chatPassOf(value) {
+function chatPassOf(value, nowSeconds) {
   if (!record(value) || !Array.isArray(value.windows)) return undefined
-  const windows = value.windows.map(windowOf).filter(Boolean)
+  const windows = value.windows.map(window => windowOf(window, nowSeconds)).filter(Boolean)
   return windows.length === 0 ? undefined : { windows }
 }
 
@@ -133,7 +134,9 @@ function resetCreditsOf(value) {
     throw new Error('Codex returned malformed reset credit details')
   }
   const available = (value.credits ?? [])
-    .filter(credit => record(credit) && credit.status?.toLowerCase?.() === 'available')
+    .filter(credit => record(credit)
+      && credit.status?.toLowerCase?.() === 'available'
+      && (!credit.reset_type || ['rate_limit', 'codex_rate_limits'].includes(credit.reset_type)))
     .map(credit => {
       const name = typeof credit.title === 'string' && credit.title.trim().length > 0
         ? credit.title.trim().slice(0, 120)
@@ -188,7 +191,7 @@ export function parseCodexUsage(value, nowMs = Date.now()) {
   const ordinaryUsageAllowed = record(value.rate_limit) && typeof value.rate_limit.allowed === 'boolean'
     ? value.rate_limit.allowed
     : undefined
-  const chatPass = chatPassOf(value.chatpass)
+  const chatPass = chatPassOf(value.chatpass, nowSeconds)
   const credits = creditsOf(value.credits, typeof value.plan_type === 'string' ? value.plan_type : undefined)
   const individualLimit = individualOf(value.spend_control)
   const spendControlReached = spendControlReachedOf(value.spend_control)
@@ -260,6 +263,7 @@ export function createCodexUsageReader(options) {
       headers: {
         authorization: `Bearer ${access}`,
         'chatgpt-account-id': accountId,
+        ...fedrampHeaders(access),
         accept: 'application/json',
         'cache-control': 'no-store',
         'user-agent': USER_AGENT,

@@ -3,6 +3,7 @@
 // transcripts and the requests the voice model hands to the agent, runs them as DSH turns, and
 // sends the agent's answers back for the voice to speak.
 // api.openai.com is where the side channel of a ChatGPT-created call answers; realtime.chatgpt.com is kept as the fallback.
+import { fedrampHeaders } from './account-vault.js'
 import { HttpsProxyAgent } from 'https-proxy-agent'
 import { createVoiceQuestions } from './voice-questions.js'
 import { VOICE_TRANSCRIPT_LIMIT } from './voice-transcript-recovery.js'
@@ -118,23 +119,36 @@ function readEvent(value) {
  * Ask the ChatGPT backend for a voice call: the browser's WebRTC offer goes in with the session settings, the answer
  * comes back as plain SDP and the call id in the Location header. The same request the phone makes for its own call.
  */
+const REALTIME_CALL_ID = /^(?:rtc_[A-Za-z0-9_-]{8,80}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/iu
+
 export async function createVoiceCall({ fetch, credentials, userAgent, sdp, session, base = 'https://chatgpt.com/backend-api', threadId, signal }) {
   signal?.throwIfAborted()
   const { access, accountId } = await credentials(signal)
-  const response = await fetch(`${base}/wham/realtime/calls?intent=quicksilver&architecture=avas`, {
+  const resolvedThreadId = threadId ?? crypto.randomUUID()
+  const voiceSessionId = crypto.randomUUID()
+  const init = {
     method: 'POST',
     headers: {
-      authorization: `Bearer ${access}`, 'chatgpt-account-id': accountId, 'content-type': 'application/json', accept: 'application/sdp, application/json',
-      'openai-alpha': 'quicksilver=v2', 'session-id': crypto.randomUUID(), 'thread-id': threadId ?? crypto.randomUUID(), 'user-agent': userAgent,
+      authorization: `Bearer ${access}`, 'chatgpt-account-id': accountId, ...fedrampHeaders(access),
+      'content-type': 'application/json', accept: 'application/sdp, application/json',
+      'openai-alpha': 'quicksilver=v2', originator: 'pi',
+      'session-id': voiceSessionId, 'voice-session-id': voiceSessionId,
+      'thread-id': resolvedThreadId, 'x-session-id': resolvedThreadId,
+      'user-agent': userAgent,
     },
     body: JSON.stringify({ sdp, session }),
     signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(20_000)]) : AbortSignal.timeout(20_000),
-  })
+  }
+  let response = await fetch(`${base}/codex/realtime/calls?intent=quicksilver&architecture=avas`, init)
+  if (response.status === 404) {
+    try { await response.body?.cancel() } catch {}
+    response = await fetch(`${base}/wham/realtime/calls?intent=quicksilver&architecture=avas`, init)
+  }
   const answer = await response.text()
   // A guess, not a documented signal: a refused account may just need two-step verification switched on.
   if (!response.ok) throw new Error(`the voice backend refused the call (HTTP ${response.status}): ${answer.slice(0, 200)}${response.status === 403 ? ' (if your ChatGPT account has no two-step verification, turn it on in ChatGPT security settings and try again)' : ''}`)
   const callId = String(response.headers?.get?.('location') ?? '').replace(/[?#].*$/u, '').split('/').filter(Boolean).at(-1)
-  if (!/^rtc_[A-Za-z0-9_-]{8,80}$/u.test(callId ?? '')) throw new Error('the voice backend returned no call id')
+  if (!REALTIME_CALL_ID.test(callId ?? '')) throw new Error('the voice backend returned no call id')
   if (!answer.startsWith('v=0')) throw new Error('the voice backend returned no session description')
   return { callId, answer }
 }
@@ -294,7 +308,9 @@ export function createRealtimeVoice(options) {
     session.stopDelivery?.()
     session.questions?.close()
     flushTail(threadId, session)
-    try { session.ws.send(JSON.stringify(outbound.close())) } catch { /* already closed */ }
+    if (session.desktop || reason === 'requested' || reason === 'spoken-hangup') {
+      try { session.ws.send(JSON.stringify(outbound.close())) } catch { /* already closed */ }
+    }
     try { session.ws.close() } catch { /* already closed */ }
     announceClosed(threadId, session, reason)
     return true

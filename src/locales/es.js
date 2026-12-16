@@ -433,6 +433,7 @@ export default {
   "pickerModelsHint": "Solo controla la lista de modelos del cuadro de mensaje. Los modelos seleccionados y las solicitudes siguen funcionando. Los modelos nuevos aparecen de forma predeterminada.",
   "searchMode": "Modo de búsqueda de la suscripción",
   "searchMode_live": "En vivo",
+  "searchMode_indexed": "Indexado",
   "searchMode_cached": "En caché (experimental)",
   "searchMode_disabled": "Desactivado",
   "searchModeHint": "Solo se aplica a la búsqueda de la suscripción de Codex. El modo en caché solicita resultados indexados; la compatibilidad de la cuenta debe confirmarse mediante una solicitud real. Los errores no cambian de proveedor.",
