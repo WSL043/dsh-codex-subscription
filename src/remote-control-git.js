@@ -20,16 +20,29 @@ const EXACT = [['branch', '--show-current'], ['remote'], ['remote', '-v'], ['sym
 const FORBIDDEN = /^(?:-o$|--output(?:=|$)|--ext-diff|--textconv|--exec|--upload-pack|--receive-pack|--git-dir|--work-tree|--namespace|--super-prefix|--open-files-in-pager|-O|--paginate|-c$|-C$|--config)/u
 const TEXTUAL = new Set(['diff', 'show', 'log', 'blame', 'diff-tree', 'diff-files', 'diff-index'])
 
+const MOBILE_HOME_SCRIPT = '(Resolve-Path -LiteralPath $HOME).Path'
+const DESKTOP_WINDOWS_HOME_SCRIPT = '[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); @{ homeDirectory = $env:USERPROFILE; localAppData = $env:LOCALAPPDATA } | ConvertTo-Json -Compress'
+const DESKTOP_UNIX_HOME_COMMAND = ['/bin/sh', '-c', 'printf "%s" "$HOME"']
+
 /**
- * The phone's folder picker first asks the host for its home folder with one fixed PowerShell line. Nothing is run for it:
- * when the request is exactly that line, the answer is this machine's home folder.
+ * The mobile folder picker and Codex Desktop's remote workspace reader ask the host for its home folder
+ * with fixed one-line probes. Nothing is spawned for them: when the request matches one of those exact
+ * probes, the answer is built in memory from this machine's home directory.
  */
-export function homeFolderAnswer(command, home = homedir()) {
-  if (!Array.isArray(command) || command.length !== 5 || command.some(part => typeof part !== 'string')) return undefined
+export function homeFolderAnswer(command, home = homedir(), localAppData = process.env.LOCALAPPDATA) {
+  if (!Array.isArray(command) || command.some(part => typeof part !== 'string')) return undefined
+  if (command.length === 3 && DESKTOP_UNIX_HOME_COMMAND.every((part, index) => command[index] === part)) {
+    return { exitCode: 0, stdout: home, stderr: '' }
+  }
+  if (command.length !== 5) return undefined
   const [exe, ...flags] = command
   if (!/^(?:powershell|pwsh)(?:\.exe)?$/iu.test(basename(exe))) return undefined
-  if (JSON.stringify(flags) !== JSON.stringify(['-NoProfile', '-NonInteractive', '-Command', '(Resolve-Path -LiteralPath $HOME).Path'])) return undefined
-  return { exitCode: 0, stdout: `${home}\r\n`, stderr: '' }
+  if (flags[0] !== '-NoProfile' || flags[1] !== '-NonInteractive' || flags[2] !== '-Command') return undefined
+  if (flags[3] === MOBILE_HOME_SCRIPT) return { exitCode: 0, stdout: `${home}\r\n`, stderr: '' }
+  if (flags[3] === DESKTOP_WINDOWS_HOME_SCRIPT) {
+    return { exitCode: 0, stdout: `${JSON.stringify({ homeDirectory: home, localAppData: localAppData ?? null })}\r\n`, stderr: '' }
+  }
+  return undefined
 }
 
 /** The argv to run for a phone request, or a reason it is refused. */

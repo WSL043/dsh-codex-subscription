@@ -50,11 +50,31 @@ test('real git reports a change in a throwaway repository', async t => {
 
 test('the folder picker\'s home probe is answered without running anything, and nothing else is', () => {
   const probe = ['powershell.exe', '-NoProfile', '-NonInteractive', '-Command', '(Resolve-Path -LiteralPath $HOME).Path']
+  const desktopWinProbe = [
+    'powershell.exe',
+    '-NoProfile',
+    '-NonInteractive',
+    '-Command',
+    '[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); @{ homeDirectory = $env:USERPROFILE; localAppData = $env:LOCALAPPDATA } | ConvertTo-Json -Compress',
+  ]
+  const desktopUnixProbe = ['/bin/sh', '-c', 'printf "%s" "$HOME"']
   assert.deepEqual(homeFolderAnswer(probe, 'C:/Users/me'), { exitCode: 0, stdout: 'C:/Users/me' + String.fromCharCode(13, 10), stderr: '' })
   assert.ok(homeFolderAnswer(['pwsh', ...probe.slice(1)], 'C:/Users/me'))
+  assert.deepEqual(
+    homeFolderAnswer(desktopWinProbe, 'C:\\Users\\me', 'C:\\Users\\me\\AppData\\Local'),
+    {
+      exitCode: 0,
+      stdout: JSON.stringify({ homeDirectory: 'C:\\Users\\me', localAppData: 'C:\\Users\\me\\AppData\\Local' }) + '\r\n',
+      stderr: '',
+    },
+  )
+  assert.deepEqual(homeFolderAnswer(desktopUnixProbe, '/home/me'), { exitCode: 0, stdout: '/home/me', stderr: '' })
   for (const other of [
     [...probe.slice(0, 4), 'Remove-Item C:/x'],
     [...probe.slice(0, 4), '(Resolve-Path -LiteralPath $HOME).Path; calc'],
+    [...desktopWinProbe.slice(0, 4), `${desktopWinProbe[4]}; calc`],
+    ['/bin/sh', '-c', 'printf "%s" "$HOME"; id'],
+    ['/bin/bash', '-c', 'printf "%s" "$HOME"'],
     ['cmd.exe', ...probe.slice(1)],
     [...probe, 'extra'],
     probe.slice(0, 4),

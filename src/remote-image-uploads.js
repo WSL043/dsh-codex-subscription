@@ -52,31 +52,48 @@ export function createRemoteImageUploads() {
     if (!entry) throw invalidParams('The phone image upload is missing or expired. Attach it again.')
     return entry
   }
+  const writeBytes = (notify, { path, data } = {}) => {
+    const key = keyOf(notify, path)
+    if (!key) throw invalidParams('An absolute image upload path is required')
+    if (!Buffer.isBuffer(data) || data.length === 0 || data.length > MAX_IMAGE_BYTES) {
+      throw invalidParams('Invalid phone image encoding or size')
+    }
+    const mediaType = mediaTypeOf(data)
+    if (!mediaType) throw invalidParams('The phone image must be PNG, JPEG, GIF or WebP')
+    prune()
+    const previous = uploads.get(key)
+    if ((!previous && uploads.size >= MAX_STAGED_IMAGES) || totalBytes - (previous?.data.length ?? 0) + data.length > MAX_STAGED_BYTES) {
+      throw invalidParams('Too many images are waiting for upload. Try again after the previous uploads expire.')
+    }
+    discard(key)
+    const createdAt = Date.now()
+    uploads.set(key, { data, mediaType, createdAt, expiresAt: createdAt + UPLOAD_TTL_MS })
+    totalBytes += data.length
+    timer ??= setInterval(prune, 30_000).unref()
+    return {}
+  }
   return {
+    canStage(notify, path) { return Boolean(keyOf(notify, path)) },
+    has(notify, path) { return Boolean(get(notify, path)) },
+    writeBytes,
     write(notify, { path, dataBase64 } = {}) {
-      const key = keyOf(notify, path)
-      if (!key) throw invalidParams('An absolute image upload path is required')
+      if (!keyOf(notify, path)) throw invalidParams('An absolute image upload path is required')
       if (typeof dataBase64 !== 'string' || !dataBase64 || dataBase64.length > Math.ceil(MAX_IMAGE_BYTES / 3) * 4
         || dataBase64.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/u.test(dataBase64)) {
         throw invalidParams('The phone image must contain valid base64 and be at most 20 MiB')
       }
       const data = Buffer.from(dataBase64, 'base64')
       if (data.toString('base64') !== dataBase64 || data.length > MAX_IMAGE_BYTES) throw invalidParams('Invalid phone image encoding or size')
-      const mediaType = mediaTypeOf(data)
-      if (!mediaType) throw invalidParams('The phone image must be PNG, JPEG, GIF or WebP')
+      return writeBytes(notify, { path, data })
+    },
+    readBytes(notify, path) { return requireImage(notify, path).data },
+    read(notify, path) { return { dataBase64: requireImage(notify, path).data.toString('base64') } },
+    remove(notify, path) {
       prune()
-      const previous = uploads.get(key)
-      if ((!previous && uploads.size >= MAX_STAGED_IMAGES) || totalBytes - (previous?.data.length ?? 0) + data.length > MAX_STAGED_BYTES) {
-        throw invalidParams('Too many images are waiting for upload. Try again after the previous uploads expire.')
-      }
-      discard(key)
-      const createdAt = Date.now()
-      uploads.set(key, { data, mediaType, createdAt, expiresAt: createdAt + UPLOAD_TTL_MS })
-      totalBytes += data.length
-      timer ??= setInterval(prune, 30_000).unref()
+      const key = keyOf(notify, path)
+      if (key) discard(key)
       return {}
     },
-    read(notify, path) { return { dataBase64: requireImage(notify, path).data.toString('base64') } },
     image(notify, path) {
       const { data, mediaType } = requireImage(notify, path)
       return { type: 'image', url: `data:${mediaType};base64,${data.toString('base64')}` }

@@ -218,9 +218,9 @@ The root conversation is encouraged to continue, verify and improve in-scope wor
 
 <a id="phone"></a>
 
-### Phone remote control (Beta)
+### Phone and Codex Desktop remote control (Beta)
 
-Turn it on under **Settings → Codex → Phone & more → Phone remote control**. Click **Show pairing code**, then scan the QR code or enter the manual code in Codex in the ChatGPT mobile app. After pairing, select this computer in the app. Settings show paired devices and active connections separately. The pairing code disappears after use.
+Turn it on under **Settings → Codex → Phone & more → Phone remote control**. Click **Show pairing code**, then scan the QR code or enter the manual code in Codex in the ChatGPT mobile app, or enter the pairing code in Codex Desktop under **Settings → Connections → Control other devices**. After pairing, select this computer in the client. Settings show paired devices and active connections separately. The pairing code disappears after use.
 
 To reconnect an already paired phone, open Codex in the ChatGPT app and select this computer.
 

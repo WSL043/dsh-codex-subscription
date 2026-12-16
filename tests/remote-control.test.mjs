@@ -1059,3 +1059,219 @@ test('temporary speed does not fall back to changing sticky preferences when tem
     await new Promise(resolve => setImmediate(resolve))
   }
 })
+
+// Minimal valid 1x1 PNG header + IHDR + IEND for staged attachment verification.
+const VALID_PNG_BYTES = Buffer.from(
+  '89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000a49444154789c6360000000020001e221bc330000000049454e44ae426082',
+  'hex',
+)
+
+test('Codex Desktop remote-control AppServerConnection handshake, process/spawn probes, staged uploads and catalog RPCs work without exporting tokens (Issue #299)', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'rc-desktop-'))
+  try {
+    const archived = []
+    const prompts = []
+    const made = fakeControl()
+    made.session.meta = { createdAt: 1_700_000_000_000, cwd: root }
+    let releaseTurn
+    const bridge = createDshRemoteControl({
+      controller: () => ({
+        resolveAgent: async id => ({
+          agent: {
+            session: { ...made.session, id },
+            options: { provider: 'openai-codex', model: 'gpt-6' },
+            whenIdle: () => new Promise(resolve => { releaseTurn = resolve }),
+          },
+        }),
+        list: async () => ({ items: [{ sessionId: 's1', updatedAt: 1_700_000_100_000, blank: false, cwd: root, running: false }] }),
+        modelCatalog: async () => ({
+          default: { provider: 'openai-codex', model: 'gpt-6' },
+          groups: [{ id: 'openai-codex', name: 'Codex', models: [{ id: 'gpt-6', name: 'GPT-6' }] }],
+        }),
+        selectModel: async () => {},
+        prompt: async req => { prompts.push(req); return { accepted: true } },
+        create: async () => ({ sessionId: 's1' }),
+        cancel: () => {},
+      }),
+      workspaces: () => ({
+        archivedSessionIds: archived,
+        list: () => [{ id: 'w1', path: root, title: 'Repo', sessionIds: ['s1'], createdAt: 1_700_000_000_000, updatedAt: 1_700_000_100_000 }],
+        archiveSession: async id => { archived.push(id) },
+        unarchiveSession: async () => {},
+      }),
+      usage: () => ({ read: async () => ({ planType: 'plus', rateLimits: [] }) }),
+      userAgent: 'dsh/test',
+    })
+    const host = createRemoteControlHost({ methods: bridge.methods })
+    const sent = []
+    const connection = host.serve({
+      id: 'desktop-stream',
+      clientId: 'desktop-client-1',
+      send: async msg => { sent.push(msg) },
+      close() {},
+    })
+    const rpc = async (id, method, params) => {
+      connection.receive({ id, method, params })
+      for (let i = 0; i < 40; i += 1) {
+        const hit = sent.find(entry => entry.id === id)
+        if (hit) return hit
+        await wait(5)
+      }
+      assert.fail(`timed out waiting for ${method} (${id})`)
+    }
+
+    // 1. Exact Codex Desktop post-initialize handshake (Issue #299)
+    const initRes = await rpc('__codex_initialize__', 'initialize', {
+      clientInfo: { name: 'codex_vscode', title: 'Codex Desktop', version: '26.1212.42035' },
+      capabilities: { experimentalApi: true },
+    })
+    assert.ok(initRes.result.codexHome)
+    connection.receive({ method: 'initialized' })
+
+    const authNoTok = await rpc('desktop-auth:1', 'getAuthStatus', { includeToken: false, refreshToken: false })
+    assert.deepEqual(authNoTok.result, { authMethod: 'chatgpt', authToken: null, requiresOpenaiAuth: false })
+    const authWithTok = await rpc('desktop-auth:2', 'getAuthStatus', { includeToken: true, refreshToken: true })
+    assert.deepEqual(authWithTok.result, { authMethod: 'chatgpt', authToken: null, requiresOpenaiAuth: false }, 'host OAuth tokens must never be exported')
+    assert.deepEqual((await rpc('ping:1', 'ping', {})).result, {})
+
+    // 2. Codex Desktop workspaceRoot.read() via process/spawn (Unix & Windows probes)
+    const unixSpawnIdx = sent.length
+    const unixSpawn = await rpc('process/spawn:unix', 'process/spawn', {
+      processHandle: 'process:unix-home',
+      command: ['/bin/sh', '-c', 'printf "%s" "$HOME"'],
+      cwd: '/',
+      streamStdoutStderr: true,
+      streamStdin: true,
+    })
+    assert.deepEqual(unixSpawn.result, {})
+    await wait(25)
+    const unixFrames = sent.slice(unixSpawnIdx)
+    const respOrder = unixFrames.findIndex(frame => frame.id === 'process/spawn:unix')
+    const deltaOrder = unixFrames.findIndex(frame => frame.method === 'process/outputDelta' && frame.params?.processHandle === 'process:unix-home')
+    const exitOrder = unixFrames.findIndex(frame => frame.method === 'process/exited' && frame.params?.processHandle === 'process:unix-home')
+    assert.ok(respOrder >= 0 && respOrder < deltaOrder && deltaOrder < exitOrder, 'process/spawn reply precedes outputDelta and exited')
+    assert.ok(Buffer.from(unixFrames[deltaOrder].params.deltaBase64, 'base64').toString('utf8').length > 0)
+    assert.deepEqual(unixFrames[exitOrder].params, {
+      processHandle: 'process:unix-home',
+      exitCode: 0,
+      stdout: '',
+      stdoutCapReached: false,
+      stderr: '',
+      stderrCapReached: false,
+    })
+
+    const winSpawn = await rpc('process/spawn:win', 'process/spawn', {
+      processHandle: 'process:win-home',
+      command: [
+        'powershell.exe',
+        '-NoProfile',
+        '-NonInteractive',
+        '-Command',
+        '[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); @{ homeDirectory = $env:USERPROFILE; localAppData = $env:LOCALAPPDATA } | ConvertTo-Json -Compress',
+      ],
+      cwd: 'C:\\',
+      streamStdoutStderr: true,
+      streamStdin: true,
+    })
+    assert.deepEqual(winSpawn.result, {})
+    await wait(25)
+    const winDelta = sent.find(frame => frame.method === 'process/outputDelta' && frame.params?.processHandle === 'process:win-home')
+    const parsedWinHome = JSON.parse(Buffer.from(winDelta.params.deltaBase64, 'base64').toString('utf8').trim())
+    assert.equal(typeof parsedWinHome.homeDirectory, 'string')
+
+    // Arbitrary shell commands via process/spawn remain strictly refused
+    const refused = await rpc('process/spawn:evil', 'process/spawn', {
+      processHandle: 'process:evil',
+      command: ['/bin/sh', '-c', 'whoami'],
+      cwd: root,
+      streamStdoutStderr: true,
+    })
+    assert.equal(refused.error.code, -32600)
+
+    // 3. Unix Desktop >= 64 KiB staged image upload via process/spawn + process/writeStdin + cat read + fs/remove
+    const stagedPath = '/tmp/codex/attachments/desktop-shot.png'
+    await rpc('process/spawn:upload', 'process/spawn', {
+      processHandle: 'process:upload-1',
+      command: ['/bin/sh', '-c', 'exec cat > "$1"', 'sh', stagedPath],
+      cwd: '/',
+      streamStdoutStderr: true,
+      streamStdin: true,
+    })
+    await rpc('process/writeStdin:1', 'process/writeStdin', {
+      processHandle: 'process:upload-1',
+      deltaBase64: VALID_PNG_BYTES.toString('base64'),
+      closeStdin: true,
+    })
+    await wait(25)
+    const uploadExit = sent.find(frame => frame.method === 'process/exited' && frame.params?.processHandle === 'process:upload-1')
+    assert.equal(uploadExit.params.exitCode, 0)
+
+    await rpc('process/spawn:cat', 'process/spawn', {
+      processHandle: 'process:cat-1',
+      command: ['cat', stagedPath],
+      cwd: '/',
+      streamStdoutStderr: true,
+    })
+    await wait(25)
+    const catDelta = sent.find(frame => frame.method === 'process/outputDelta' && frame.params?.processHandle === 'process:cat-1')
+    assert.deepEqual(Buffer.from(catDelta.params.deltaBase64, 'base64'), VALID_PNG_BYTES)
+    const refusedCat = await rpc('process/spawn:cat-etc', 'process/spawn', {
+      processHandle: 'process:cat-etc',
+      command: ['cat', '/etc/passwd'],
+      cwd: '/',
+    })
+    assert.equal(refusedCat.error.code, -32600)
+
+    // 4. Desktop catalog, watch, config, queue update, goal, metadata & delete RPCs
+    assert.deepEqual((await rpc('mcp:1', 'mcpServerStatus/list', {})).result, { data: [], nextCursor: null })
+    assert.deepEqual((await rpc('mcp:2', 'mcpServer/event/stream/stop', { subscriptionId: '00000000-0000-0000-0000-000000000000' })).result, {})
+    assert.deepEqual((await rpc('app:1', 'app/list', {})).result, { data: [], nextCursor: null })
+    assert.deepEqual((await rpc('app:2', 'app/installed', {})).result, { apps: [] })
+    assert.deepEqual((await rpc('app:3', 'app/read', { appIds: ['gh', 'gh'] })).result, { apps: [], missingAppIds: ['gh'] })
+    assert.deepEqual((await rpc('plug:1', 'plugin/list', {})).result, { marketplaces: [], marketplaceLoadErrors: [], featuredPluginIds: [] })
+    assert.equal((await rpc('hooks:1', 'hooks/list', { cwds: [root] })).result.data[0].cwd, root)
+    assert.equal((await rpc('env:1', 'environment/info', {})).result.cwd, root)
+    assert.equal((await rpc('prov:1', 'modelProvider/list', {})).result.defaultProviderId, 'dsh')
+    assert.equal((await rpc('cfg:1', 'config/value/write', { keyPath: 'model_reasoning_effort', value: 'high', mergeStrategy: 'replace' })).result.status, 'ok')
+    assert.equal((await rpc('watch:1', 'fs/watch', { watchId: 'w-1', path: root })).result.path, root)
+    assert.deepEqual((await rpc('watch:2', 'fs/unwatch', { watchId: 'w-1' })).result, {})
+    assert.equal((await rpc('meta:1', 'thread/metadata/update', { threadId: 's1', gitInfo: { branch: 'main' } })).result.thread.id, 's1')
+
+    // Start a turn using the Unix-staged localImage, then queue and update a follow-up submission
+    const turnStarted = await rpc('turn:1', 'turn/start', {
+      threadId: 's1',
+      input: [{ type: 'text', text: 'check screenshot', text_elements: [] }, { type: 'localImage', path: stagedPath }],
+    })
+    assert.ok(turnStarted.result.turn.id)
+    assert.equal(prompts[0].content[1].mediaType, 'image/png')
+
+    const queued = (await rpc('q:add', 'thread/queue/add', {
+      threadId: 's1',
+      clientUserMessageId: 'c-msg-1',
+      input: [{ type: 'text', text: 'draft 1', text_elements: [] }],
+    })).result.queuedSubmission
+    const updatedQueue = (await rpc('q:upd', 'thread/queue/update', {
+      threadId: 's1',
+      queuedSubmissionId: queued.id,
+      input: [{ type: 'text', text: 'draft 2 edited', text_elements: [] }],
+    })).result.queuedSubmission
+    assert.equal(updatedQueue.id, queued.id)
+    assert.equal(updatedQueue.input[0].text, 'draft 2 edited')
+    await rpc('q:del', 'thread/queue/delete', { threadId: 's1', queuedSubmissionId: queued.id })
+
+    assert.deepEqual((await rpc('rm:1', 'fs/remove', { path: stagedPath })).result, {})
+    assert.equal((await rpc('read:gone', 'fs/readFile', { path: stagedPath })).error.code, -32602)
+
+    const goalSet = (await rpc('goal:1', 'thread/goal/set', { threadId: 's1', objective: 'Ship v3.4.0' })).result.goal
+    assert.equal(goalSet.objective, 'Ship v3.4.0')
+    assert.equal((await rpc('goal:2', 'thread/goal/get', { threadId: 's1' })).result.goal.objective, 'Ship v3.4.0')
+    assert.equal((await rpc('goal:3', 'thread/goal/clear', { threadId: 's1' })).result.cleared, true)
+
+    releaseTurn?.()
+    await wait(25)
+    assert.deepEqual((await rpc('del:1', 'thread/delete', { threadId: 's1' })).result, {})
+    assert.deepEqual(archived, ['s1'])
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})

@@ -27,7 +27,7 @@ const MAX_SEEN = 128
 // Called constantly by the phone and never interesting when debugging.
 // What the host sends the phone is traced by name only, and the streaming kinds not at all.
 const STREAMING = /delta$|outputDelta|tokenUsage|summaryPartAdded/u
-const QUIET = new Set(['command/exec', 'fs/writeFile', 'fs/readFile', 'thread/attachment/list', 'thread/list', 'thread/queue/list', 'threadSection/list', 'config/read', 'configRequirements/read'])
+const QUIET = new Set(['command/exec', 'process/spawn', 'process/writeStdin', 'fs/writeFile', 'fs/readFile', 'fs/watch', 'fs/unwatch', 'ping', 'thread/attachment/list', 'thread/list', 'thread/queue/list', 'threadSection/list', 'config/read', 'configRequirements/read'])
 
 export class RpcError extends Error {
   constructor(code, message) {
