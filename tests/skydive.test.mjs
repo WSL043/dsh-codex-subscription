@@ -227,7 +227,7 @@ test('real child-process boundary preserves literal argv, cleans ephemeral scrat
   assert.deepEqual((await readdir(cacheDir)).filter(name => name.startsWith('task-')), [])
 })
 
-test('native macOS Swift helper compiles cleanly and passes Security + Vision OCR self-test', { skip: process.platform !== 'darwin' }, async t => {
+test('native macOS Swift helper compiles cleanly and passes Security, Vision OCR, APFS flock race, O_NOFOLLOW, and stdin-EOF kernel tests', { skip: process.platform !== 'darwin' }, async t => {
   const root = await makeTempDir(t, 'skydive-swiftc-')
   const realSource = fileURLToPath(new URL('../native/macos-skydive-helper.swift', import.meta.url))
   const builder = createSkydiveHelperBuilder({
@@ -235,16 +235,207 @@ test('native macOS Swift helper compiles cleanly and passes Security + Vision OC
     cacheRoot: join(root, 'native-cache'),
     home: root,
   })
-  const { binaryPath } = await builder()
+  const { binaryPath, cacheDir } = await builder()
   const { execFile } = await import('node:child_process')
   const { promisify } = await import('node:util')
   const run = promisify(execFile)
+
+  // 1. Version & built-in Security.framework + multi-language Vision.framework OCR self-test
   const versionOut = JSON.parse((await run(binaryPath, ['--version'])).stdout)
   assert.equal(versionOut.protocol, 1)
   const selfTestOut = JSON.parse((await run(binaryPath, ['--self-test'])).stdout)
   assert.equal(selfTestOut.self_test, 'ok')
   assert.equal(selfTestOut.requirement, true)
+  assert.equal(selfTestOut.apple_guest_verified, true)
+  assert.equal(selfTestOut.non_openai_rejected, true)
   assert.equal(selfTestOut.ocr, '383')
+  assert.equal(selfTestOut.ocr_cases, 4)
+
+  // 2. Real APFS /var -> /private/var symlinked cache root canonicalization
+  const rawVarDir = join('/var/tmp', `dsh-skydive-var-${Date.now()}-${Math.random().toString(36).slice(2)}`)
+  t.after(() => rm(rawVarDir, { recursive: true, force: true }).catch(() => {}))
+  const varBuilder = createSkydiveHelperBuilder({
+    sourcePath: realSource,
+    cacheRoot: rawVarDir,
+    home: root,
+  })
+  const varResolved = await varBuilder()
+  assert.match(varResolved.cacheDir, /^\/private\/var\/tmp\//u)
+
+  // 3. Real APFS scratch permission poisoning (0755) & symlink swap & O_NOFOLLOW lock symlink rejection
+  const badPermScratch = join(root, 'bad-perm-scratch')
+  await mkdir(badPermScratch, { mode: 0o755 })
+  await chmod(badPermScratch, 0o755)
+  await assert.rejects(
+    run(binaryPath, ['--self-test-lock', '10'], {
+      env: { PATH: '/usr/bin:/bin', SKYDIVE_HELPER_SCRATCH: badPermScratch },
+    }),
+    err => /0700 permissions/.test(err.stdout),
+  )
+
+  const goodScratch = join(root, 'good-scratch')
+  await mkdir(goodScratch, { mode: 0o700 })
+  await chmod(goodScratch, 0o700)
+  const symlinkScratch = join(root, 'symlink-scratch')
+  await symlink(goodScratch, symlinkScratch)
+  await assert.rejects(
+    run(binaryPath, ['--self-test-lock', '10'], {
+      env: { PATH: '/usr/bin:/bin', SKYDIVE_HELPER_SCRATCH: symlinkScratch },
+    }),
+    err => /0700 permissions/.test(err.stdout),
+  )
+
+  const decoyLockTarget = join(root, 'decoy.lock')
+  await writeFile(decoyLockTarget, '')
+  const symlinkLock = join(root, 'symlink.lock')
+  await symlink(decoyLockTarget, symlinkLock)
+  await assert.rejects(
+    run(binaryPath, ['--self-test-lock', '10'], {
+      env: {
+        PATH: '/usr/bin:/bin',
+        SKYDIVE_HELPER_SCRATCH: goodScratch,
+        SKYDIVE_HELPER_LOCK: symlinkLock,
+      },
+    }),
+    err => /Another Skydive task is already active/.test(err.stdout),
+  )
+
+  // 4. Real APFS multi-process c_flock mutual-exclusion race (against both --self-test-lock and production 'run')
+  const sharedLock = join(cacheDir, 'race.lock')
+  const holder = nodeSpawn(binaryPath, ['--self-test-lock', '2000'], {
+    stdio: ['pipe', 'pipe', 'pipe'],
+    env: {
+      PATH: '/usr/bin:/bin',
+      SKYDIVE_HELPER_SCRATCH: goodScratch,
+      SKYDIVE_HELPER_LOCK: sharedLock,
+      SKYDIVE_WATCH_STDIN: '1',
+    },
+  })
+  // Give holder 120ms to acquire c_flock
+  await new Promise(r => setTimeout(r, 120))
+  await assert.rejects(
+    run(binaryPath, ['--self-test-lock', '50'], {
+      env: {
+        PATH: '/usr/bin:/bin',
+        SKYDIVE_HELPER_SCRATCH: goodScratch,
+        SKYDIVE_HELPER_LOCK: sharedLock,
+      },
+    }),
+    err => /Another Skydive task is already active/.test(err.stdout),
+  )
+  await assert.rejects(
+    run(binaryPath, ['run', 'Calculate 1 + 1'], {
+      env: {
+        PATH: '/usr/bin:/bin',
+        SKYDIVE_HELPER_SCRATCH: goodScratch,
+        SKYDIVE_HELPER_LOCK: sharedLock,
+      },
+    }),
+    err => /Another Skydive task is already active/.test(err.stdout),
+  )
+
+  // 5. Real Mach-O Darwin.poll(STDIN_FILENO) live stdin-EOF cancellation latency check
+  const cancelStart = Date.now()
+  const holderExit = new Promise((resolve, reject) => {
+    let out = ''
+    holder.stdout.on('data', chunk => { out += chunk.toString('utf8') })
+    holder.on('error', reject)
+    holder.on('close', code => resolve({ code, out, elapsedMs: Date.now() - cancelStart }))
+  })
+  holder.stdin.end()
+  const cancelledHolder = await holderExit
+  assert.equal(cancelledHolder.code, 2)
+  assert.deepEqual(JSON.parse(cancelledHolder.out), { cancelled: true, locked: true })
+  assert.ok(cancelledHolder.elapsedMs < 800, `Expected fast stdin-EOF wakeup (<800ms), got ${cancelledHolder.elapsedMs}ms`)
+
+  // Once holder exits, the lock is immediately released for the next task
+  const afterRelease = JSON.parse((await run(binaryPath, ['--self-test-lock', '10'], {
+    env: {
+      PATH: '/usr/bin:/bin',
+      SKYDIVE_HELPER_SCRATCH: goodScratch,
+      SKYDIVE_HELPER_LOCK: sharedLock,
+    },
+  })).stdout)
+  assert.deepEqual(afterRelease, { cancelled: false, locked: true })
+})
+
+test('property-based fuzzing across 250 Unicode, bidi, surrogate, control, length, and bundle-ID cases', async t => {
+  const home = await makeTempDir(t, 'skydive-fuzz-')
+  const h = harness({ home })
+  let s = 0x517cc1b7
+  const nextRand = () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0
+    return s / 0x100000000
+  }
+  const safePool = [
+    'Open Calculator',
+    '在计算器中计算 246 + 137',
+    'Safari でページを確認 👋🚀',
+    'Check $HOME & $(echo literal) "quoted" \'single\'',
+    'a'.repeat(800),
+  ]
+  const poisonScalars = [
+    '\n', '\r', '\0', '\x07', '\x1b', '\x7f', '\u0085',
+    '\u200b', '\u200c', '\u200d', '\u200e', '\u200f',
+    '\u2028', '\u2029', '\u202a', '\u202e', '\u2066', '\ufeff',
+  ]
+  const validTargets = [
+    'com.apple.calculator',
+    'com.openai.chat',
+    'org.mozilla.firefox-esr',
+    'io.github.app-1.viewer2',
+  ]
+  const invalidTargets = [
+    '', 'screen', 'localhost', '.com.apple.app', 'com.apple.app.',
+    'com..apple', '../com.apple.app', 'com/apple/app',
+    'com.apple.\u212Aey', `com.apple.${'a'.repeat(250)}`,
+  ]
+
+  let validAccepted = 0
+  let invalidRejected = 0
+  for (let i = 0; i < 250; i++) {
+    const isPoison = i % 2 === 1
+    if (!isPoison) {
+      const base = safePool[Math.floor(nextRand() * safePool.length)]
+      const target = validTargets[Math.floor(nextRand() * validTargets.length)]
+      const useFrame = nextRand() < 0.4
+      if (useFrame) {
+        const callsBefore = h.calls.length
+        await assert.rejects(h.tool.execute({ action: 'frame', target, task: base }, execCtx))
+        // Reached cli.submit (past validate()!) and failed only because default harness mock returns textReceipt for frame
+        assert.ok(h.calls.length > callsBefore)
+      } else {
+        const res = await h.tool.execute({ action: 'run', task: base }, execCtx)
+        assert.equal(res.state, 'result')
+      }
+      validAccepted++
+    } else {
+      const callsBefore = h.calls.length
+      const promptsBefore = h.prompts.length
+      const mode = i % 5
+      let badArgs
+      if (mode === 0) {
+        const poison = poisonScalars[Math.floor(nextRand() * poisonScalars.length)]
+        badArgs = { action: 'run', task: `valid prefix ${poison} suffix` }
+      } else if (mode === 1) {
+        badArgs = { action: 'run', task: 'x'.repeat(801 + Math.floor(nextRand() * 40)) }
+      } else if (mode === 2) {
+        // Lone UTF-16 surrogate
+        badArgs = { action: 'run', task: 'unpaired \uD83D surrogate' }
+      } else if (mode === 3) {
+        const badTarget = invalidTargets[Math.floor(nextRand() * invalidTargets.length)]
+        badArgs = { action: 'frame', target: badTarget, task: 'Inspect window' }
+      } else {
+        badArgs = { action: nextRand() < 0.5 ? 'status' : 'stop', task: 'unexpected' }
+      }
+      await assert.rejects(h.tool.execute(badArgs, execCtx))
+      assert.equal(h.calls.length, callsBefore)
+      assert.equal(h.prompts.length, promptsBefore)
+      invalidRejected++
+    }
+  }
+  assert.equal(validAccepted, 125)
+  assert.equal(invalidRejected, 125)
 })
 
 test('only Mac hosts advertise the tool; disabling and unloading invalidate retained calls', async t => {

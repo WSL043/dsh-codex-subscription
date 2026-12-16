@@ -10,6 +10,9 @@ import Vision
 
 typealias AXNode = AXUIElement
 
+@_silgen_name("flock")
+private func c_flock(_ fd: Int32, _ operation: Int32) -> Int32
+
 let helperVersion = "1.0.0"
 let helperProtocol = 1
 let skydiveBundleId = "com.openai.sky.dive"
@@ -26,6 +29,9 @@ let showComposerTitles: Set<String> = [
   "Open Skydive",
   "Show Launcher",
 ]
+let receiptLeadingNoise = CharacterSet.whitespacesAndNewlines.union(
+  CharacterSet(charactersIn: "•*\"'“”‘’「」『』[]()"))
+let receiptSeparators = CharacterSet(charactersIn: " :：-\t—–")
 
 func finish(_ payload: [String: Any], _ exitCode: Int32 = 0) -> Never {
   if let data = try? JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys]),
@@ -42,15 +48,19 @@ func fail(_ reason: String, _ exitCode: Int32 = 1) -> Never {
   finish(["error": reason], exitCode)
 }
 
-func makeOpenAIRequirement() -> SecRequirement? {
+func makeRequirement(_ source: String) -> SecRequirement? {
   var requirement: SecRequirement?
   let status = SecRequirementCreateWithString(
-    openAISigningRequirement as CFString, SecCSFlags(), &requirement)
+    source as CFString, SecCSFlags(), &requirement)
   return status == errSecSuccess ? requirement : nil
 }
 
-func verifyOpenAISignature(_ pid: pid_t) -> Bool {
-  guard let requirement = makeOpenAIRequirement() else { return false }
+func makeOpenAIRequirement() -> SecRequirement? {
+  makeRequirement(openAISigningRequirement)
+}
+
+func verifyProcessSignature(_ pid: pid_t, requirementString: String) -> Bool {
+  guard let requirement = makeRequirement(requirementString) else { return false }
   let attributes: [CFString: Any] = [kSecGuestAttributePid: NSNumber(value: pid)]
   var code: SecCode?
   guard
@@ -59,6 +69,10 @@ func verifyOpenAISignature(_ pid: pid_t) -> Bool {
     let guest = code
   else { return false }
   return SecCodeCheckValidity(guest, SecCSFlags(), requirement) == errSecSuccess
+}
+
+func verifyOpenAISignature(_ pid: pid_t) -> Bool {
+  verifyProcessSignature(pid, requirementString: openAISigningRequirement)
 }
 
 func isValidSingleLineTask(_ task: String) -> Bool {
@@ -201,19 +215,54 @@ func stdinClosed(_ watchStdin: Bool) -> Bool {
   return false
 }
 
+func extractReceiptAnswer(from rawLine: String, id: String) -> String? {
+  let cleaned = rawLine.trimmingCharacters(in: receiptLeadingNoise)
+  guard cleaned.hasPrefix(id) else { return nil }
+  let remainder = String(cleaned.dropFirst(id.count))
+  guard let firstScalar = remainder.unicodeScalars.first,
+        receiptSeparators.contains(firstScalar)
+  else {
+    return nil
+  }
+  let answer = remainder
+    .trimmingCharacters(in: receiptSeparators)
+    .trimmingCharacters(in: CharacterSet(charactersIn: "\"'“”‘’「」"))
+    .trimmingCharacters(in: .whitespacesAndNewlines)
+  return answer.isEmpty ? nil : answer
+}
+
 func recognizeReceiptText(at imageURL: URL, id: String) -> String? {
   let request = VNRecognizeTextRequest()
+  request.recognitionLevel = .accurate
   request.recognitionLanguages = ["zh-Hans", "zh-Hant", "ja-JP", "en-US"]
   request.usesLanguageCorrection = false
   do {
     try VNImageRequestHandler(url: imageURL).perform([request])
-    for observation in request.results ?? [] {
+    let observations = request.results ?? []
+    for observation in observations {
       guard let candidate = observation.topCandidates(1).first?.string else { continue }
-      let line = candidate.trimmingCharacters(in: .whitespacesAndNewlines)
-      if line.hasPrefix(id) {
-        let answer = String(line.dropFirst(id.count))
-          .trimmingCharacters(in: CharacterSet(charactersIn: " :：-\t"))
-        if !answer.isEmpty { return answer }
+      if let direct = extractReceiptAnswer(from: candidate, id: id) {
+        return direct
+      }
+      let stripped = candidate
+        .trimmingCharacters(in: receiptLeadingNoise)
+        .trimmingCharacters(in: receiptSeparators)
+      if stripped == id {
+        let box = observation.boundingBox
+        let siblings = observations
+          .filter { other in
+            other !== observation
+              && abs(other.boundingBox.midY - box.midY) <= max(box.height, other.boundingBox.height) * 0.65
+              && other.boundingBox.minX >= box.maxX - 0.03
+          }
+          .sorted { $0.boundingBox.minX < $1.boundingBox.minX }
+          .compactMap { $0.topCandidates(1).first?.string.trimmingCharacters(in: .whitespacesAndNewlines) }
+          .filter { !$0.isEmpty }
+        if !siblings.isEmpty,
+           let joined = extractReceiptAnswer(from: id + " " + siblings.joined(separator: " "), id: id)
+        {
+          return joined
+        }
       }
     }
   } catch {
@@ -229,20 +278,123 @@ func isValidPNGImage(at url: URL) -> Bool {
   return true
 }
 
+func verifyScratchAndAcquireLock(env: [String: String], fm: FileManager) -> (scratchDir: URL, lockFd: Int32) {
+  guard let scratchPath = env["SKYDIVE_HELPER_SCRATCH"], scratchPath.hasPrefix("/") else {
+    fail("Missing SKYDIVE_HELPER_SCRATCH directory")
+  }
+  let scratchDir = URL(fileURLWithPath: scratchPath, isDirectory: true)
+  do {
+    let attrs = try fm.attributesOfItem(atPath: scratchDir.path)
+    guard attrs[.type] as? FileAttributeType == .typeDirectory,
+          attrs[.ownerAccountID] as? UInt32 == getuid(),
+          ((attrs[.posixPermissions] as? Int ?? 0o777) & 0o077) == 0
+    else {
+      fail("Scratch directory must be owned by the current user with 0700 permissions")
+    }
+  } catch {
+    fail("Cannot verify scratch directory")
+  }
+
+  let lockPath = env["SKYDIVE_HELPER_LOCK"] ?? scratchDir.appendingPathComponent("dispatch.lock").path
+  let lockFd = Darwin.open(lockPath, O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0o600)
+  guard lockFd >= 0, c_flock(lockFd, LOCK_EX | LOCK_NB) == 0 else {
+    if lockFd >= 0 { Darwin.close(lockFd) }
+    fail("Another Skydive task is already active")
+  }
+  var lockStat = Darwin.stat()
+  guard Darwin.fstat(lockFd, &lockStat) == 0,
+        (lockStat.st_mode & S_IFMT) == S_IFREG,
+        lockStat.st_uid == getuid(),
+        lockStat.st_nlink == 1
+  else {
+    Darwin.close(lockFd)
+    fail("Dispatch lock file failed ownership or link checks")
+  }
+  return (scratchDir, lockFd)
+}
+
+func renderSyntheticReceiptPNG(
+  to url: URL,
+  lines: [String],
+  darkBackground: Bool = false,
+  width: Int = 760,
+  height: Int = 220
+) -> Bool {
+  let colorSpace = CGColorSpaceCreateDeviceRGB()
+  guard
+    let context = CGContext(
+      data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+      space: colorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+  else { return false }
+  let bg = darkBackground
+    ? CGColor(red: 0.11, green: 0.12, blue: 0.15, alpha: 1)
+    : CGColor(red: 1, green: 1, blue: 1, alpha: 1)
+  let fg = darkBackground
+    ? CGColor(red: 0.96, green: 0.97, blue: 0.99, alpha: 1)
+    : CGColor(red: 0.05, green: 0.05, blue: 0.06, alpha: 1)
+  context.setFillColor(bg)
+  context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+  let font = CTFontCreateUIFontForLanguage(.system, 34, nil)
+    ?? CTFontCreateWithName("Helvetica-Bold" as CFString, 34, nil)
+  let attributes: [NSAttributedString.Key: Any] = [
+    NSAttributedString.Key(kCTFontAttributeName as String): font,
+    NSAttributedString.Key(kCTForegroundColorAttributeName as String): fg,
+  ]
+  let stepY = Double(height) / Double(max(lines.count + 1, 2))
+  for (index, text) in lines.enumerated() {
+    let ctLine = CTLineCreateWithAttributedString(
+      NSAttributedString(string: text, attributes: attributes))
+    let y = Double(height) - Double(index + 1) * stepY - 10.0
+    context.textPosition = CGPoint(x: 28, y: max(18.0, y))
+    CTLineDraw(ctLine, context)
+  }
+  guard let cgImage = context.makeImage(),
+        let destination = CGImageDestinationCreateWithURL(
+          url as CFURL, "public.png" as CFString, 1, nil)
+  else { return false }
+  CGImageDestinationAddImage(destination, cgImage, nil)
+  return CGImageDestinationFinalize(destination) && isValidPNGImage(at: url)
+}
+
 func runSelfTest() -> Never {
   guard makeOpenAIRequirement() != nil else {
     fail("OpenAI code-signing requirement rejected by Security.framework")
   }
   guard isValidSingleLineTask("Calculate 246 + 137"),
+        isValidSingleLineTask("在计算器里算 246 + 137 👋"),
         !isValidSingleLineTask(" "),
         !isValidSingleLineTask("line1\nline2"),
         !isValidSingleLineTask("bad\u{202E}bidi"),
+        !isValidSingleLineTask("zero\u{200D}width"),
         !isValidSingleLineTask(String(repeating: "a", count: 801)),
         isValidBundleIdentifier("com.apple.calculator"),
         !isValidBundleIdentifier("screen"),
-        !isValidBundleIdentifier("../secret")
+        !isValidBundleIdentifier("../secret"),
+        extractReceiptAnswer(from: "ZK654321 383", id: "ZK654321") == "383",
+        extractReceiptAnswer(from: "• ZK654321：已完成", id: "ZK654321") == "已完成",
+        extractReceiptAnswer(from: "ZK654321999 wrong", id: "ZK654321") == nil
   else {
-    fail("Self-test argument validation failed")
+    fail("Self-test argument or receipt parser validation failed")
+  }
+
+  let sleepProc = Process()
+  sleepProc.executableURL = URL(fileURLWithPath: "/bin/sleep")
+  sleepProc.arguments = ["5"]
+  do {
+    try sleepProc.run()
+  } catch {
+    fail("Cannot launch /bin/sleep for Security.framework guest signature test")
+  }
+  defer {
+    if sleepProc.isRunning { sleepProc.terminate() }
+    sleepProc.waitUntilExit()
+  }
+  let sleepPid = sleepProc.processIdentifier
+  guard verifyProcessSignature(sleepPid, requirementString: "anchor apple") else {
+    fail("Security.framework failed to validate Apple-signed /bin/sleep guest PID")
+  }
+  guard !verifyOpenAISignature(sleepPid), !verifyOpenAISignature(getpid()) else {
+    fail("OpenAI code-signing requirement erroneously accepted a non-OpenAI process")
   }
 
   let fm = FileManager.default
@@ -256,44 +408,38 @@ func runSelfTest() -> Never {
   }
   defer { try? fm.removeItem(at: tempDir) }
 
-  let pngURL = tempDir.appendingPathComponent("ocr-receipt.png")
-  let colorSpace = CGColorSpaceCreateDeviceRGB()
-  guard
-    let context = CGContext(
-      data: nil, width: 480, height: 110, bitsPerComponent: 8, bytesPerRow: 0,
-      space: colorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-  else {
-    fail("Cannot allocate CoreGraphics bitmap context")
-  }
-  context.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
-  context.fill(CGRect(x: 0, y: 0, width: 480, height: 110))
-  let font = CTFontCreateWithName("Helvetica-Bold" as CFString, 38, nil)
-  let attributes: [NSAttributedString.Key: Any] = [
-    NSAttributedString.Key(kCTFontAttributeName as String): font,
-    NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGColor(
-      red: 0, green: 0, blue: 0, alpha: 1),
+  let corpus: [(name: String, id: String, lines: [String], dark: Bool, expected: String)] = [
+    ("en_plain", "ZK654321", ["ZK654321 383"], false, "383"),
+    ("en_dark_hud", "ZK402918", ["Skydive Session", "ZK402918: Ready to export", "ZK402918999 decoy"], true, "Ready to export"),
+    ("zh_hans", "ZK804219", ["提示标题", "ZK804219：计算完成 383"], false, "计算完成 383"),
+    ("ja_jp", "ZK912345", ["ZK912345 完了しました"], true, "完了しました"),
   ]
-  let line = CTLineCreateWithAttributedString(
-    NSAttributedString(string: "ZK654321 383", attributes: attributes))
-  context.textPosition = CGPoint(x: 24, y: 38)
-  CTLineDraw(line, context)
-  guard let cgImage = context.makeImage(),
-        let destination = CGImageDestinationCreateWithURL(
-          pngURL as CFURL, "public.png" as CFString, 1, nil)
+  var ocrResults: [String: String] = [:]
+  for item in corpus {
+    let pngURL = tempDir.appendingPathComponent(item.name + ".png")
+    guard renderSyntheticReceiptPNG(to: pngURL, lines: item.lines, darkBackground: item.dark) else {
+      fail("Cannot render synthetic PNG for \(item.name)")
+    }
+    guard let recognized = recognizeReceiptText(at: pngURL, id: item.id),
+          recognized == item.expected
+    else {
+      let actual = recognizeReceiptText(at: pngURL, id: item.id) ?? "<nil>"
+      fail("Vision OCR mismatch for \(item.name): expected '\(item.expected)', got '\(actual)'")
+    }
+    ocrResults[item.name] = recognized
+  }
+  let collisionURL = tempDir.appendingPathComponent("collision.png")
+  guard renderSyntheticReceiptPNG(to: collisionURL, lines: ["ZK1122334455 should_not_match"]),
+        recognizeReceiptText(at: collisionURL, id: "ZK112233") == nil
   else {
-    fail("Cannot encode self-test PNG")
+    fail("Vision OCR failed prefix-collision isolation check")
   }
-  CGImageDestinationAddImage(destination, cgImage, nil)
-  guard CGImageDestinationFinalize(destination), isValidPNGImage(at: pngURL) else {
-    fail("Cannot finalize self-test PNG")
-  }
-  guard let recognized = recognizeReceiptText(at: pngURL, id: "ZK654321"),
-        recognized == "383"
-  else {
-    fail("Vision OCR self-test did not recover expected receipt value")
-  }
+
   finish([
-    "ocr": recognized,
+    "apple_guest_verified": true,
+    "non_openai_rejected": true,
+    "ocr": ocrResults["en_plain"] ?? "",
+    "ocr_cases": ocrResults.count,
     "protocol": helperProtocol,
     "requirement": true,
     "self_test": "ok",
@@ -303,12 +449,42 @@ func runSelfTest() -> Never {
 
 let args = Array(CommandLine.arguments.dropFirst())
 let command = args.first ?? "--help"
+let env = ProcessInfo.processInfo.environment
+let watchStdin = env["SKYDIVE_WATCH_STDIN"] == "1"
+let fm = FileManager.default
+umask(0o077)
 
 if command == "--version" && args.count == 1 {
   finish(["protocol": helperProtocol, "version": helperVersion])
 }
 if command == "--self-test" && args.count == 1 {
   runSelfTest()
+}
+if command == "--self-test-lock" && args.count == 2 {
+  guard let holdMs = Int(args[1]), (0...30_000).contains(holdMs) else {
+    fail("Expected hold duration in milliseconds (0..30000)")
+  }
+  let (_, lockFd) = verifyScratchAndAcquireLock(env: env, fm: fm)
+  defer { Darwin.close(lockFd) }
+  let deadline = ProcessInfo.processInfo.systemUptime + Double(holdMs) / 1000.0
+  while ProcessInfo.processInfo.systemUptime < deadline {
+    if stdinClosed(watchStdin) {
+      finish(["cancelled": true, "locked": true], 2)
+    }
+    usleep(20_000)
+  }
+  finish(["cancelled": false, "locked": true])
+}
+if command == "--self-test-ocr" && args.count == 3 {
+  let imageURL = URL(fileURLWithPath: args[1])
+  let receiptId = args[2]
+  guard isValidPNGImage(at: imageURL) else {
+    fail("Invalid PNG input for --self-test-ocr")
+  }
+  if let text = recognizeReceiptText(at: imageURL, id: receiptId) {
+    finish(["id": receiptId, "matched": true, "text": text])
+  }
+  finish(["id": receiptId, "matched": false])
 }
 if ["help", "--help", "-h"].contains(command) {
   finish([
@@ -343,6 +519,17 @@ if isFrame {
   guard isValidSingleLineTask(args[3]) else {
     fail("Expected a single-line task up to 800 UTF-16 units")
   }
+}
+
+var acquiredScratchDir: URL?
+var acquiredLockFd: Int32 = -1
+if isRun || isFrame {
+  let locked = verifyScratchAndAcquireLock(env: env, fm: fm)
+  acquiredScratchDir = locked.scratchDir
+  acquiredLockFd = locked.lockFd
+}
+defer {
+  if acquiredLockFd >= 0 { Darwin.close(acquiredLockFd) }
 }
 
 guard AXIsProcessTrusted() else {
@@ -384,34 +571,7 @@ guard CGPreflightScreenCaptureAccess() else {
   fail("Screen Recording permission is required on the Mac running DSH")
 }
 
-let env = ProcessInfo.processInfo.environment
-let watchStdin = env["SKYDIVE_WATCH_STDIN"] == "1"
-let fm = FileManager.default
-umask(0o077)
-
-guard let scratchPath = env["SKYDIVE_HELPER_SCRATCH"], scratchPath.hasPrefix("/") else {
-  fail("Missing SKYDIVE_HELPER_SCRATCH directory")
-}
-let scratchDir = URL(fileURLWithPath: scratchPath, isDirectory: true)
-do {
-  let attrs = try fm.attributesOfItem(atPath: scratchDir.path)
-  guard attrs[.type] as? FileAttributeType == .typeDirectory,
-        attrs[.ownerAccountID] as? UInt32 == getuid(),
-        ((attrs[.posixPermissions] as? Int ?? 0o777) & 0o077) == 0
-  else {
-    fail("Scratch directory must be owned by the current user with 0700 permissions")
-  }
-} catch {
-  fail("Cannot verify scratch directory")
-}
-
-let lockPath = env["SKYDIVE_HELPER_LOCK"] ?? scratchDir.appendingPathComponent("dispatch.lock").path
-let lockFd = Darwin.open(lockPath, O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0o600)
-guard lockFd >= 0, Darwin.flock(lockFd, LOCK_EX | LOCK_NB) == 0 else {
-  if lockFd >= 0 { Darwin.close(lockFd) }
-  fail("Another Skydive task is already active")
-}
-defer { Darwin.close(lockFd) }
+let scratchDir = acquiredScratchDir!
 
 func postReturnKey(_ pid: pid_t) {
   for keyDown in [true, false] {

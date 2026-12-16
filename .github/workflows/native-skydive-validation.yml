@@ -7,6 +7,7 @@ on:
       - native/macos-skydive-helper.swift
       - src/skydive-cli.js
       - src/skydive-tool.js
+      - scripts/verify-macos-skydive.mjs
       - tests/skydive.test.mjs
       - .github/workflows/native-skydive-validation.yml
   pull_request:
@@ -14,6 +15,7 @@ on:
       - native/macos-skydive-helper.swift
       - src/skydive-cli.js
       - src/skydive-tool.js
+      - scripts/verify-macos-skydive.mjs
       - tests/skydive.test.mjs
       - .github/workflows/native-skydive-validation.yml
   workflow_dispatch:
@@ -27,9 +29,9 @@ concurrency:
 
 jobs:
   macos-skydive:
-    name: Compile Swift helper and verify macOS contract
+    name: Compile Swift helper, fuzz/kernel test, and verify real DSH host on macOS
     runs-on: macos-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
         with:
@@ -43,7 +45,7 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile --ignore-scripts
-      - name: Compile macos-skydive-helper.swift with warnings-as-errors and run native self-test
+      - name: Compile macos-skydive-helper.swift with warnings-as-errors and run Security + multi-language Vision OCR self-test
         run: |
           set -euo pipefail
           out_dir="$(mktemp -d)"
@@ -53,5 +55,7 @@ jobs:
           "$out_dir/macos-skydive-helper" --version
           "$out_dir/macos-skydive-helper" --self-test
           rm -rf "$out_dir"
-      - name: Run full Skydive behavior and native builder test suite on macOS
+      - name: Run full Skydive behavior, property-fuzzing, APFS flock race, O_NOFOLLOW, and stdin-EOF suite on macOS
         run: node --test tests/skydive.test.mjs
+      - name: Run isolated real @deepseek-ai/dsh host, Chrome CDP UI toggle, and on-demand Mach-O compilation acceptance on macOS
+        run: node scripts/verify-macos-skydive.mjs

@@ -22,11 +22,27 @@ export function vendorDependencies(manifest) {
     })
 }
 
-export async function pinOfficialCohort(root, version, fetchManifest = async (name, requestedVersion) => {
-  const response = await fetch(`https://registry.npmjs.org/${encodeURIComponent(name)}/${requestedVersion}`, { signal: AbortSignal.timeout(30000) })
-  if (!response.ok) throw new Error(`Cannot inspect official cohort: ${name}@${requestedVersion} (${response.status})`)
-  return response.json()
-}) {
+export async function fetchNpmManifestWithRetry(name, requestedVersion, { attempts = 4, baseDelayMs = 600 } = {}) {
+  const url = `https://registry.npmjs.org/${encodeURIComponent(name)}/${requestedVersion}`
+  let lastError
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    try {
+      const response = await fetch(url, { signal: AbortSignal.timeout(30000) })
+      if (response.ok) return await response.json()
+      lastError = new Error(`Cannot inspect official cohort: ${name}@${requestedVersion} (${response.status})`)
+      if (response.status !== 429 && response.status < 500) throw lastError
+    } catch (error) {
+      if (error === lastError && !/\((?:429|5\d\d)\)$/u.test(error.message)) throw error
+      lastError = error
+    }
+    if (attempt < attempts) {
+      await new Promise(done => setTimeout(done, baseDelayMs * (2 ** (attempt - 1))))
+    }
+  }
+  throw lastError
+}
+
+export async function pinOfficialCohort(root, version, fetchManifest = fetchNpmManifestWithRetry) {
   const seen = new Set(), overrides = {}
   let pending = [['@deepseek-ai/dsh', version]]
   while (pending.length) {
