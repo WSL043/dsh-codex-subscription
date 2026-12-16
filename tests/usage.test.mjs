@@ -351,3 +351,50 @@ test('usage reader fails closed with bounded public errors', async () => {
     return true
   })
 })
+
+test('usage parser supports official ent26/k12 plan types, rate_limit_reached_type.kind, USD spend caps, ordinary_usage_allowed, and normal_model_slug', () => {
+  for (const plan of ['ent26', 'k12', 'self_serve_business_prolite', 'enterprise_cbp_usage_based', 'prolite', 'promax']) {
+    const parsed = parseCodexUsage({
+      plan_type: plan,
+      rate_limit: {
+        allowed: false,
+        primary_window: { used_percent: 100, limit_window_seconds: 18_000, reset_at: 1_800_003_600 },
+      },
+      additional_rate_limits: [{
+        metered_feature: 'codex_bengalfox',
+        limit_name: 'Spark',
+        normal_model_slug: 'gpt-6-luna',
+        rate_limit: { primary_window: { used_percent: 10, limit_window_seconds: 604_800 } },
+      }],
+      spend_control: {
+        reached: true,
+        individual_limit: {
+          unit: 'usd',
+          limit: '25000',
+          used: '8000',
+          remaining_percent: 68,
+          reset_at: 1_802_592_000,
+        },
+      },
+      rate_limit_reached_type: { kind: 'workspace_member_credits_depleted' },
+    })
+    assert.equal(parsed.planType, plan)
+    assert.equal(parsed.ordinaryUsageAllowed, false)
+    assert.equal(parsed.rateLimitReachedType, 'workspace_member_credits_depleted')
+    assert.equal(parsed.rateLimits[1].normalModelSlug, 'gpt-6-luna')
+    assert.deepEqual(parsed.individualLimit, {
+      unit: 'usd',
+      limit: '25000',
+      used: '8000',
+      remainingPercent: 68,
+      resetsAt: 1_802_592_000,
+    })
+  }
+  const unknownUnit = parseCodexUsage({
+    spend_control: {
+      reached: false,
+      individual_limit: { unit: 'tokens_v9', limit: '100', used: '10', remaining_percent: 90 },
+    },
+  })
+  assert.equal(unknownUnit.individualLimit, undefined)
+})

@@ -60,6 +60,7 @@ function shortResetDelay(usage, nowMs, maxWaitMs, resetMarginMs) {
   // A workspace spend cap does not end when a usage window resets, so waiting for one would not help.
   // Depleted workspace credits only mean usage cannot continue past an exhausted window; the
   // exhausted-window checks below still decide whether a reset is close enough to wait for.
+  if (usage?.spendControlReached === true) return undefined
   if (typeof usage?.rateLimitReachedType === 'string' && /^workspace_[a-z_]*usage_limit_reached$/u.test(usage.rateLimitReachedType)) return undefined
   let latestDelayMs
   for (const limit of usage?.rateLimits ?? []) {

@@ -101,11 +101,17 @@ function individualOf(value) {
     || item.remaining_percent < 0 || item.remaining_percent > 100) {
     throw new Error('Codex returned an invalid individual-limit percentage')
   }
+  let unit
+  if (item.unit !== undefined && item.unit !== null && item.unit !== 'credit') {
+    if (item.unit !== 'usd') return undefined
+    unit = 'usd'
+  }
   const resetsAt = epochSeconds(item.reset_at, 'individual-limit reset time')
   return {
     limit: decimal(item.limit, 'individual limit'),
     used: decimal(item.used, 'individual usage'),
     remainingPercent: item.remaining_percent,
+    ...(unit === undefined ? {} : { unit }),
     ...(resetsAt === undefined ? {} : { resetsAt }),
   }
 }
@@ -172,21 +178,29 @@ export function parseCodexUsage(value, nowMs = Date.now()) {
     if (entry.limit_name !== undefined && entry.limit_name !== null && typeof entry.limit_name !== 'string') {
       throw new Error('Codex returned an invalid additional rate-limit name')
     }
-    addLimit(limitOf(entry.metered_feature, entry.limit_name || undefined, entry.rate_limit, nowSeconds))
+    const additional = limitOf(entry.metered_feature, entry.limit_name || undefined, entry.rate_limit, nowSeconds)
+    if (additional !== undefined && typeof entry.normal_model_slug === 'string' && /^[a-z][a-z0-9._-]{0,79}$/u.test(entry.normal_model_slug)) {
+      additional.normalModelSlug = entry.normal_model_slug
+    }
+    addLimit(additional)
   }
   addLimit(limitOf('code_review', 'Code review', value.code_review_rate_limit, nowSeconds))
+  const ordinaryUsageAllowed = record(value.rate_limit) && typeof value.rate_limit.allowed === 'boolean'
+    ? value.rate_limit.allowed
+    : undefined
   const chatPass = chatPassOf(value.chatpass)
   const credits = creditsOf(value.credits, typeof value.plan_type === 'string' ? value.plan_type : undefined)
   const individualLimit = individualOf(value.spend_control)
   const spendControlReached = spendControlReachedOf(value.spend_control)
   const resetCredits = resetCreditsOf(value.rate_limit_reset_credits)
-  const planType = typeof value.plan_type === 'string' && /^[a-z][a-z_]{0,31}$/u.test(value.plan_type) ? value.plan_type : undefined
+  const planType = typeof value.plan_type === 'string' && /^[a-z][a-z0-9_]{0,47}$/u.test(value.plan_type) ? value.plan_type : undefined
   // Why the account is blocked, when the backend says: a workspace owner's cap or depleted credits do not end with a window reset.
   const reached = value.rate_limit_reached_type
-  const reachedRaw = typeof reached === 'string' ? reached : record(reached) ? reached.type : undefined
+  const reachedRaw = typeof reached === 'string' ? reached : record(reached) ? (reached.type ?? reached.kind) : undefined
   const rateLimitReachedType = typeof reachedRaw === 'string' && /^[a-z][a-z_]{0,63}$/u.test(reachedRaw) ? reachedRaw : undefined
   return {
     rateLimits,
+    ...(ordinaryUsageAllowed === undefined ? {} : { ordinaryUsageAllowed }),
     ...(rateLimitReachedType === undefined ? {} : { rateLimitReachedType }),
     ...(planType === undefined ? {} : { planType }),
     ...(chatPass === undefined ? {} : { chatPass }),

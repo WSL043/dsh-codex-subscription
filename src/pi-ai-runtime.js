@@ -17,7 +17,7 @@ import {
   CONTEXT_MODE_CUSTOM,
   CONTEXT_MODE_EXTENDED,
   customContextModelKey,
-  normalizeInputImageDetail,
+  effectiveInputImageDetail,
   normalizeReasoningSummary,
   OUTPUT_VERBOSITY_DEFAULT,
   SPEED_MODE_FAST,
@@ -188,7 +188,7 @@ export function openaiCodexSubscriptionProvider({
       : speedMode === SPEED_MODE_FAST
         ? FAST_SERVICE_TIER
         : undefined
-    const inputImageDetail = normalizeInputImageDetail(resolveInputImageDetail())
+    const inputImageDetail = effectiveInputImageDetail(resolveInputImageDetail(), metadata)
     const reasoningSummary = normalizeReasoningSummary(resolveReasoningSummary())
     // The ChatGPT Codex backend rejects `temperature` (DSH's auto-review sets it).
     const { temperature: _temperature, onPayload, ...rest } = options

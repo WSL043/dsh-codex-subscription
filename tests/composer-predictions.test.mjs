@@ -100,3 +100,28 @@ test('RPC exposes only text results and sanitizes upstream errors', async () => 
   const result = await handler('predictions/generate', input(), signal); assert.equal(result.ok, false); assert.equal(JSON.stringify(result).includes('private provider'), false)
   const disabled = createSubscriptionRpcHandler({}); assert.deepEqual(await disabled('predictions/generate', {}, signal), { ok: true, value: { prediction: null } })
 })
+test('predictions honor upstream prediction_model override, prompt_with_schema, max effort, and live_sample_rate throttling', async () => {
+  const { service, calls } = fixture({
+    config: {
+      prediction_model: 'gpt-6-luna',
+      prompt_with_schema: 'Schema-aware prediction prompt.',
+      prediction_reasoning_effort: 'max',
+      live_sample_rate: 0.5,
+    },
+    service: { random: () => 0.25 },
+  })
+  assert.equal((await service.generate(input())).prediction, '打开预览看看。')
+  const body = JSON.parse(calls[1].init.body)
+  const metadata = JSON.parse(body.client_metadata['x-codex-turn-metadata'])
+  assert.equal(body.model, 'gpt-6-luna')
+  assert.equal(metadata.model, 'gpt-6-luna')
+  assert.equal(body.input.at(-1).content[0].text, 'Schema-aware prediction prompt.')
+  assert.equal(body.reasoning.effort, 'max')
+
+  const sampledOut = fixture({
+    config: { live_sample_rate: 0.2 },
+    service: { random: () => 0.5 },
+  })
+  assert.deepEqual(await sampledOut.service.generate(input()), { prediction: null, reason: 'sampled-out' })
+  assert.equal(sampledOut.calls.length, 1)
+})

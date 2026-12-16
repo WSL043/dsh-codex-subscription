@@ -105,6 +105,11 @@ test('explicit child route overrides inheritance without silently changing effor
   assert.equal(subagentThreadPolicy(other,policy,{provider:'openai-codex',model:'gpt-5.6-luna'}).model,'gpt-5.6-luna')
   assert.throws(()=>subagentThreadPolicy(parent,policy,{provider:'deepseek',model:'deepseek'}), /require the openai-codex/)
   assert.throws(()=>subagentThreadPolicy(parent,policy,{sandbox:'danger-full-access'}), /Unsupported Codex child option/)
+  const persistentParent = { session: { requestHeader: () => ({ config: { provider: 'openai-codex', model: 'gpt-6.3-astra', reasoningEffort: 'persistent' } }) } }
+  const fromPersistent = subagentThreadPolicy(persistentParent, policy)
+  assert.equal(fromPersistent.model, 'gpt-6.3-astra')
+  assert.equal(fromPersistent.config.model_reasoning_effort, undefined)
+  assert.throws(() => subagentThreadPolicy(persistentParent, policy, { reasoningEffort: 'persistent' }), /root conversations/)
 })
 
 test('native Codex children send the inherited supported tier or an explicit Standard fallback on thread/start', async t => {

@@ -158,6 +158,9 @@ function visibleModel(value, displayNames, now) {
     ...(defaultReasoningEffort === undefined ? {} : { defaultReasoningEffort }),
     supportVerbosity: value.support_verbosity === true,
     defaultVerbosity: ['low', 'medium', 'high'].includes(value.default_verbosity) ? value.default_verbosity : undefined,
+    ...(value.use_responses_lite === true ? { useResponsesLite: true } : {}),
+    ...(typeof value.supports_image_detail_original === 'boolean' ? { supportsImageDetailOriginal: value.supports_image_detail_original } : {}),
+    ...(HONOURED_TIERS.has(value.default_service_tier) ? { defaultServiceTier: value.default_service_tier } : {}),
     serviceTiers: serviceTierEntries(value),
     supportsFast: speedTierIds(value).some(tier => tier === 'fast' || tier === 'priority'),
     // Only offered when this account's catalog lists it for the model (Pro 500 today).

@@ -55,7 +55,7 @@ export function predictionText(sse) {
 }
 
 /** Optional, isolated next-message inference. Never runs tools or mutates the source conversation. */
-export function createComposerPredictions({ fetch, credentials, enabled, modelAvailable, userAgent, now = Date.now, base = BASE, timeoutMs = 30_000 }) {
+export function createComposerPredictions({ fetch, credentials, enabled, modelAvailable, userAgent, now = Date.now, random = Math.random, base = BASE, timeoutMs = 30_000 }) {
   const requests = createSharedRequests(), results = new Map()
   let generation = 0, accountId, config
   const clear = () => {
@@ -83,8 +83,13 @@ export function createComposerPredictions({ fetch, credentials, enabled, modelAv
       const response = await fetch(`${base}/wham/predictions/config`, { redirect: 'error', headers: { ...headers(auth), accept: 'application/json' }, signal: AbortSignal.any([sharedSignal, AbortSignal.timeout(15_000)]) })
       if (!response.ok) { await response.body?.cancel(); throw new Error('Prediction capability unavailable') }
       const value = JSON.parse(await boundedText(response, 32_000))
-      if (typeof value?.is_enabled !== 'boolean' || (value.is_enabled && (typeof value.prompt !== 'string' || !value.prompt || value.prompt.length > 16_000))
-        || value.unsupported_models !== undefined && (!Array.isArray(value.unsupported_models) || value.unsupported_models.some(model => typeof model !== 'string'))) throw new Error('Invalid prediction capability')
+      const promptText = typeof value?.prompt_with_schema === 'string' && value.prompt_with_schema.trim()
+        ? value.prompt_with_schema
+        : value?.prompt
+      if (typeof value?.is_enabled !== 'boolean'
+        || (value.is_enabled && (typeof promptText !== 'string' || !promptText || promptText.length > 16_000))
+        || (value.live_sample_rate !== undefined && (typeof value.live_sample_rate !== 'number' || !Number.isFinite(value.live_sample_rate) || value.live_sample_rate < 0 || value.live_sample_rate > 1))
+        || (value.unsupported_models !== undefined && (!Array.isArray(value.unsupported_models) || value.unsupported_models.some(model => typeof model !== 'string')))) throw new Error('Invalid prediction capability')
       active(auth, sharedSignal, false)
       config = { at: now(), value }
       return value
@@ -113,17 +118,22 @@ export function createComposerPredictions({ fetch, credentials, enabled, modelAv
       active(auth, signal)
       // Match Codex: account capability and its model exclusions can change without a client update.
       if (!cap.is_enabled || cap.unsupported_models?.includes(input.model) || !modelAvailable(input.model)) return { prediction: null, reason: 'unavailable' }
-      const key = createHash('sha256').update(JSON.stringify(input)).digest('hex')
+      const sampleRate = cap.live_sample_rate ?? 1
+      if (sampleRate < 1 && (sampleRate <= 0 || random() >= sampleRate)) return { prediction: null, reason: 'sampled-out' }
+      const configuredOverride = typeof cap.prediction_model === 'string' ? cap.prediction_model.trim() : ''
+      const inferenceModel = configuredOverride && validModelKey(configuredOverride) ? configuredOverride : input.model
+      const promptText = typeof cap.prompt_with_schema === 'string' && cap.prompt_with_schema.trim() ? cap.prompt_with_schema : cap.prompt
+      const key = createHash('sha256').update(JSON.stringify({ ...input, inferenceModel })).digest('hex')
       const cached = results.get(key)
       if (cached && now() - cached.at < 300_000) return { prediction: cached.prediction }
       return requests.run(`prediction:${key}`, async sharedSignal => {
         active(auth, sharedSignal)
-        const metadata = JSON.stringify({ thread_source: 'composer_predictions', turn_trigger: 'composer_predictions', model: input.model,
+        const metadata = JSON.stringify({ thread_source: 'composer_predictions', turn_trigger: 'composer_predictions', model: inferenceModel,
           prediction_source_thread_id: input.sessionId, prediction_source_turn_id: input.turnId, prediction_trigger: 'live' })
-        const effort = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh'].includes(cap.prediction_reasoning_effort) ? cap.prediction_reasoning_effort : 'high'
-        const body = { model: input.model, instructions: 'Predict a follow-up message from the user, using the conversation. Return only the requested JSON. Do not call tools or perform tasks.',
+        const effort = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'].includes(cap.prediction_reasoning_effort) ? cap.prediction_reasoning_effort : 'high'
+        const body = { model: inferenceModel, instructions: 'Predict a follow-up message from the user, using the conversation. Return only the requested JSON. Do not call tools or perform tasks.',
           input: [...input.messages.map(message => ({ role: message.role, content: [{ type: message.role === 'user' ? 'input_text' : 'output_text', text: message.text }] })),
-            { role: 'user', content: [{ type: 'input_text', text: cap.prompt }] }],
+            { role: 'user', content: [{ type: 'input_text', text: promptText }] }],
           reasoning: { effort }, tools: [], tool_choice: 'none', parallel_tool_calls: false, store: false, stream: true,
           include: ['reasoning.encrypted_content'], text: { format: { type: 'json_schema', name: 'composer_prediction', strict: true,
             schema: { type: 'object', properties: { suggestion: { type: ['string', 'null'] } }, required: ['suggestion'], additionalProperties: false } } },

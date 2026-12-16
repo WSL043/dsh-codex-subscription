@@ -11,6 +11,7 @@ import { UsageHistory } from './client-usage-history.jsx'
 import { UsageOverview } from './client-usage-overview.jsx'
 
 const count = value => Number(value).toLocaleString(uiLocale())
+const usdAmount = value => new Intl.NumberFormat(uiLocale(), { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value))
 // The API reports credits as a long decimal string; two decimals are enough to read.
 
 export function CreditExpiry({ credits, t }) {
@@ -208,11 +209,18 @@ export function UsageCard({ rpc, t, signedIn, resetKey, preference }) {
         {visibleUsage?.credits && !visibleUsage.credits.unlimited ? <p className="codexSubscriptionCreditNote">{t('creditsAfterAllowance')}</p> : null}
         {visibleUsage?.credits?.approxLocalMessages ? <p className="codexSubscriptionCreditNote">{fill(t('creditsMessages'), { local: `${count(visibleUsage.credits.approxLocalMessages[0])}–${count(visibleUsage.credits.approxLocalMessages[1])}`, cloud: visibleUsage.credits.approxCloudMessages ? `${count(visibleUsage.credits.approxCloudMessages[0])}–${count(visibleUsage.credits.approxCloudMessages[1])}` : t('unavailable') })}</p> : null}
         {visibleUsage?.resetCredits?.availableCount > 0 ? <section className="codexSubscriptionResetPanel" aria-label={t('resetCredits')}><div className="codexSubscriptionResetHead"><strong>{t('resetCredits')}</strong><span>{t('resetCreditsHint')}</span></div><div className="codexSubscriptionResetBox"><div className="codexSubscriptionResetTabs"><span>{t('resetAvailableTab')}<b>{visibleUsage.resetCredits.availableCount}</b></span></div><ResetCreditList rpc={rpc} t={t} count={visibleUsage.resetCredits.availableCount} nextExpiresAt={visibleUsage.resetCredits.nextExpiresAt} initialCredits={visibleUsage.resetCredits.credits} refreshKey={`${resetKey}:${historyRefreshKey}`} hasExhaustedQuota={exhausted} onConsumed={() => load(true)} /></div></section> : null}
-        {visibleUsage?.individualLimit ? <div className="codexSubscriptionSpendLimit">
-          <div className="codexSubscriptionSpendTop"><span className="codexSubscriptionCreditLabel">{t('monthlyCreditLimit')}</span><strong>{fill(t('remaining'), { value: percent(visibleUsage.individualLimit.remainingPercent) })}</strong></div>
-          <progress max="100" value={visibleUsage.individualLimit.remainingPercent} aria-label={`${t('monthlyCreditLimit')} ${fill(t('remaining'), { value: percent(visibleUsage.individualLimit.remainingPercent) })}`} />
-          <div className="codexSubscriptionLimitMeta"><span>{fill(t('creditsUsed'), { used: creditAmount(visibleUsage.individualLimit.used), limit: creditAmount(visibleUsage.individualLimit.limit) })}</span><ResetTime resetsAt={visibleUsage.individualLimit.resetsAt} t={t} /></div>
-        </div> : null}
+        {visibleUsage?.individualLimit ? (() => {
+          const isUsd = visibleUsage.individualLimit.unit === 'usd'
+          const capTitle = t(isUsd ? 'monthlySpendLimit' : 'monthlyCreditLimit')
+          const usedLine = isUsd
+            ? fill(t('usdUsed'), { used: usdAmount(visibleUsage.individualLimit.used), limit: usdAmount(visibleUsage.individualLimit.limit) })
+            : fill(t('creditsUsed'), { used: creditAmount(visibleUsage.individualLimit.used), limit: creditAmount(visibleUsage.individualLimit.limit) })
+          return <div className="codexSubscriptionSpendLimit">
+            <div className="codexSubscriptionSpendTop"><span className="codexSubscriptionCreditLabel">{capTitle}</span><strong>{fill(t('remaining'), { value: percent(visibleUsage.individualLimit.remainingPercent) })}</strong></div>
+            <progress max="100" value={visibleUsage.individualLimit.remainingPercent} aria-label={`${capTitle} ${fill(t('remaining'), { value: percent(visibleUsage.individualLimit.remainingPercent) })}`} />
+            <div className="codexSubscriptionLimitMeta"><span>{usedLine}</span><ResetTime resetsAt={visibleUsage.individualLimit.resetsAt} t={t} /></div>
+          </div>
+        })() : null}
       </div>
     </details>}
   </div>

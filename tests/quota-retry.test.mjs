@@ -310,6 +310,20 @@ test('workspace spend caps never park a turn even with an exhausted short window
     assert.equal(await handler(payload(), async () => sentinel), sentinel, reason)
     assert.equal(waited, 0, reason)
   }
+  let spendWaited = 0
+  const spendCapSentinel = { kind: 'downstream' }
+  const spendCapHandler = createHandler({
+    now: () => nowMs,
+    usageReader: {
+      async read() {
+        return { ...exhaustedShortWindowWithReason(nowMs, 'rate_limit_reached'), spendControlReached: true }
+      },
+      clearCache() {},
+    },
+    wait: async () => { spendWaited += 1; return true },
+  })
+  assert.equal(await spendCapHandler(payload(), async () => spendCapSentinel), spendCapSentinel)
+  assert.equal(spendWaited, 0)
 })
 
 test('depleted workspace credits without an exhausted short window do not park a turn', async () => {

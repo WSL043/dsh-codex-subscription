@@ -16,7 +16,11 @@ export function subagentThreadPolicy(parent, policy, requested = {}, platform = 
   if (requested.provider !== undefined && requested.provider !== 'openai-codex') throw new Error('Codex subtasks require the openai-codex provider')
   const model = requested.model ?? (selected.provider === 'openai-codex' ? selected.model : undefined)
   if (typeof model !== 'string' || !model.trim()) throw new Error('Select an openai-codex model for this subtask; the parent model cannot be inherited')
-  const effort = requested.reasoningEffort ?? (requested.model === undefined ? selected.reasoningEffort : undefined)
+  if (requested.reasoningEffort === 'persistent') {
+    throw new Error('Persistent mode is only supported on root conversations, not Codex subtasks')
+  }
+  const inheritedEffort = selected.reasoningEffort === 'persistent' ? undefined : selected.reasoningEffort
+  const effort = requested.reasoningEffort ?? (requested.model === undefined ? inheritedEffort : undefined)
   if (effort !== undefined && !['none','minimal','low','medium','high','xhigh','max','ultra'].includes(effort)) throw new Error('Unsupported Codex reasoning effort')
   return {
     model,
