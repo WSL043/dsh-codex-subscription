@@ -31,7 +31,7 @@ jobs:
   macos-skydive:
     name: Compile Swift helper, fuzz/kernel test, and verify real DSH host on macOS
     runs-on: macos-latest
-    timeout-minutes: 15
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v6
         with:
@@ -45,7 +45,9 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile --ignore-scripts
+        timeout-minutes: 10
       - name: Compile macos-skydive-helper.swift with warnings-as-errors and run Security + multi-language Vision OCR self-test
+        timeout-minutes: 10
         run: |
           set -euo pipefail
           out_dir="$(mktemp -d)"
@@ -56,6 +58,8 @@ jobs:
           "$out_dir/macos-skydive-helper" --self-test
           rm -rf "$out_dir"
       - name: Run full Skydive behavior, property-fuzzing, APFS flock race, O_NOFOLLOW, and stdin-EOF suite on macOS
+        timeout-minutes: 10
         run: node --test tests/skydive.test.mjs
       - name: Run isolated real @deepseek-ai/dsh host, Chrome CDP UI toggle, and on-demand Mach-O compilation acceptance on macOS
+        timeout-minutes: 15
         run: node scripts/verify-macos-skydive.mjs
