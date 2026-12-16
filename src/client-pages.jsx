@@ -234,6 +234,11 @@ export function ToolsPage({ preference, rpc, t, active = true, accountSnapshot, 
       <SwitchRow loaded={snapshot.status === 'ready'} t={t} title={t('otherModelsTitle')} state="otherModels" checked={others} disabled={!writable}
         onChange={next => { void preference.set({ otherModels: next ? 'on' : 'off' }) }} />
     </section>
+    {snapshot.skydiveAvailable === true ? <section className="codexSubscriptionCard codexSubscriptionPreferencesCard" aria-label={t('skydiveTitle')}>
+      <SwitchRow loaded={snapshot.status === 'ready'} t={t} title={t('skydiveTitle')} beta description={t('skydiveHint')} stateText={t('skydiveNotice')}
+        checked={snapshot.skydive === 'on'} disabled={!writable || snapshot.saving}
+        onChange={next => { void preference.set({ skydive: next ? 'on' : 'off' }) }} />
+    </section> : null}
     <section className="codexSubscriptionCard codexSubscriptionPreferencesCard" aria-label={t('searchSectionTitle')}>
       <SearchProviderPreference preference={preference} t={t} webSettingsContext={webSettingsContext} />
     </section>

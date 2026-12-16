@@ -8,7 +8,7 @@
 | --- | --- |
 | 安装、重新登录或排查账号错误 | [安装](../README.md#安装) · [登录与额度状态](#sign-in-and-quota-status) |
 | 查看剩余额度或使用重置卡 | [输入框额度](#composer-quota) · [额度重置](#quota-reset) |
-| 选择搜索来源或使用已连接的应用 | [联网搜索](#web-search) · [ChatGPT 连接器](#connectors) |
+| 选择搜索来源或使用已连接的应用 | [联网搜索](#web-search) · [ChatGPT 连接器](#connectors) · [Skydive](#skydive) |
 | 调整速度或按 Tab 填入草稿 | [Codex 速度](#codex-speed) · [输入预测](#predictions) |
 | 编辑图片或使用画板绘图 | [图片](#images) · [草图画板](#sketch) |
 | 配对手机或开启语音对话 | [手机远程控制](#phone) · [语音对话](#voice) |
@@ -110,6 +110,21 @@ Spark 使用独立额度。只返回每周额度的账号仍只显示每周，�
 - **直接写入**：同样的写操作直接执行，不再弹出审批，做错了无法撤回。只在你信任当前模型和任务时使用。
 - 应用返回的内容来自第三方，模型被告知不要执行其中的指令。账号安全、插件管理等 ChatGPT 内部工具不开放。
 - 需要先在 ChatGPT 网页里连接应用。默认关闭；工具列表缓存 10 分钟。
+
+<a id="skydive"></a>
+
+### Mac 上的 Skydive（Beta）
+
+这个可选功能通过 [Mac 版 ChatGPT 的 Skydive](https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac) 操作**运行 DSH 的那台 Mac**。即使从手机访问，操作的也是 Mac 桌面。它不经过 Codex 子任务，用的是 ChatGPT 桌面端登录账号的权限和额度，不是本插件里选择的账号。
+
+1. 确认 macOS 版本至少为 26，订阅和地区支持 Skydive。从 ChatGPT 打开 Skydive，按提示授权，切换至打字模式，只保留一个空闲实例。
+2. 查看第三方工具 [Wangnov/skydive-cli](https://github.com/Wangnov/skydive-cli/tree/v0.1.1)，信任后再执行 `brew install wangnov/tap/skydive-cli`。目前仅识别 Apple 芯片或 Intel Mac 上标准 Homebrew 目录中的 0.1.1 版。插件不会自动安装软件，也不使用 npm 上的同名包。
+3. 打开**设置 → Codex 订阅 → 联网与工具 → Skydive**（默认关闭）。DeepSeek 等非 Codex 模型还需开启上方的其他模型开关。可以让助手用 `chatgpt_skydive` 的 `status` 检查状态。如果不可用，检查 Mac 上的辅助功能与屏幕录制权限，以及 CLI 能否识别 Skydive 的英文控件。
+4. 试着说：“用 Skydive 在计算器里算 246 + 137，返回计算器窗口截图（`com.apple.calculator`）。”派发前请在 DSH 中核对具体任务，未获单次批准不会执行。
+
+`run` 返回简短的 OCR 文字；`frame` 把应用窗口截图加入对话。应用标识**只限制截图范围，不限制操作范围**。Skydive 可看见和操作整个桌面。请先隐藏敏感窗口，任务里不要写密码等秘密：本机进程可能看见命令参数，任务和结果可能进入 DSH 历史及当前模型的上下文。CLI 也会在 `~/Library/Application Support/SkydiveAXCLI/` 缓存文字和图片，需自行清理。
+
+OCR 可能误读，截图也可能来自同一应用的其他窗口，请核对实际结果。**停止任务请在 Skydive 中点 Stop**。取消 DSH 调用、关闭开关或超时只会结束等待，重试前要先检查桌面。
 
 ### 使用概览
 

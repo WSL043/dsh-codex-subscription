@@ -22,6 +22,7 @@ export const PREFERENCE_FIELDS = Object.freeze({
   connectionMode: { choices: ['sse', 'websocket'], default: 'sse', error: 'Invalid connection mode' },
   reviewModel: { choices: ['session', 'official'], default: 'session', error: 'Invalid review model' },
   remoteControl: { choices: ['off', 'on'], default: 'off', error: 'Invalid Remote Control setting' },
+  skydive: { choices: ['off', 'on'], default: 'off', error: 'Invalid Skydive setting' },
   otherModels: { choices: ['on', 'off'], default: 'on', error: 'Invalid other-models setting' },
   subagentBackend: { choices: ['dsh', 'codex'], default: 'dsh', error: 'Invalid subagent backend' },
   subagentDefaultEffort: { choices: SUBAGENT_EFFORTS, default: 'auto', error: 'Invalid subtask reasoning effort' },

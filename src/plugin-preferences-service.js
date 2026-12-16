@@ -89,6 +89,8 @@ export function createPluginPreferencesService({
         connectionMode: settings.get().connectionMode ?? 'sse',
         reviewModel: settings.get().reviewModel ?? 'session',
         remoteControl: settings.get().remoteControl ?? 'off',
+        skydiveAvailable: process.platform === 'darwin',
+        skydive: settings.get().skydive === 'on' ? 'on' : 'off',
         composerPredictions: settings.get().composerPredictions === 'on' ? 'on' : 'off',
         composerModelPicker: normalizeComposerModelPicker(settings.get().composerModelPicker),
         otherModels: settings.get().otherModels === 'off' ? 'off' : 'on',
@@ -139,6 +141,7 @@ export function createPluginPreferencesService({
       }
     },
     update: async patch => {
+      if (patch.skydive === 'on' && process.platform !== 'darwin') throw new Error('Skydive requires a Mac host')
       const subagentBackend = getSubagentBackend()
       const fetchRouted = fetchRoutingAvailable()
       if (patch.subagentDefaultModel && !subagentDefaults.list().some(model => model.id === patch.subagentDefaultModel)) {

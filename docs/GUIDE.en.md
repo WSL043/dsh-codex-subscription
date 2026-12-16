@@ -8,7 +8,7 @@
 | --- | --- |
 | Install, sign in again or diagnose an account error | [Install](../README.en.md#install) · [Sign-in and quota status](#sign-in-and-quota-status) |
 | Show remaining quota or use a reset | [Composer quota](#composer-quota) · [Quota reset](#quota-reset) |
-| Pick a search source or use a connected app | [Web search](#web-search) · [ChatGPT connectors](#connectors) |
+| Pick a search source or use a connected app | [Web search](#web-search) · [ChatGPT connectors](#connectors) · [Skydive](#skydive) |
 | Change response speed or use Tab to fill a draft | [Codex speed](#codex-speed) · [Input predictions](#predictions) |
 | Edit an image or draw on the canvas | [Images](#images) · [Sketch canvas](#sketch) |
 | Pair a phone or start a voice conversation | [Phone remote control](#phone) · [Voice conversations](#voice) |
@@ -112,6 +112,21 @@ Under **Use account**, the default follows the current Codex sign-in. You can in
 - **Write directly** runs the same changing calls immediately with no approval; a mistake cannot be undone. Use it only when you trust the model and the task.
 - What an app returns is third-party content and models are told not to follow instructions inside it. Account, safety and plugin-management tools of ChatGPT are not exposed.
 - Connect the apps in ChatGPT first. Off by default; the tool list is cached for 10 minutes.
+
+<a id="skydive"></a>
+
+### Skydive on Mac (Beta)
+
+This optional bridge uses [Skydive in ChatGPT for Mac](https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac), not a Codex subtask. It controls the **Mac running DSH**, even when you connect from another device. The ChatGPT desktop account supplies access and quota, not the account selected in this plugin.
+
+1. On macOS 26 or later, check that your plan and region support Skydive. Open it from ChatGPT, complete its permission prompts and switch to typing. Keep one instance open and idle.
+2. Review the third-party [Wangnov/skydive-cli](https://github.com/Wangnov/skydive-cli/tree/v0.1.1) and, if you trust it, run `brew install wangnov/tap/skydive-cli`. This bridge only recognizes version 0.1.1 in the standard Apple Silicon or Intel Homebrew location. It does not install anything or use the unrelated npm package.
+3. Enable **Settings → Codex → Web & tools → Skydive** (off by default). For DeepSeek and other non-Codex models, the switch above it must also be on. Ask the agent to check `chatgpt_skydive` with `action: "status"`. If unavailable, check Accessibility and Screen Recording on the host Mac and whether the CLI recognizes the English Skydive controls.
+4. Try “Use Skydive to calculate 246 + 137 in Calculator and return a window screenshot (`com.apple.calculator`).” Review the exact task before approving it in DSH. Without a one-time approval, no task is sent.
+
+`run` requests a short OCR reply. `frame` adds an app window image to the conversation; the bundle ID only limits the screenshot, **not desktop access**. Skydive can see and control the entire desktop. Hide sensitive windows and keep secrets out of tasks: arguments can be visible to local processes, and tasks and results can enter DSH history and the current model’s context. The CLI also caches replies and images in `~/Library/Application Support/SkydiveAXCLI/` until you remove them.
+
+Check the actual result: OCR can be wrong and a screenshot may show another window of the app. **Use Stop in Skydive to end a task.** Cancelling the DSH call, disabling the bridge or timing out only stops waiting. Inspect the desktop before trying again.
 
 ### Usage overview
 

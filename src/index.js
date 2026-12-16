@@ -72,6 +72,7 @@ import {
 } from './settings-contract.js'
 import { createSketchAgentBridge } from './sketch-agent-bridge.js'
 import { createSketchAgentTool } from './sketch-agent-tool.js'
+import { watchSkydive } from './skydive-tool.js'
 import { createSubagentBackendSwitcher, createSubscriptionSubagent, loadSubagentRuntime, presetEntries, subagentConfigListener } from './subagent-backend.js'
 import { createSubagentCli } from './subagent-cli.js'
 import { createSubagentDefaults, normalizeSubagentModel } from './subagent-defaults.js'
@@ -446,6 +447,7 @@ export function apply(ctx, config = {}) {
     originalImages,
     fetch: (input, init) => network.fetch('image', input, init),
   }))), 'codex-subscription: image tool availability')
+  ctx.effect(() => watchSkydive(ctx, settings), 'codex-subscription: Skydive')
 
   const connectorSelection = (value = settings.get()) => ({
     account: value[CONNECTOR_ACCOUNT_FIELD] ?? DEFAULT_CONNECTOR_ACCOUNT,
