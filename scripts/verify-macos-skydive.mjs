@@ -6,7 +6,7 @@
 // on-demand Swift Mach-O helper compilation (0700), and verifies clean unregistration.
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -173,8 +173,9 @@ async function verifyChromeSkydiveToggle(url) {
 }
 
 async function probeLiveDshSkydiveTool(runner, { profile, env, expectRegistered }) {
-  const profileBootPath = join(runner.packageRoot, 'lib', 'profile-boot.js')
-  const dshRequire = createRequire(join(runner.packageRoot, 'package.json'))
+  const realPackageRoot = realpathSync(runner.packageRoot)
+  const profileBootPath = join(realPackageRoot, 'lib', 'profile-boot.js')
+  const dshRequire = createRequire(join(realPackageRoot, 'package.json'))
   const appBootPath = dshRequire.resolve('@deepseek-ai/dsh-app-boot')
 
   const probeScript = `
@@ -253,7 +254,7 @@ async function probeLiveDshSkydiveTool(runner, { profile, env, expectRegistered 
         String(expectRegistered),
       ],
       {
-        cwd: runner.packageRoot,
+        cwd: realPackageRoot,
         env: runner.envWithPath(env),
         shell: false,
         detached: true,

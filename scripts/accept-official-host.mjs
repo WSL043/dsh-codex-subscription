@@ -3,7 +3,7 @@
 // against an isolated official DSH host and headless Chrome CDP.
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -139,9 +139,11 @@ async function verifyNonCodexFetchReady(runner, { profile, env }) {
   const profileBootPath = join(runner.packageRoot, 'lib', 'profile-boot.js')
   if (!existsSync(profileBootPath)) return { checked: false, reason: 'profile-boot.js unavailable' }
 
+  let realPackageRoot
   let appBootPath
   try {
-    const dshRequire = createRequire(join(runner.packageRoot, 'package.json'))
+    realPackageRoot = realpathSync(runner.packageRoot)
+    const dshRequire = createRequire(join(realPackageRoot, 'package.json'))
     appBootPath = dshRequire.resolve('@deepseek-ai/dsh-app-boot')
   } catch {
     return { checked: false, reason: '@deepseek-ai/dsh-app-boot unavailable' }
@@ -197,7 +199,7 @@ async function verifyNonCodexFetchReady(runner, { profile, env }) {
         profile,
       ],
       {
-        cwd: runner.packageRoot,
+        cwd: realPackageRoot,
         env: runner.envWithPath(env),
         shell: false,
         windowsHide: true,

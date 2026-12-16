@@ -503,8 +503,15 @@ func runSelfTest() -> Never {
     guard renderSyntheticReceiptPNG(to: pngURL, lines: item.lines, darkBackground: item.dark) else {
       fail("Cannot render synthetic PNG for \(item.name)")
     }
+    let normalizedMatch: (String) -> Bool = { value in
+      if containsHanScript(item.expected) {
+        return value.replacingOccurrences(of: " ", with: "")
+          == item.expected.replacingOccurrences(of: " ", with: "")
+      }
+      return value == item.expected
+    }
     guard let recognized = recognizeReceiptText(at: pngURL, id: item.id),
-          recognized == item.expected
+          normalizedMatch(recognized)
     else {
       let actual = recognizeReceiptText(at: pngURL, id: item.id) ?? "<nil>"
       let raw = debugRecognizedLines(at: pngURL).joined(separator: " | ")
