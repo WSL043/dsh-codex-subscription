@@ -219,7 +219,7 @@ func extractReceiptAnswer(from rawLine: String, id: String) -> String? {
   guard cleaned.hasPrefix(id) else { return nil }
   let remainder = String(cleaned.dropFirst(id.count))
   guard let firstScalar = remainder.unicodeScalars.first,
-        receiptSeparators.contains(firstScalar)
+        receiptSeparators.contains(firstScalar) || firstScalar.value > 0x7F
   else {
     return nil
   }
@@ -232,11 +232,14 @@ func extractReceiptAnswer(from rawLine: String, id: String) -> String? {
 
 func recognizeTextObservations(
   cgImage: CGImage,
-  level: VNRequestTextRecognitionLevel
+  level: VNRequestTextRecognitionLevel,
+  languages: [String],
+  autoDetect: Bool
 ) -> [VNRecognizedTextObservation] {
   let request = VNRecognizeTextRequest()
   request.recognitionLevel = level
-  request.recognitionLanguages = ["zh-Hans", "zh-Hant", "ja-JP", "en-US"]
+  request.recognitionLanguages = languages
+  request.automaticallyDetectsLanguage = autoDetect
   request.usesLanguageCorrection = false
   do {
     try VNImageRequestHandler(cgImage: cgImage, options: [:]).perform([request])
@@ -284,12 +287,23 @@ func recognizeReceiptText(at imageURL: URL, id: String) -> String? {
   else {
     return nil
   }
-  let accurate = recognizeTextObservations(cgImage: cgImage, level: .accurate)
-  if let matched = extractFromObservations(accurate, id: id) {
-    return matched
+  let passes: [(VNRequestTextRecognitionLevel, [String], Bool)] = [
+    (.accurate, ["en-US", "zh-Hans", "zh-Hant", "ja-JP"], true),
+    (.accurate, ["en-US"], false),
+    (.accurate, ["ja-JP", "zh-Hans", "zh-Hant", "en-US"], false),
+  ]
+  var anyObservations = false
+  for (level, languages, autoDetect) in passes {
+    let observations = recognizeTextObservations(
+      cgImage: cgImage, level: level, languages: languages, autoDetect: autoDetect)
+    if !observations.isEmpty { anyObservations = true }
+    if let matched = extractFromObservations(observations, id: id) {
+      return matched
+    }
   }
-  if accurate.isEmpty {
-    let fast = recognizeTextObservations(cgImage: cgImage, level: .fast)
+  if !anyObservations {
+    let fast = recognizeTextObservations(
+      cgImage: cgImage, level: .fast, languages: ["en-US"], autoDetect: false)
     if let matched = extractFromObservations(fast, id: id) {
       return matched
     }
@@ -303,12 +317,15 @@ func debugRecognizedLines(at imageURL: URL) -> [String] {
   else {
     return ["<cgimage_failed>"]
   }
-  let accurate = recognizeTextObservations(cgImage: cgImage, level: .accurate)
-    .compactMap { $0.topCandidates(1).first?.string }
-  if !accurate.isEmpty { return accurate }
-  let fast = recognizeTextObservations(cgImage: cgImage, level: .fast)
-    .compactMap { $0.topCandidates(1).first?.string }
-  return fast.isEmpty ? ["<no_observations>"] : fast.map { "[fast] " + $0 }
+  let autoLines = recognizeTextObservations(
+    cgImage: cgImage, level: .accurate,
+    languages: ["en-US", "zh-Hans", "zh-Hant", "ja-JP"], autoDetect: true
+  ).compactMap { $0.topCandidates(1).first?.string }
+  let enLines = recognizeTextObservations(
+    cgImage: cgImage, level: .accurate, languages: ["en-US"], autoDetect: false
+  ).compactMap { $0.topCandidates(1).first?.string }
+  let combined = (autoLines.map { "[auto] " + $0 }) + (enLines.map { "[en] " + $0 })
+  return combined.isEmpty ? ["<no_observations>"] : combined
 }
 
 func isValidPNGImage(at url: URL) -> Bool {
@@ -714,8 +731,8 @@ func dispatchTask(_ rawTask: String) -> String {
       : " When finished, keep the target window and visible result on screen and end without drawing annotations."
   } else {
     promptSuffix = useChinese
-      ? " 完成后必须用屏幕文字标注显示结果，只画一行，格式为 \(receiptId) 加空格和简短结果，勿复述问题。"
-      : " When finished, draw a single-line on-screen text label starting with \(receiptId) followed by a space and the brief result, without repeating the prompt."
+      ? " 完成后必须用屏幕文字标注显示结果，只画一行，格式为 \(receiptId): 加空格和简短结果，勿复述问题。"
+      : " When finished, draw a single-line on-screen text label starting with \(receiptId): followed by a space and the brief result, without repeating the prompt."
   }
   let fullPrompt = rawTask + promptSuffix
 
