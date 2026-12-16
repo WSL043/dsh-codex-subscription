@@ -88,3 +88,29 @@ path-filtered workflow runs 19 checks per sequence, adding default-device and
 level-cache regressions, and records each run's command-to-monitor-silence timing.
 It runs on main and pull requests using the tested image digest and pinned Arch
 package snapshot. These timings are not acoustic latency.
+
+---
+
+# Native macOS Skydive helper
+
+`macos-skydive-helper.swift` is an opt-in, first-party macOS Accessibility,
+ScreenCapture, Vision, and Security helper for driving official Skydive in
+ChatGPT for Mac (`com.openai.sky.dive`) without any third-party CLI or Homebrew
+dependency.
+
+- Compiled locally on first use via `/usr/bin/xcrun swiftc -O` into an
+  owner-only (`0700`) content-addressed cache directory
+  (`~/Library/Caches/dsh-codex-subscription/skydive-native/`). No plugin OAuth
+  tokens or process environment secrets are passed to the compiler or helper.
+- Before reading state, dispatching input, or pressing Stop, the helper verifies
+  the running `com.openai.sky.dive` process in-process through
+  `Security.framework` (`SecCodeCheckValidity`) against OpenAI's Apple Developer
+  Team ID (`2DC432GLL2`).
+- Dispatched tasks (`run` and `frame`) hold an exclusive `flock` dispatch lock
+  and watch `stdin` for EOF (`SKYDIVE_WATCH_STDIN=1`). Cancelling in DSH,
+  toggling the Skydive setting off, parent-process termination, or reaching the
+  90-second wait deadline automatically triggers Skydive's native `Stop` menu
+  action before exiting.
+- Temporary overlay and window PNG captures live inside an ephemeral `0700`
+  per-call scratch directory that the host removes immediately after importing
+  the bounded PNG into DSH's attachment store.

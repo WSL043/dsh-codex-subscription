@@ -115,16 +115,16 @@ Spark 使用独立额度。只返回每周额度的账号仍只显示每周，�
 
 ### Mac 上的 Skydive（Beta）
 
-这个可选功能通过 [Mac 版 ChatGPT 的 Skydive](https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac) 操作**运行 DSH 的那台 Mac**。即使从手机访问，操作的也是 Mac 桌面。它不经过 Codex 子任务，用的是 ChatGPT 桌面端登录账号的权限和额度，不是本插件里选择的账号。
+这个可选原生桥接通过 [Mac 版 ChatGPT 的 Skydive](https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac) 操作**运行 DSH 的那台 Mac**。即使从手机访问，操作的也是 Mac 桌面。它不经过 Codex 子任务，用的是 ChatGPT 桌面端登录账号的权限和额度，不是本插件里选择的账号。
 
-1. 确认 macOS 版本至少为 26，订阅和地区支持 Skydive。从 ChatGPT 打开 Skydive，按提示授权，切换至打字模式，只保留一个空闲实例。
-2. 查看第三方工具 [Wangnov/skydive-cli](https://github.com/Wangnov/skydive-cli/tree/v0.1.1)，信任后再执行 `brew install wangnov/tap/skydive-cli`。目前仅识别 Apple 芯片或 Intel Mac 上标准 Homebrew 目录中的 0.1.1 版。插件不会自动安装软件，也不使用 npm 上的同名包。
-3. 打开**设置 → Codex 订阅 → 联网与工具 → Skydive**（默认关闭）。DeepSeek 等非 Codex 模型还需开启上方的其他模型开关。可以让助手用 `chatgpt_skydive` 的 `status` 检查状态。如果不可用，检查 Mac 上的辅助功能与屏幕录制权限，以及 CLI 能否识别 Skydive 的英文控件。
+1. 确认 macOS 版本至少为 26，订阅和地区支持 Skydive。从 ChatGPT 打开 Skydive，按提示完成授权，切换至打字模式，并只保留一个空闲实例。
+2. 确认宿主 Mac 已安装 Xcode 命令行工具（`xcode-select --install`）。无需安装任何第三方 CLI 或 Homebrew 包：首次调用时插件会在当前用户专属（`0700`）缓存目录本地编译内置的 `native/macos-skydive-helper.swift`，并在交互前校验运行中 `com.openai.sky.dive` 的 OpenAI 官方 Apple 代码签名（Team ID `2DC432GLL2`）。
+3. 打开**设置 → Codex 订阅 → 联网与工具 → Skydive**（默认关闭）。DeepSeek 等非 Codex 模型还需开启上方的其他模型开关。可以让助手用 `chatgpt_skydive` 的 `status` 检查状态。如果不可用，请检查运行 DSH 的宿主进程与 Skydive 在 Mac 上的辅助功能（Accessibility）及屏幕录制（Screen Recording）权限。
 4. 试着说：“用 Skydive 在计算器里算 246 + 137，返回计算器窗口截图（`com.apple.calculator`）。”派发前请在 DSH 中核对具体任务，未获单次批准不会执行。
 
-`run` 返回简短的 OCR 文字；`frame` 把应用窗口截图加入对话。应用标识**只限制截图范围，不限制操作范围**。Skydive 可看见和操作整个桌面。请先隐藏敏感窗口，任务里不要写密码等秘密：本机进程可能看见命令参数，任务和结果可能进入 DSH 历史及当前模型的上下文。CLI 也会在 `~/Library/Application Support/SkydiveAXCLI/` 缓存文字和图片，需自行清理。
+`run` 返回简短的 OCR 文字；`frame` 把应用窗口截图导入 DSH 附件并在导入后立即清理临时截图文件。应用标识**只限制截图范围，不限制操作范围**。Skydive 可看见和操作整个桌面。请先隐藏敏感窗口，任务里不要写密码等秘密：本机进程可能看见命令参数，任务和结果也会进入 DSH 历史及当前模型的上下文。
 
-OCR 可能误读，截图也可能来自同一应用的其他窗口，请核对实际结果。**停止任务请在 Skydive 中点 Stop**。取消 DSH 调用、关闭开关或超时只会结束等待，重试前要先检查桌面。
+OCR 可能误读，截图也可能来自同一应用的其他窗口，请核对实际结果。在 DSH 中点取消、关闭开关、超时或调用 `chatgpt_skydive` 的 `stop` 动作时，都会自动通过菜单请求停止 Skydive；你也可以随时直接在 Skydive 中点 **Stop**。重试前请先检查桌面状态。
 
 ### 使用概览
 

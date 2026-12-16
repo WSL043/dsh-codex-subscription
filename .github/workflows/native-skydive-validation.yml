@@ -1,0 +1,57 @@
+name: Native macOS Skydive validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - native/macos-skydive-helper.swift
+      - src/skydive-cli.js
+      - src/skydive-tool.js
+      - tests/skydive.test.mjs
+      - .github/workflows/native-skydive-validation.yml
+  pull_request:
+    paths:
+      - native/macos-skydive-helper.swift
+      - src/skydive-cli.js
+      - src/skydive-tool.js
+      - tests/skydive.test.mjs
+      - .github/workflows/native-skydive-validation.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-skydive-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos-skydive:
+    name: Compile Swift helper and verify macOS contract
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v5
+        with:
+          version: 11.26.0
+          run_install: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Compile macos-skydive-helper.swift with warnings-as-errors and run native self-test
+        run: |
+          set -euo pipefail
+          out_dir="$(mktemp -d)"
+          chmod 700 "$out_dir"
+          /usr/bin/xcrun swiftc -O -warnings-as-errors -o "$out_dir/macos-skydive-helper" native/macos-skydive-helper.swift
+          chmod 700 "$out_dir/macos-skydive-helper"
+          "$out_dir/macos-skydive-helper" --version
+          "$out_dir/macos-skydive-helper" --self-test
+          rm -rf "$out_dir"
+      - name: Run full Skydive behavior and native builder test suite on macOS
+        run: node --test tests/skydive.test.mjs

@@ -105,6 +105,8 @@ test('release is a prebuilt, documented, removable DSH bundle', () => {
   const included = new Set(pkg.files)
   for (const path of [
     'lib/*.js',
+    'native/linux-voice-helper.py',
+    'native/macos-skydive-helper.swift',
     'cordis.patch.yml',
     'README*.md',
     'compatibility.json',
@@ -112,6 +114,9 @@ test('release is a prebuilt, documented, removable DSH bundle', () => {
     'SECURITY.md',
     'THIRD_PARTY_NOTICES.md',
   ]) assert.equal(included.has(path), true, `package files must include ${path}`)
+  assert.equal(existsSync(new URL('../native/macos-skydive-helper.swift', import.meta.url)), true)
+  assert.doesNotMatch(text('lib/index.js'), /wangnov|SkydiveAXCLI/iu)
+  assert.doesNotMatch(text('lib/client.js'), /wangnov|SkydiveAXCLI/iu)
   assert.equal([...included].some(path => path.startsWith('docs/assets')), false, 'README screenshots stay on GitHub and out of the runtime package')
   assert.equal(pkg.name, 'dsh-codex-subscription')
   // Internal dev packages can enter main without changing the documented stable install or release channel.

@@ -15,6 +15,7 @@
   "files": [
     "lib/*.js",
     "native/linux-voice-helper.py",
+    "native/macos-skydive-helper.swift",
     "locale/*.json",
     "docs/plugin/*.md",
     "cordis.patch.yml",

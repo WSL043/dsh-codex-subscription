@@ -92,7 +92,7 @@ export const en = {
   "otherModels_off": "Off",
   "otherModelsHint": "When off, conversations on DeepSeek and other non-Codex models no longer use subscription web search (DSH search is used instead), image generation or ChatGPT connectors; Codex subscription models are not affected. Phone remote control and voice calls are started by you and are not affected by this switch; set them separately under Phone & more.",
   "skydiveTitle": "Skydive",
-  "skydiveNotice": "On the host Mac, install the third-party CLI (brew install wangnov/tap/skydive-cli) and open Skydive in ChatGPT. Each approved task can control the entire desktop and uses ChatGPT quota. To stop it, use Stop in Skydive, not Cancel in DSH.",
+  "skydiveNotice": "Open Skydive in ChatGPT on the host Mac (requires Xcode Command Line Tools, Accessibility, and Screen Recording). Each approved task can control the entire desktop and uses the ChatGPT app quota. Cancelling in DSH asks Skydive to stop; you can also click Stop directly in Skydive.",
   "skydiveHint": "DSH asks before each task. The switch above also controls Skydive access for non-Codex models.",
   "modelsSectionTitle": "Models",
   "searchSectionTitle": "Search",

@@ -4,13 +4,13 @@ on:
   push:
     branches: [main]
     paths:
-      - native/**
+      - native/linux-voice-helper.py
       - scripts/verify-native-audio.py
       - scripts/run-native-audio-checks.sh
       - .github/workflows/native-audio-validation.yml
   pull_request:
     paths:
-      - native/**
+      - native/linux-voice-helper.py
       - scripts/verify-native-audio.py
       - scripts/run-native-audio-checks.sh
       - .github/workflows/native-audio-validation.yml
