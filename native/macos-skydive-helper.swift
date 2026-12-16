@@ -1,7 +1,6 @@
 import AppKit
 import ApplicationServices
 import CoreGraphics
-import CoreText
 import Darwin
 import Foundation
 import ImageIO
@@ -231,16 +230,26 @@ func extractReceiptAnswer(from rawLine: String, id: String) -> String? {
   return answer.isEmpty ? nil : answer
 }
 
-func recognizeReceiptText(at imageURL: URL, id: String) -> String? {
+func recognizeTextObservations(
+  cgImage: CGImage,
+  level: VNRequestTextRecognitionLevel
+) -> [VNRecognizedTextObservation] {
   let request = VNRecognizeTextRequest()
-  request.recognitionLevel = .accurate
+  request.recognitionLevel = level
   request.recognitionLanguages = ["zh-Hans", "zh-Hant", "ja-JP", "en-US"]
   request.usesLanguageCorrection = false
   do {
-    try VNImageRequestHandler(url: imageURL).perform([request])
-    let observations = request.results ?? []
-    for observation in observations {
-      guard let candidate = observation.topCandidates(1).first?.string else { continue }
+    try VNImageRequestHandler(cgImage: cgImage, options: [:]).perform([request])
+    return request.results ?? []
+  } catch {
+    return []
+  }
+}
+
+func extractFromObservations(_ observations: [VNRecognizedTextObservation], id: String) -> String? {
+  for observation in observations {
+    for candidateObj in observation.topCandidates(3) {
+      let candidate = candidateObj.string
       if let direct = extractReceiptAnswer(from: candidate, id: id) {
         return direct
       }
@@ -265,10 +274,41 @@ func recognizeReceiptText(at imageURL: URL, id: String) -> String? {
         }
       }
     }
-  } catch {
-    return nil
   }
   return nil
+}
+
+func recognizeReceiptText(at imageURL: URL, id: String) -> String? {
+  guard let source = CGImageSourceCreateWithURL(imageURL as CFURL, nil),
+        let cgImage = CGImageSourceCreateImageAtIndex(source, 0, nil)
+  else {
+    return nil
+  }
+  let accurate = recognizeTextObservations(cgImage: cgImage, level: .accurate)
+  if let matched = extractFromObservations(accurate, id: id) {
+    return matched
+  }
+  if accurate.isEmpty {
+    let fast = recognizeTextObservations(cgImage: cgImage, level: .fast)
+    if let matched = extractFromObservations(fast, id: id) {
+      return matched
+    }
+  }
+  return nil
+}
+
+func debugRecognizedLines(at imageURL: URL) -> [String] {
+  guard let source = CGImageSourceCreateWithURL(imageURL as CFURL, nil),
+        let cgImage = CGImageSourceCreateImageAtIndex(source, 0, nil)
+  else {
+    return ["<cgimage_failed>"]
+  }
+  let accurate = recognizeTextObservations(cgImage: cgImage, level: .accurate)
+    .compactMap { $0.topCandidates(1).first?.string }
+  if !accurate.isEmpty { return accurate }
+  let fast = recognizeTextObservations(cgImage: cgImage, level: .fast)
+    .compactMap { $0.topCandidates(1).first?.string }
+  return fast.isEmpty ? ["<no_observations>"] : fast.map { "[fast] " + $0 }
 }
 
 func isValidPNGImage(at url: URL) -> Bool {
@@ -317,43 +357,69 @@ func renderSyntheticReceiptPNG(
   to url: URL,
   lines: [String],
   darkBackground: Bool = false,
-  width: Int = 760,
-  height: Int = 220
+  width: Int = 840,
+  height: Int = 260
 ) -> Bool {
-  let colorSpace = CGColorSpaceCreateDeviceRGB()
   guard
-    let context = CGContext(
-      data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-      space: colorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+    let rep = NSBitmapImageRep(
+      bitmapDataPlanes: nil,
+      pixelsWide: width,
+      pixelsHigh: height,
+      bitsPerSample: 8,
+      samplesPerPixel: 4,
+      hasAlpha: true,
+      isPlanar: false,
+      colorSpaceName: .deviceRGB,
+      bytesPerRow: width * 4,
+      bitsPerPixel: 32),
+    let graphics = NSGraphicsContext(bitmapImageRep: rep)
   else { return false }
-  let bg = darkBackground
-    ? CGColor(red: 0.11, green: 0.12, blue: 0.15, alpha: 1)
-    : CGColor(red: 1, green: 1, blue: 1, alpha: 1)
-  let fg = darkBackground
-    ? CGColor(red: 0.96, green: 0.97, blue: 0.99, alpha: 1)
-    : CGColor(red: 0.05, green: 0.05, blue: 0.06, alpha: 1)
-  context.setFillColor(bg)
-  context.fill(CGRect(x: 0, y: 0, width: width, height: height))
-  let font = CTFontCreateUIFontForLanguage(.system, 34, nil)
-    ?? CTFontCreateWithName("Helvetica-Bold" as CFString, 34, nil)
+
+  NSGraphicsContext.saveGraphicsState()
+  NSGraphicsContext.current = graphics
+  let bgColor = darkBackground
+    ? NSColor(deviceRed: 0.11, green: 0.12, blue: 0.15, alpha: 1.0)
+    : NSColor(deviceRed: 1.0, green: 1.0, blue: 1.0, alpha: 1.0)
+  let fgColor = darkBackground
+    ? NSColor(deviceRed: 0.96, green: 0.97, blue: 0.99, alpha: 1.0)
+    : NSColor(deviceRed: 0.04, green: 0.04, blue: 0.05, alpha: 1.0)
+  bgColor.setFill()
+  NSRect(x: 0, y: 0, width: width, height: height).fill()
+
+  let font = NSFont.systemFont(ofSize: 36, weight: .semibold)
   let attributes: [NSAttributedString.Key: Any] = [
-    NSAttributedString.Key(kCTFontAttributeName as String): font,
-    NSAttributedString.Key(kCTForegroundColorAttributeName as String): fg,
+    .font: font,
+    .foregroundColor: fgColor,
   ]
   let stepY = Double(height) / Double(max(lines.count + 1, 2))
   for (index, text) in lines.enumerated() {
-    let ctLine = CTLineCreateWithAttributedString(
-      NSAttributedString(string: text, attributes: attributes))
-    let y = Double(height) - Double(index + 1) * stepY - 10.0
-    context.textPosition = CGPoint(x: 28, y: max(18.0, y))
-    CTLineDraw(ctLine, context)
+    let y = Double(height) - Double(index + 1) * stepY - 18.0
+    (text as NSString).draw(at: NSPoint(x: 32.0, y: max(18.0, y)), withAttributes: attributes)
   }
-  guard let cgImage = context.makeImage(),
-        let destination = CGImageDestinationCreateWithURL(
-          url as CFURL, "public.png" as CFString, 1, nil)
+  graphics.flushGraphics()
+  NSGraphicsContext.restoreGraphicsState()
+
+  guard let pixels = rep.bitmapData else { return false }
+  let bgLuma = darkBackground ? 30 : 255
+  var contrastingPixels = 0
+  let totalBytes = width * height * 4
+  var offset = 0
+  while offset + 2 < totalBytes {
+    let luma = (Int(pixels[offset]) + Int(pixels[offset + 1]) + Int(pixels[offset + 2])) / 3
+    if abs(luma - bgLuma) > 80 {
+      contrastingPixels += 1
+    }
+    offset += 4
+  }
+  guard contrastingPixels > 200,
+        let pngData = rep.representation(using: .png, properties: [:])
   else { return false }
-  CGImageDestinationAddImage(destination, cgImage, nil)
-  return CGImageDestinationFinalize(destination) && isValidPNGImage(at: url)
+  do {
+    try pngData.write(to: url, options: .atomic)
+    return isValidPNGImage(at: url)
+  } catch {
+    return false
+  }
 }
 
 func runSelfTest() -> Never {
@@ -424,7 +490,8 @@ func runSelfTest() -> Never {
           recognized == item.expected
     else {
       let actual = recognizeReceiptText(at: pngURL, id: item.id) ?? "<nil>"
-      fail("Vision OCR mismatch for \(item.name): expected '\(item.expected)', got '\(actual)'")
+      let raw = debugRecognizedLines(at: pngURL).joined(separator: " | ")
+      fail("Vision OCR mismatch for \(item.name): expected '\(item.expected)', got '\(actual)' (raw: \(raw))")
     }
     ocrResults[item.name] = recognized
   }
