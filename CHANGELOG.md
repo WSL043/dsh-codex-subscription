@@ -10,73 +10,161 @@
 
 ### 中文
 
-- 输入框菜单不再重复显示速度和回答详略。空闲且没有活动记录时，任务按钮会自动隐藏。
-- 在「模型」中按名称或 ID 搜索，按图片、音频或隐藏状态筛选。清除筛选不改变模型可见性，「全部显示」会恢复所有模型。
-- Windows 用户可从开始菜单打开 Skydive，保留一个空输入框，在「联网与工具」点「本地检查」。检查不派发任务，不消耗额度。
-- 默认仅允许检查状态。执行任务前选择「任务与文字回执」，在 DSH 中明确要求使用 Skydive，单次批准后 12 秒内切回。任务可操作整个桌面并消耗 ChatGPT 额度，点 Stop 可中止。
+#### 输入框与会话活动
+
+输入框菜单不再重复显示速度和回答详略。空闲且没有活动记录时，任务按钮会自动隐藏。
+
+#### 模型筛选
+
+在「模型」中按名称或 ID 搜索，按图片、音频或隐藏状态筛选。清除筛选不改变模型可见性，「全部显示」会恢复所有模型。
+
+#### Windows Skydive 本地检查
+
+Windows 用户可从开始菜单打开 Skydive，保留一个空输入框，在「联网与工具」点「本地检查」。检查不派发任务，不消耗额度。
+
+#### 任务授权与额度
+
+默认仅允许检查状态。执行任务前选择「任务与文字回执」，在 DSH 中明确要求使用 Skydive，单次批准后 12 秒内切回。任务可操作整个桌面并消耗 ChatGPT 额度，点 Stop 可中止。
 
 <a id="v351-en"></a>
 
 ### English
 
-- The composer menu no longer repeats speed and verbosity. The activity button stays hidden in idle sessions with no activity to show.
-- Search models by name or ID and filter by image support, audio support or hidden status. Clear filters preserves visibility preferences. Show all restores every model.
-- On Windows, open Skydive from Start with one empty input box. Choose Check locally under Web & tools to check readiness without sending a task or using quota.
-- Status checks are the default. To run a task, choose Tasks and text, explicitly ask DSH to use Skydive, approve once and switch back within 12 seconds. Tasks can control the whole desktop and use ChatGPT quota. Choose Stop to interrupt.
+#### Composer and session activity
+
+The composer menu no longer repeats speed and verbosity. The activity button stays hidden in idle sessions with no activity to show.
+
+#### Model filters
+
+Search models by name or ID and filter by image support, audio support or hidden status. Clear filters preserves visibility preferences. Show all restores every model.
+
+#### Windows Skydive readiness
+
+On Windows, open Skydive from Start with one empty input box. Choose Check locally under Web & tools to check readiness without sending a task or using quota.
+
+#### Task approval and quota
+
+Status checks are the default. To run a task, choose Tasks and text, explicitly ask DSH to use Skydive, approve once and switch back within 12 seconds. Tasks can control the whole desktop and use ChatGPT quota. Choose Stop to interrupt.
 
 <a id="v351-ja"></a>
 
 ### 日本語
 
-- 入力欄のメニューで速度と回答の詳しさが重複する問題を修正しました。実行中のタスクも履歴もない場合は、アクティビティボタンを表示しません。
-- モデル名や ID で検索し、画像、音声、非表示で絞り込めます。絞り込みを解除しても表示設定は変わりません。「すべて表示」で全モデルを戻せます。
-- Windows のスタートから Skydive を開き、空の入力欄を 1 つだけ残します。「Web とツール」の「ローカルで確認」ではタスクを送信せず、利用枠を消費しません。
-- 初期設定は状態確認のみです。「タスクとテキスト」を選び、DSH で Skydive の使用を明示して、1 回限りの承認後 12 秒以内に Skydive に戻ります。タスクはデスクトップ全体を操作でき、ChatGPT の利用枠を消費します。Stop で中止できます。
+#### 入力欄と会話のアクティビティ
+
+入力欄のメニューで速度と回答の詳しさが重複する問題を修正しました。実行中のタスクも履歴もない場合は、アクティビティボタンを表示しません。
+
+#### モデルの絞り込み
+
+モデル名や ID で検索し、画像、音声、非表示で絞り込めます。絞り込みを解除しても表示設定は変わりません。「すべて表示」で全モデルを戻せます。
+
+#### Windows Skydive のローカル確認
+
+Windows のスタートから Skydive を開き、空の入力欄を 1 つだけ残します。「Web とツール」の「ローカルで確認」ではタスクを送信せず、利用枠を消費しません。
+
+#### タスクの承認と利用枠
+
+初期設定は状態確認のみです。「タスクとテキスト」を選び、DSH で Skydive の使用を明示して、1 回限りの承認後 12 秒以内に Skydive に戻ります。タスクはデスクトップ全体を操作でき、ChatGPT の利用枠を消費します。Stop で中止できます。
 
 <a id="v351-es"></a>
 
 ### Español
 
-- El menú ya no repite la velocidad ni el nivel de detalle. El botón de actividad se oculta cuando no hay tareas ni historial.
-- Busca modelos por nombre o ID y filtra por imagen, audio o modelos ocultos. Quitar filtros conserva las preferencias. Mostrar todos vuelve a mostrar todos los modelos.
-- En Windows, abre Skydive desde Inicio con un solo campo vacío. En las herramientas web, usa Comprobar localmente para verificar el estado sin enviar tareas ni consumir cuota.
-- Al principio solo se permite consultar el estado. Elige Tareas y texto, pide a DSH que use Skydive, autoriza una vez y vuelve en 12 segundos. La tarea puede controlar todo el escritorio y consume cuota de ChatGPT. Pulsa Stop para detenerla.
+#### Menú y actividad de la sesión
+
+El menú ya no repite la velocidad ni el nivel de detalle. El botón de actividad se oculta cuando no hay tareas ni historial.
+
+#### Filtros de modelos
+
+Busca modelos por nombre o ID y filtra por imagen, audio o modelos ocultos. Quitar filtros conserva las preferencias. Mostrar todos vuelve a mostrar todos los modelos.
+
+#### Comprobación local de Skydive en Windows
+
+En Windows, abre Skydive desde Inicio con un solo campo vacío. En las herramientas web, usa Comprobar localmente para verificar el estado sin enviar tareas ni consumir cuota.
+
+#### Autorización y cuota
+
+Al principio solo se permite consultar el estado. Elige Tareas y texto, pide a DSH que use Skydive, autoriza una vez y vuelve en 12 segundos. La tarea puede controlar todo el escritorio y consume cuota de ChatGPT. Pulsa Stop para detenerla.
 
 <a id="v351-fr"></a>
 
 ### Français
 
-- Le menu ne répète plus la vitesse et le niveau de détail. Le bouton d’activité disparaît en l’absence de tâche et d’historique.
-- Recherchez les modèles par nom ou ID et filtrez par image, audio ou modèles masqués. Effacer les filtres conserve vos choix. Tout afficher rétablit tous les modèles.
-- Sous Windows, ouvrez Skydive depuis le menu Démarrer avec un seul champ vide. Dans les outils web, choisissez Vérifier en local pour contrôler l’état sans envoyer de tâche ni consommer de quota.
-- Par défaut, seul le contrôle de l’état est permis. Choisissez Tâches et texte, demandez à DSH d’utiliser Skydive, autorisez une fois et revenez sous 12 secondes. La tâche peut contrôler tout le bureau et utilise le quota ChatGPT. Cliquez sur Stop pour l’interrompre.
+#### Menu et activité de la session
+
+Le menu ne répète plus la vitesse et le niveau de détail. Le bouton d’activité disparaît en l’absence de tâche et d’historique.
+
+#### Filtres des modèles
+
+Recherchez les modèles par nom ou ID et filtrez par image, audio ou modèles masqués. Effacer les filtres conserve vos choix. Tout afficher rétablit tous les modèles.
+
+#### Vérification locale de Skydive sous Windows
+
+Sous Windows, ouvrez Skydive depuis le menu Démarrer avec un seul champ vide. Dans les outils web, choisissez Vérifier en local pour contrôler l’état sans envoyer de tâche ni consommer de quota.
+
+#### Autorisation et quota
+
+Par défaut, seul le contrôle de l’état est permis. Choisissez Tâches et texte, demandez à DSH d’utiliser Skydive, autorisez une fois et revenez sous 12 secondes. La tâche peut contrôler tout le bureau et utilise le quota ChatGPT. Cliquez sur Stop pour l’interrompre.
 
 <a id="v351-de"></a>
 
 ### Deutsch
 
-- Das Menü zeigt Geschwindigkeit und Antwortlänge nur einmal an. Ohne laufende Aufgabe und Verlauf bleibt die Aktivitätsschaltfläche ausgeblendet.
-- Modelle nach Name oder ID suchen und nach Bild, Audio oder ausgeblendeten Modellen filtern. Filter löschen behält die Sichtbarkeit bei. Alle anzeigen blendet sämtliche Modelle ein.
-- Unter Windows Skydive über das Startmenü mit einem leeren Eingabefeld öffnen. Bei den Webtools lässt sich der Status mit „Lokal prüfen“ ohne Auftrag und Kontingentverbrauch prüfen.
-- Standardmäßig ist nur die Statusprüfung erlaubt. „Aufgaben und Text“ wählen, DSH ausdrücklich um Skydive bitten, einmal erlauben und innerhalb von 12 Sekunden zurückwechseln. Aufgaben können den gesamten Desktop steuern und verbrauchen ChatGPT-Kontingent. Mit Stop abbrechen.
+#### Eingabefeld und Sitzungsaktivität
+
+Das Menü zeigt Geschwindigkeit und Antwortlänge nur einmal an. Ohne laufende Aufgabe und Verlauf bleibt die Aktivitätsschaltfläche ausgeblendet.
+
+#### Modellfilter
+
+Modelle nach Name oder ID suchen und nach Bild, Audio oder ausgeblendeten Modellen filtern. Filter löschen behält die Sichtbarkeit bei. Alle anzeigen blendet sämtliche Modelle ein.
+
+#### Lokale Prüfung von Skydive unter Windows
+
+Unter Windows Skydive über das Startmenü mit einem leeren Eingabefeld öffnen. Bei den Webtools lässt sich der Status mit „Lokal prüfen“ ohne Auftrag und Kontingentverbrauch prüfen.
+
+#### Freigaben und Kontingent
+
+Standardmäßig ist nur die Statusprüfung erlaubt. „Aufgaben und Text“ wählen, DSH ausdrücklich um Skydive bitten, einmal erlauben und innerhalb von 12 Sekunden zurückwechseln. Aufgaben können den gesamten Desktop steuern und verbrauchen ChatGPT-Kontingent. Mit Stop abbrechen.
 
 <a id="v351-ru"></a>
 
 ### Русский
 
-- Скорость и подробность ответа больше не дублируются в меню. Если нет текущих задач и истории, кнопка активности скрыта.
-- Ищите модели по имени или ID и фильтруйте по поддержке изображений, звука или видимости. Сброс фильтров сохраняет настройки видимости. «Показать все» возвращает все модели.
-- В Windows откройте Skydive через меню «Пуск» и оставьте одно пустое поле ввода. В разделе веб-инструментов нажмите «Проверить локально». Проверка не отправляет задачу и не расходует квоту.
-- По умолчанию доступна только проверка состояния. Выберите «Задачи и текст», попросите DSH использовать Skydive, разрешите один раз и вернитесь в течение 12 секунд. Задача может управлять всем рабочим столом и расходует квоту ChatGPT. Для остановки нажмите Stop.
+#### Меню и активность сеанса
+
+Скорость и подробность ответа больше не дублируются в меню. Если нет текущих задач и истории, кнопка активности скрыта.
+
+#### Фильтры моделей
+
+Ищите модели по имени или ID и фильтруйте по поддержке изображений, звука или видимости. Сброс фильтров сохраняет настройки видимости. «Показать все» возвращает все модели.
+
+#### Локальная проверка Skydive в Windows
+
+В Windows откройте Skydive через меню «Пуск» и оставьте одно пустое поле ввода. В разделе веб-инструментов нажмите «Проверить локально». Проверка не отправляет задачу и не расходует квоту.
+
+#### Подтверждение и квота
+
+По умолчанию доступна только проверка состояния. Выберите «Задачи и текст», попросите DSH использовать Skydive, разрешите один раз и вернитесь в течение 12 секунд. Задача может управлять всем рабочим столом и расходует квоту ChatGPT. Для остановки нажмите Stop.
 
 <a id="v351-pt"></a>
 
 ### Português
 
-- O menu deixou de repetir a velocidade e o nível de detalhe. O botão de atividade fica oculto quando não há tarefas nem histórico.
-- Busque modelos por nome ou ID e filtre por imagem, áudio ou modelos ocultos. Limpar filtros preserva as preferências. Mostrar todos restaura a visibilidade de todos os modelos.
-- No Windows, abra o Skydive pelo menu Iniciar e deixe um único campo vazio. Nas ferramentas da web, use Verificar localmente para conferir o estado sem enviar tarefas nem consumir cota.
-- Por padrão, só é possível consultar o estado. Selecione Tarefas e texto, peça ao DSH que use o Skydive, autorize uma vez e volte em até 12 segundos. A tarefa pode controlar toda a área de trabalho e consome cota do ChatGPT. Use Stop para interromper.
+#### Menu e atividade da sessão
+
+O menu deixou de repetir a velocidade e o nível de detalhe. O botão de atividade fica oculto quando não há tarefas nem histórico.
+
+#### Filtros de modelos
+
+Busque modelos por nome ou ID e filtre por imagem, áudio ou modelos ocultos. Limpar filtros preserva as preferências. Mostrar todos restaura a visibilidade de todos os modelos.
+
+#### Verificação local do Skydive no Windows
+
+No Windows, abra o Skydive pelo menu Iniciar e deixe um único campo vazio. Nas ferramentas da web, use Verificar localmente para conferir o estado sem enviar tarefas nem consumir cota.
+
+#### Autorização e cota
+
+Por padrão, só é possível consultar o estado. Selecione Tarefas e texto, peça ao DSH que use o Skydive, autorize uma vez e volte em até 12 segundos. A tarefa pode controlar toda a área de trabalho e consome cota do ChatGPT. Use Stop para interromper.
 
 ## [v3.5.0](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.5.0)
 
