@@ -15,7 +15,7 @@ if (!existsSync(dependencies)) throw new Error('Official pnpm runtime dependenci
 // through a junction can break its relative package links on Windows runners.
 const probe = mkdtempSync(join(runner, 'node_modules', '.pnpm', 'subscription-tests-'))
 try {
-  for (const name of ['src', 'tests', 'scripts', 'locale', 'docs/plugin', 'package.json', 'cordis.patch.yml']) {
+  for (const name of ['src', 'tests', 'scripts', 'native', 'locale', 'docs/plugin', 'package.json', 'cordis.patch.yml']) {
     cpSync(join(source, name), join(probe, name), { recursive: true })
   }
   if (process.env.DSH_TEST_CONNECTION_BASELINE) {

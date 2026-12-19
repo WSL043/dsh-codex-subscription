@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { gunzipSync } from 'node:zlib'
+import { openCodexSettings } from './support/open-codex-settings.mjs'
 import { launchChrome } from './support/cdp.mjs'
 import {
   assertCleanLogs,
@@ -236,9 +237,11 @@ async function verifyNonCodexFetchReady(runner, { profile, env }) {
 async function runChromeUiVerification(url) {
   const chrome = await launchChrome({ width: 1280, height: 840 })
   try {
-    if (process.env.DSH_ACCEPT_LANG === 'zh-CN') {
-      await chrome.send('Emulation.setLocaleOverride',{locale:'zh-CN'})
-      await chrome.addInitScript("Object.defineProperties(navigator, {language:{get:()=> 'zh-CN'}, languages:{get:()=> ['zh-CN','zh']}})")
+    const locale = process.env.DSH_ACCEPT_LANG
+    if (['en-US','zh-CN','ja-JP'].includes(locale)) {
+      await chrome.send('Emulation.setLocaleOverride',{locale})
+      const languages = JSON.stringify([locale,locale.split('-')[0]])
+      await chrome.addInitScript("Object.defineProperties(navigator, {language:{get:()=> " + languages + "[0]}, languages:{get:()=> " + languages + "}})")
     }
     await chrome.addInitScript(`(() => {
       window.__acceptHostWarnings = [];
@@ -253,83 +256,9 @@ async function runChromeUiVerification(url) {
     await chrome.until('document.body && document.body.innerText.trim().length > 0', 20_000, 'DSH web app root')
     await chrome.wait(1200)
 
-    // Dismiss first-run preview notice if shown
-    await chrome.eval(`(() => {
-      const btn = [...document.querySelectorAll('button')].find(el => /^(Continue|続ける|继续)$/iu.test((el.textContent || '').trim()));
-      if (btn) btn.click();
-    })()`)
-    await chrome.wait(500)
-
-    // Open Settings (directly or via the bottom-left Account menu / More button),
-    // retrying briefly so cold CI runners finish mounting the sidebar and popover.
-    const openedSettings = await chrome.eval(`(async () => {
-      const matchesAny = (el, re) => [
-        el.textContent,
-        el.getAttribute('aria-label'),
-        el.getAttribute('title'),
-      ].some(value => re.test((value || '').trim()));
-      const findBtn = re => [...document.querySelectorAll('button, a, [role="button"], [role="menuitem"]')].find(el => matchesAny(el, re));
-      const dismissNotice = () => {
-        const btn = [...document.querySelectorAll('button')].find(el => /^(Continue|続ける|继续)$/iu.test((el.textContent || '').trim()));
-        if (btn) btn.click();
-      };
-      const deadline = Date.now() + 15_000;
-      let target;
-      while (Date.now() < deadline) {
-        dismissNotice();
-        target = findBtn(/^(Settings|设置|設定)$/iu);
-        if (target) break;
-        const triggers = [
-          ...document.querySelectorAll('button[aria-label="Account menu"]'),
-          ...[...document.querySelectorAll('button, [role="button"]')].filter(el => matchesAny(el, /^(More|更多|その他)$/iu)).reverse(),
-        ].filter((el, i, arr) => arr.indexOf(el) === i);
-        for (const trigger of triggers) {
-          trigger.click();
-          const pollUntil = Date.now() + 2000;
-          while (Date.now() < pollUntil) {
-            target = findBtn(/Settings|设置|設定/iu);
-            if (target) break;
-            await new Promise(r => setTimeout(r, 150));
-          }
-          if (target) break;
-          document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-          await new Promise(r => setTimeout(r, 150));
-        }
-        if (target) break;
-        await new Promise(r => setTimeout(r, 300));
-      }
-      if (!target) {
-        const sample = [...document.querySelectorAll('button, a, [role="button"], [role="menuitem"]')].map(el => (el.textContent || el.getAttribute('aria-label') || '').trim()).filter(Boolean).slice(0, 20);
-        return { found: false, sample };
-      }
-      target.click();
-      return { found: true, label: (target.textContent || target.getAttribute('aria-label') || '').trim() };
-    })()`)
-    assert.equal(openedSettings.found, true, `Could not find Settings button in DSH Web UI (sample: ${JSON.stringify(openedSettings.sample ?? [])})`)
-    await chrome.wait(1200)
-
-    const navCheck = await chrome.eval(`(() => {
-      const codexNav = [...document.querySelectorAll('button, a, [role="tab"], [role="menuitem"]')]
-        .find(el => /^Codex(?:\\s*(?:Subscription|订阅|サブスクリプション))?$/iu.test((el.textContent || '').trim()));
-      if (codexNav) codexNav.click();
-      return {
-        foundCodexSection: Boolean(codexNav),
-        codexLabel: codexNav ? (codexNav.textContent || '').trim() : null,
-      };
-    })()`)
-    assert.equal(navCheck.foundCodexSection, true, 'Codex Subscription section did not appear in Settings')
+    const navCheck = await openCodexSettings(chrome)
+    const { tabs } = navCheck
     await chrome.wait(900)
-
-    const tabs = await chrome.until(
-      `(() => {
-        const list = [...document.querySelectorAll('.codexSettingsTabs button[role="tab"]')].map(t => (t.textContent || '').trim()).filter(Boolean);
-        return list.length >= 5 ? list : null;
-      })()`,
-      15_000,
-      'Codex settings tabs',
-    )
-
-    // Navigate from the initial tab through search, including a collapsed group.
     const searchPage = await chrome.eval(`(async () => {
       const input = document.querySelector('.codexSettingsSearch input')
       if (!input) return null

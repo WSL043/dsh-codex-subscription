@@ -11,6 +11,7 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { openCodexSettings } from './support/open-codex-settings.mjs'
 import { launchChrome } from './support/cdp.mjs'
 import {
   assertCleanLogs,
@@ -79,100 +80,13 @@ async function verifyChromeSkydiveToggle(url) {
     await chrome.until('document.body && document.body.innerText.trim().length > 0', 20_000, 'DSH web app root')
     await chrome.wait(1200)
 
-    // Dismiss first-run preview notice if shown
-    await chrome.eval(`(() => {
-      const btn = [...document.querySelectorAll('button')].find(el => /^(Continue|続ける|继续)$/iu.test((el.textContent || '').trim()));
-      if (btn) btn.click();
-    })()`)
-    await chrome.wait(500)
-
-    const openedSettings = await chrome.eval(`(async () => {
-      const matchesAny = (el, re) => [
-        el.textContent,
-        el.getAttribute('aria-label'),
-        el.getAttribute('title'),
-      ].some(value => re.test((value || '').trim()));
-      const findBtn = re => [...document.querySelectorAll('button, a, [role="button"], [role="menuitem"]')].find(el => matchesAny(el, re));
-      const dismissNotice = () => {
-        const btn = [...document.querySelectorAll('button')].find(el => /^(Continue|続ける|继续)$/iu.test((el.textContent || '').trim()));
-        if (btn) btn.click();
-      };
-      const deadline = Date.now() + 15_000;
-      let target;
-      while (Date.now() < deadline) {
-        dismissNotice();
-        target = findBtn(/^(Settings|设置|設定)$/iu);
-        if (target) break;
-        const triggers = [
-          ...document.querySelectorAll('button[aria-label="Account menu"]'),
-          ...[...document.querySelectorAll('button, [role="button"]')].filter(el => matchesAny(el, /^(More|更多|その他)$/iu)).reverse(),
-        ].filter((el, i, arr) => arr.indexOf(el) === i);
-        for (const trigger of triggers) {
-          trigger.click();
-          const pollUntil = Date.now() + 2000;
-          while (Date.now() < pollUntil) {
-            target = findBtn(/Settings|设置|設定/iu);
-            if (target) break;
-            await new Promise(r => setTimeout(r, 150));
-          }
-          if (target) break;
-          document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-          await new Promise(r => setTimeout(r, 150));
-        }
-        if (target) break;
-        await new Promise(r => setTimeout(r, 300));
-      }
-      if (!target) return { found: false };
-      target.click();
-      return { found: true };
-    })()`)
-    assert.equal(openedSettings.found, true, 'Could not open Settings in DSH Web UI on macOS')
-    await chrome.wait(1200)
-
-    // Poll for Codex nav inside Settings and re-click until the 5 Codex settings tabs mount
-    const tabsResult = await chrome.eval(`(async () => {
-      const readTabs = () => [...document.querySelectorAll('.codexSettingsTabs button[role="tab"], [role="tablist"] button[role="tab"]')]
-        .map(t => (t.textContent || '').trim())
-        .filter(Boolean);
-      const deadline = Date.now() + 25_000;
-      let clicked = false;
-      while (Date.now() < deadline) {
-        const existing = readTabs();
-        if (existing.length >= 5) return { ok: true, tabs: existing };
-        const roots = [...document.querySelectorAll('[role="dialog"]'), document];
-        let codexNav = null;
-        for (const scope of roots) {
-          codexNav = [...scope.querySelectorAll('button, a, [role="tab"], [role="menuitem"], [role="button"]')]
-            .find(el => /^Codex(?:\\s*(?:Subscription|订阅|サブスクリプション))?$/iu.test((el.textContent || '').trim()));
-          if (codexNav) break;
-        }
-        if (codexNav) {
-          clicked = true;
-          codexNav.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
-          codexNav.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
-          codexNav.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
-          codexNav.click();
-        }
-        await new Promise(r => setTimeout(r, 500));
-      }
-      return {
-        ok: false,
-        clicked,
-        sample: (document.body.innerText || '').slice(0, 600),
-      };
-    })()`)
-    assert.equal(
-      tabsResult.ok,
-      true,
-      `Codex settings tabs did not mount on macOS (clicked=${tabsResult.clicked}, sample=${JSON.stringify(tabsResult.sample ?? '')})`,
-    )
-    const tabs = tabsResult.tabs
+    const { tabs } = await openCodexSettings(chrome)
     await chrome.clickElement('.codexSettingsTabs button[role="tab"], [role="tablist"] button[role="tab"]', tabs[2])
-    await chrome.wait(600)
+    await chrome.until("!!document.querySelector('[role=tabpanel]:not([hidden]) section[aria-label=Skydive] button[role=switch]:not(:disabled)')",
+      15000, 'macOS Skydive settings loaded')
 
     const toggleOutcome = await chrome.eval(`(async () => {
-      const section = [...document.querySelectorAll('section.codexSubscriptionCard')]
-        .find(el => /Skydive/iu.test(el.getAttribute('aria-label') || el.textContent || ''));
+      const section = document.querySelector('[role=tabpanel]:not([hidden]) section[aria-label=Skydive]');
       if (!section) return { foundSection: false };
       const sw = section.querySelector('button[role="switch"], input[type="checkbox"]');
       if (!sw) return { foundSection: true, foundSwitch: false };
