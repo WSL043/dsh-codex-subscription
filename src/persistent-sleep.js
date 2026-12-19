@@ -1,10 +1,11 @@
+import { countActivity, recordActivity } from './activity-summary.js'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 
 const name = 'codex_sleep'
 const inactive = 'codex_sleep requires a live Persistent root agent'
 
 /** Keep the definition stable across step capture, policy checks and dispatch. */
-export function installPersistentSleep(ctx, isActive) {
+export function installPersistentSleep(ctx, isActive, monitor) {
   const tools = typeof ctx.get === 'function' ? ctx.get('tools') : ctx.tools
   const dynamic = typeof tools?.include === 'function'
   const conditional = typeof tools?.register === 'function' && typeof tools.resolve === 'function'
@@ -27,16 +28,25 @@ export function installPersistentSleep(ctx, isActive) {
 
       const { promise, resolve, reject } = Promise.withResolvers()
       const wait = { agent, resolve, reject }
+      const start = Date.now()
+      let manual = false
+      const finish = monitor?.begin(agent, seconds, () => { manual = true; resolve('input') })
       const abort = () => reject(signal.reason)
       const timer = setTimeout(resolve, seconds * 1000, 'elapsed')
+      countActivity('persistent')
       pending.add(wait)
       signal.addEventListener('abort', abort, { once: true })
       try {
         const reason = await promise
         signal.throwIfAborted()
         if (!active(agent)) throw new Error(inactive)
+        recordActivity(reason === 'elapsed' ? 'persistentTimer' : manual ? 'persistentWake' : 'persistentInput', Date.now()-start)
         return reason
+      } catch (error) {
+        recordActivity(signal.aborted ? 'persistentCancel' : 'persistentExit', Date.now()-start)
+        throw error
       } finally {
+        finish?.()
         clearTimeout(timer)
         signal.removeEventListener('abort', abort)
         pending.delete(wait)

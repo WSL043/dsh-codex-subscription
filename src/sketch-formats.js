@@ -3,7 +3,7 @@ import { applySketchCommands } from './sketch-commands.js'
 import { createSketchLayers, SKETCH_RATIOS } from './sketch-layers.js'
 import { normalizeBlend } from './sketch-effects.js'
 
-export const SKETCH_FILE_ACCEPT = '.dsh-sketch.json,image/png,image/jpeg,image/webp'
+export const SKETCH_FILE_ACCEPT = '.dsh-sketch.json,.svg,image/png,image/jpeg,image/webp'
 const canvas=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c}
 export function encodeSketchDocument(doc) {
   return JSON.stringify({format:'dsh-sketch',version:1,doc})

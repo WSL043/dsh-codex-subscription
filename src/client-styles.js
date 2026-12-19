@@ -1,4 +1,43 @@
 export const STYLE = `
+.codexDraftMedia{display:flex;flex-wrap:wrap;gap:4px 12px;padding-block:3px;flex-basis:100%;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
+.codexDraftMedia>span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:100%}
+.codexDraftMedia>span[data-skipped=true]{color:var(--dsw-alias-state-warning,#bb8029)}
+.codexActivityButton{display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:4px;border:0;border-radius:8px;color:var(--dsw-alias-label-secondary);background:transparent;cursor:pointer;font-size:12px}
+.codexActivityButton:hover,.codexActivityButton[aria-expanded=true]{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.codexTaskPanel.codexQuotaPopover{width:min(336px,calc(100vw - 24px));max-height:min(460px,70vh);overflow:auto;padding:14px;line-height:20px;font-size:13px;font-variant-numeric:tabular-nums}
+.codexTaskPanel>*+*{padding-block:7px;border-top:1px solid var(--dsw-alias-border-l2)}
+.codexTaskPanel summary{cursor:pointer}
+@media(max-width:560px){.codexActivityButton span{display:none}}
+.codexBudgetPreview{display:grid;gap:2px;font-size:12px;line-height:18px;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-secondary)}
+.codexBudgetPreview>.codexSubscriptionPreferenceLabel{font:inherit;color:inherit}
+.codexSessionSummary{font-size:12px;color:var(--dsw-alias-label-secondary);padding:4px 10px;max-width:300px;overflow-wrap:anywhere}
+.codexSettingsSearch{padding:8px 0 4px;position:relative}
+.codexSettingsSearch input,.codexPickerFilter input[type=search]{box-sizing:border-box;min-width:0;width:100%;padding:9px 12px;border:1px solid var(--dsw-alias-border-l2,#8885);background:var(--dsw-alias-bg-layer-2,transparent);color:inherit;border-radius:10px;font:inherit}
+.codexSettingsSearch>div{max-height:min(240px,35vh);overflow:auto;display:grid;padding:6px 0;gap:3px}
+.codexSettingsSearch button,.codexInlineStats,.codexPickerFilter{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.codexSettingsSearch button,.codexInlineStats button,.codexPickerFilter button{border:none;background:transparent;color:inherit;text-align:start;border-radius:7px;padding:6px;cursor:pointer;font:inherit}
+.codexSettingsSearch button:hover{background:var(--dsw-alias-bg-layer-2,#80808017)}
+.codexInlineStats,.codexSettingsSearch small{font-size:12px;color:var(--dsw-alias-label-secondary)}
+.codexEffortChoices{display:flex;align-items:center;justify-content:flex-end;gap:6px;max-width:100%;min-width:0}
+.codexEffortChoices .codexSubscriptionContextTrigger:first-child:not(:last-child){min-width:0;max-width:min(186px,42vw)}
+.codexEffortChoices .codexSubscriptionContextTrigger>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.codexEffortChoices .codexSubscriptionContextTrigger svg{flex:none}
+.codexEffortDefaults .codexSubscriptionPreferenceCopy{flex:1 1 130px}
+.dcsMenu:has([role=menuitemcheckbox]){min-width:min(176px,calc(100vw - 32px));max-height:min(390px,calc(100vh - 32px))}
+@media(max-width:430px){.codexEffortChoices{margin-inline-start:auto}}
+.dcsMenu:has([role=menuitemcheckbox]) button{min-height:30px;padding-inline:10px}
+.dcsMenu:has([role=menuitemcheckbox]) button[role=menuitem]{justify-content:center}
+.codexPickerFilter label{display:flex;align-items:center;gap:6px;padding:6px 5px;cursor:pointer;overflow-wrap:anywhere}
+.codexPickerFilter{padding:6px 0;font-size:13px}
+.codexSubscription :focus-visible{outline:2px solid var(--dsw-alias-label-primary,currentColor);outline-offset:2px}
+.codexSubscription .codexSubscriptionPreferenceCopy{min-width:0;overflow-wrap:anywhere}
+.codexSubscription .codexSettingsTabs{overflow-x:auto;scrollbar-width:thin}
+.codexSubscription .codexSettingsTabs [role=tab]{flex-shrink:0}
+.codexVoiceCounter,.codexSleepCounter{font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;color:inherit}
+.codexSleepCounter{border-radius:12px;padding:3px 8px;cursor:pointer;border:1px solid #80808050;background:transparent}
+@media(max-width:540px){.codexSleepCounter span{display:none}.codexSubscription .codexSubscriptionPreference{flex-wrap:wrap}.codexSubscription .codexSubscriptionContextTrigger{max-width:100%}}
+@media(prefers-reduced-motion:reduce){.codexSubscription *{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
 .codexModelSelectBolt{display:block;flex:none;width:14px;height:14px;color:var(--dsw-alias-label-primary)}
 .codexModelInlineLabel{display:inline}
 .codexModelInlineLabel>.codexModelSelectBolt{display:inline-block;vertical-align:-2px;margin-inline-end:4px}

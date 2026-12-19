@@ -10,9 +10,14 @@ export function recordReplayStrokeOrder(doc, strokes) {
   if (strokes.length > 1 && strokes.some(item => item.layer !== strokes[0].layer)) strokeOrders.set(doc, strokes)
 }
 
+const trimmed = new WeakSet()
+export const replayTrimmed = states => trimmed.has(states)
+
 export function recordReplayState(states, doc) {
   if (states.at(-1) === doc) return
+  if (!states.length) trimmed.delete(states)
   states.push(doc)
+  if (states.length > MAX_REPLAY_STATES) trimmed.add(states)
   if (states.length > MAX_REPLAY_STATES) states.splice(0, states.length - MAX_REPLAY_STATES)
 }
 

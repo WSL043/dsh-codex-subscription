@@ -1,3 +1,4 @@
+import { countActivity } from './activity-summary.js'
 import { fedrampHeaders } from './account-vault.js'
 import { readSubscriptionCredentials } from './subscription-credentials.js'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
@@ -118,7 +119,10 @@ export function createCodexImageTool(options) {
     output: {
       schema: imageOutputSchema(),
       render: (_args, value) => imageContent(value),
-      presentationMeta: (_args, value) => ({
+      presentationMeta: (args, value) => ({
+        ...(Array.isArray(args?.referenceImages) && args.referenceImages.length ? {
+          references: args.referenceImages.slice(0,5).map(ref => ref?.attachmentId ? 'attachment' : 'file')
+        } : {}),
         kind: 'codex-subscription-image',
         schemaVersion: ORIGINAL_IMAGE_SCHEMA_VERSION,
         original: value.original,
@@ -131,148 +135,166 @@ export function createCodexImageTool(options) {
     isConcurrencySafe: () => false,
     async execute(args, exec) {
       const sessionId = exec.agent?.id
-      const assertContext = async () => {
-        exec.signal.throwIfAborted()
-        if (typeof sessionId !== 'string' || sessionId.trim() === '' || sessionId.length > 512
-          || (await options.resolveSession?.(sessionId))?.id !== sessionId) {
-          throw new Error('Codex image generation requires a session-owned tool call')
-        }
-        if (options.allowed?.(sessionId) === false) throw new Error('Codex image generation is turned off for conversations on other models (Settings → Codex subscription → Web & tools → "DeepSeek and other models can use subscription features")')
-      }
-      // Reject orphaned/direct calls before credentials, reference reads or paid work.
-      await assertContext()
-      if (Array.isArray(args.referenceImages) && args.referenceImages.length === 0) {
-        const { referenceImages: _empty, ...rest } = args
-        args = rest
-      }
-      assertImageOperation(options.getFeatures?.(), args.referenceImages !== undefined)
-      const defaults = readImageDefaults(options.getFeatures?.())
-      args = { ...args, model: args.model ?? defaults.imageModel, quality: args.quality ?? defaults.imageQuality }
-      const prompt = nonEmpty(args.prompt)
-      if (prompt === undefined) throw new Error('prompt must be a non-empty string')
-      const imageOptions = normalizeImageOptions(args)
-      const editing = args.referenceImages !== undefined
-      const animated = args.gif !== undefined
-      const mediaType = animated ? 'image/gif' : 'image/png'
-      if (animated) {
-        if (!record(args.gif)) throw new Error('Invalid animated GIF options')
-        const { frameCount, frameDurationMs } = args.gif
-        if ((frameCount !== undefined && (!Number.isInteger(frameCount) || frameCount < 2 || frameCount > 16))
-          || (frameDurationMs !== undefined && (!Number.isInteger(frameDurationMs) || frameDurationMs < 20 || frameDurationMs > 2000))) {
-          throw new Error('Invalid animated GIF options')
-        }
-        imageOptions.animation = {
-          output_format: 'gif',
-          ...(frameCount === undefined ? {} : { frame_count: frameCount }),
-          ...(frameDurationMs === undefined ? {} : { frame_duration_ms: frameDurationMs }),
-        }
-      }
-      const { access, accountId } = await readSubscriptionCredentials(options.getAuth, options.readCredential, exec.signal)
-      if (typeof access !== 'string' || access.length === 0
-        || typeof accountId !== 'string' || accountId.length === 0) {
-        throw new Error('ChatGPT subscription is not signed in')
-      }
-      if (!attachments.imageLimits.mediaTypes.includes(mediaType)) {
-        throw new Error(`This DSH installation does not accept ${animated ? 'GIF' : 'PNG'} image attachments`)
-      }
-      const maximumBytes = Math.min(
-        attachments.imageLimits.maxImageBytes,
-        attachments.imageLimits.maxMessageImageBytes,
-      )
-      const sessionMessages = editing && typeof options.getSessionMessages === 'function'
-        ? await options.getSessionMessages(sessionId)
-        : undefined
-      const images = editing
-        ? await editImages(args.referenceImages, attachments, exec.signal, sessionMessages ?? (options.getSessionMessages ? [] : undefined))
-        : undefined
-      let response
-      await assertContext()
-      assertImageOperation(options.getFeatures?.(), editing)
+      let phase
       try {
-        response = await fetchImage(editing ? CODEX_IMAGE_EDIT_URL : CODEX_IMAGE_GENERATION_URL, {
-          method: 'POST',
-          redirect: 'error',
-          headers: {
-            authorization: `Bearer ${access}`,
-            'chatgpt-account-id': accountId,
-            ...fedrampHeaders(access),
-            accept: 'application/json',
-            'content-type': 'application/json',
-            originator: 'pi',
-            'x-codex-image-turn-id': String(exec.callId),
-            'user-agent': USER_AGENT,
-          },
-          body: JSON.stringify({
-            ...(images === undefined ? {} : { images }),
-            prompt,
-            background: imageOptions.background,
-            model: resolveImageModel(args.model),
-            quality: imageOptions.quality,
-            size: imageOptions.size,
-            ...imageOptions.animation,
-          }),
-          signal: exec.signal,
-        })
-      } catch (error) {
-        if (exec.signal.aborted) throw exec.signal.reason
-        throw new Error(`Codex image ${editing ? 'edit' : 'generation'} request failed${requestFailureReason(error)}`, { cause: error })
-      }
-      if (!response.ok) {
-        const authFailure = await authFailureMessage(response)
-        const requestId = supportId(response)
-        // A 403 the ChatGPT backend itself sends is a refusal for this account (plan, workspace or region), not an
-        // expired sign-in: signing in again changes nothing, so say so instead of asking for it (#173).
-        if (response.status === 403 && authFailure === ACCESS_DENIED) throw new Error(`${await refusalMessage(response, editing)}${requestId}`)
-        if (authFailure !== undefined) throw new Error(authFailure)
-        if (response.status === 429) throw new Error(`${await limitMessage(response)}${requestId}`)
-        if (animated && response.status === 400) {
-          const body = await readTextWithin(response, 16 * 1024)
-          if (/GIF output is not enabled for this request/iu.test(body)) {
-            throw new Error(`GIF generation is not yet available through this Codex subscription connection. Try ChatGPT Images in the browser.${requestId}`)
+        const assertContext = async () => {
+          exec.signal.throwIfAborted()
+          if (typeof sessionId !== 'string' || sessionId.trim() === '' || sessionId.length > 512
+            || (await options.resolveSession?.(sessionId))?.id !== sessionId) {
+            throw new Error('Codex image generation requires a session-owned tool call')
+          }
+          if (options.allowed?.(sessionId) === false) throw new Error('Codex image generation is turned off for conversations on other models (Settings → Codex subscription → Web & tools → "DeepSeek and other models can use subscription features")')
+        }
+        // Reject orphaned/direct calls before credentials, reference reads or paid work.
+        await assertContext()
+        if (Array.isArray(args.referenceImages) && args.referenceImages.length === 0) {
+          const { referenceImages: _empty, ...rest } = args
+          args = rest
+        }
+        assertImageOperation(options.getFeatures?.(), args.referenceImages !== undefined)
+        const defaults = readImageDefaults(options.getFeatures?.())
+        args = { ...args, model: args.model ?? defaults.imageModel, quality: args.quality ?? defaults.imageQuality }
+        const prompt = nonEmpty(args.prompt)
+        if (prompt === undefined) throw new Error('prompt must be a non-empty string')
+        const imageOptions = normalizeImageOptions(args)
+        const editing = args.referenceImages !== undefined
+        const animated = args.gif !== undefined
+        const mediaType = animated ? 'image/gif' : 'image/png'
+        if (animated) {
+          if (!record(args.gif)) throw new Error('Invalid animated GIF options')
+          const { frameCount, frameDurationMs } = args.gif
+          if ((frameCount !== undefined && (!Number.isInteger(frameCount) || frameCount < 2 || frameCount > 16))
+            || (frameDurationMs !== undefined && (!Number.isInteger(frameDurationMs) || frameDurationMs < 20 || frameDurationMs > 2000))) {
+            throw new Error('Invalid animated GIF options')
+          }
+          imageOptions.animation = {
+            output_format: 'gif',
+            ...(frameCount === undefined ? {} : { frame_count: frameCount }),
+            ...(frameDurationMs === undefined ? {} : { frame_duration_ms: frameDurationMs }),
           }
         }
-        throw new Error(`Codex image ${editing ? 'edit' : 'generation'} failed (HTTP ${response.status})${requestId}`)
-      }
-      const value = await readJsonWithin(
-        response,
-        encodedLimit(maximumBytes) + RESPONSE_ENVELOPE_BYTES,
-      )
-      const metadata = responseMetadata(value)
-      const data = animated ? decodeAnimatedGif(metadata.encoded, maximumBytes) : decodeCodexPng(metadata.encoded, maximumBytes)
-      const extension = animated ? 'gif' : 'png'
-      const original = await options.originalImages.save(sessionId, data, `codex-generated-original.${extension}`, mediaType)
-      let ref
-      try {
-        ref = await attachments.saveImage({
-          data,
-          mediaType,
-          name: `codex-generated.${extension}`,
-        })
+        phase = options.tasks?.image(sessionId, args.referenceImages?.length ?? 0)
+        const { access, accountId } = await readSubscriptionCredentials(options.getAuth, options.readCredential, exec.signal)
+        if (typeof access !== 'string' || access.length === 0
+          || typeof accountId !== 'string' || accountId.length === 0) {
+          throw new Error('ChatGPT subscription is not signed in')
+        }
+        if (!attachments.imageLimits.mediaTypes.includes(mediaType)) {
+          throw new Error(`This DSH installation does not accept ${animated ? 'GIF' : 'PNG'} image attachments`)
+        }
+        const maximumBytes = Math.min(
+          attachments.imageLimits.maxImageBytes,
+          attachments.imageLimits.maxMessageImageBytes,
+        )
+        const sessionMessages = editing && typeof options.getSessionMessages === 'function'
+          ? await options.getSessionMessages(sessionId)
+          : undefined
+        const images = editing
+          ? await editImages(args.referenceImages, attachments, exec.signal, sessionMessages ?? (options.getSessionMessages ? [] : undefined))
+          : undefined
+        let response
+        await assertContext()
+        assertImageOperation(options.getFeatures?.(), editing)
+        try {
+          phase?.update("request")
+          response = await fetchImage(editing ? CODEX_IMAGE_EDIT_URL : CODEX_IMAGE_GENERATION_URL, {
+            method: 'POST',
+            redirect: 'error',
+            headers: {
+              authorization: `Bearer ${access}`,
+              'chatgpt-account-id': accountId,
+              ...fedrampHeaders(access),
+              accept: 'application/json',
+              'content-type': 'application/json',
+              originator: 'pi',
+              'x-codex-image-turn-id': String(exec.callId),
+              'user-agent': USER_AGENT,
+            },
+            body: JSON.stringify({
+              ...(images === undefined ? {} : { images }),
+              prompt,
+              background: imageOptions.background,
+              model: resolveImageModel(args.model),
+              quality: imageOptions.quality,
+              size: imageOptions.size,
+              ...imageOptions.animation,
+            }),
+            signal: exec.signal,
+          })
+        } catch (error) {
+          if (exec.signal.aborted) throw exec.signal.reason
+          throw new Error(`Codex image ${editing ? 'edit' : 'generation'} request failed${requestFailureReason(error)}`, { cause: error })
+        }
+        if (!response.ok) {
+          countActivity('imageFailure')
+          const authFailure = await authFailureMessage(response)
+          const requestId = supportId(response)
+          // A 403 the ChatGPT backend itself sends is a refusal for this account (plan, workspace or region), not an
+          // expired sign-in: signing in again changes nothing, so say so instead of asking for it (#173).
+          if (response.status === 403 && authFailure === ACCESS_DENIED) throw new Error(`${await refusalMessage(response, editing)}${requestId}`)
+          if (authFailure !== undefined) throw new Error(authFailure)
+          if (response.status === 429) throw new Error(`${await limitMessage(response)}${requestId}`)
+          if (animated && response.status === 400) {
+            const body = await readTextWithin(response, 16 * 1024)
+            if (/GIF output is not enabled for this request/iu.test(body)) {
+              throw new Error(`GIF generation is not yet available through this Codex subscription connection. Try ChatGPT Images in the browser.${requestId}`)
+            }
+          }
+          throw new Error(`Codex image ${editing ? 'edit' : 'generation'} failed (HTTP ${response.status})${requestId}`)
+        }
+        phase?.update("decode")
+        const value = await readJsonWithin(
+          response,
+          encodedLimit(maximumBytes) + RESPONSE_ENVELOPE_BYTES,
+        )
+        const metadata = responseMetadata(value)
+        const data = animated ? decodeAnimatedGif(metadata.encoded, maximumBytes) : decodeCodexPng(metadata.encoded, maximumBytes)
+        const extension = animated ? 'gif' : 'png'
+        countActivity('imageGenerated')
+        if (editing) countActivity('imageReferences', args.referenceImages.length)
+        phase?.update("saving")
+        let original, ref
+        try {
+          original = await options.originalImages.save(sessionId, data, `codex-generated-original.${extension}`, mediaType)
+          ref = await attachments.saveImage({
+            data,
+            mediaType,
+            name: `codex-generated.${extension}`,
+          })
+        } catch (error) {
+          if (original) await options.originalImages.remove(original)
+          if (!exec.signal.aborted && (await options.resolveSession?.(sessionId))?.id === sessionId) {
+            options.recoveryImages?.retain(sessionId,data,'codex-generated-original.'+extension,mediaType)
+          }
+          throw error
+        }
+        const result = {
+          requestedModel: resolveImageModel(args.model),
+          requestedSize: imageOptions.size,
+          ...(metadata.reportedModel === undefined ? {} : { reportedModel: metadata.reportedModel }),
+          image: imageReference(ref),
+          original,
+          localPath: options.originalImages.originalPath(original.assetId),
+          ...(metadata.background === undefined ? {} : { background: metadata.background }),
+          ...(metadata.quality === undefined ? {} : { quality: metadata.quality }),
+          // The service can return different dimensions from the requested size
+          // or its response metadata. Report the persisted original's dimensions.
+          size: `${original.width}x${original.height}`,
+        }
+        if (exec.parent !== undefined) {
+          exec.deferContext(createUserMessage({
+            content: imageContent(result),
+            // The host has no shared catch-all kind: a producer declares its own.
+            source: { kind: 'codex-subscription-image' },
+          }))
+        }
+        phase?.update('done')
+        return result
       } catch (error) {
-        await options.originalImages.remove(original)
+        countActivity('imageFailure')
+        phase?.update(exec.signal.aborted ? 'cancelled' : 'failed')
         throw error
       }
-      const result = {
-        requestedModel: resolveImageModel(args.model),
-        requestedSize: imageOptions.size,
-        ...(metadata.reportedModel === undefined ? {} : { reportedModel: metadata.reportedModel }),
-        image: imageReference(ref),
-        original,
-        localPath: options.originalImages.originalPath(original.assetId),
-        ...(metadata.background === undefined ? {} : { background: metadata.background }),
-        ...(metadata.quality === undefined ? {} : { quality: metadata.quality }),
-        // The service can return different dimensions from the requested size
-        // or its response metadata. Report the persisted original's dimensions.
-        size: `${original.width}x${original.height}`,
-      }
-      if (exec.parent !== undefined) {
-        exec.deferContext(createUserMessage({
-          content: imageContent(result),
-          // The host has no shared catch-all kind: a producer declares its own.
-          source: { kind: 'codex-subscription-image' },
-        }))
-      }
-      return result
     },
   })
 }

@@ -12,6 +12,37 @@ export function CodexComposerQuota({ preference, rpc, t, directory, openSettings
   const quotaEnabled = preferenceSnapshot.status === 'ready' && preferenceSnapshot.quickQuotaMode !== QUICK_QUOTA_MODE_OFF && current?.provider === 'openai-codex'
   const quotas = useQuickQuota(rpc, quotaEnabled, current?.model)
   const [open, setOpen] = useState(false)
+  const [mutedPeriod, setMutedPeriod] = useState(null)
+  // Only the vault's random local alias is used, never a login or credential.
+  const scope = quotas?.[0]?.alertScope
+  const period = JSON.stringify([scope, current?.model, preferenceSnapshot.quotaAlerts,
+    preferenceSnapshot.quotaShortThreshold, preferenceSnapshot.quotaLongThreshold,
+    ...(quotas ?? []).map(q => [q.windowSeconds, q.resetsAt]).sort((a,b)=>a[0]-b[0])])
+  const key = scope && 'codex-subscription:quiet:' + scope + ':' + current?.model
+  useEffect(() => {
+    if (!key || typeof window === 'undefined') { setMutedPeriod(null); return }
+    const sync = () => {
+      try { setMutedPeriod(key ? localStorage.getItem(key) : null) }
+      catch { setMutedPeriod(null) }
+    }
+    sync()
+    window.addEventListener('storage', sync)
+    window.addEventListener('codex-quota-mute', sync)
+    return () => {
+      window.removeEventListener('storage', sync)
+      window.removeEventListener('codex-quota-mute', sync)
+    }
+  }, [key, period])
+  const toggleMute = () => {
+    const next = mutedPeriod === period ? null : period
+    setMutedPeriod(next)
+    if (!key) return
+    try {
+      if (next) localStorage.setItem(key, next)
+      else localStorage.removeItem(key)
+      window.dispatchEvent(new Event('codex-quota-mute'))
+    } catch {}
+  }
   const trigger = useRef(null)
   const panel = useRef(null)
   const pinned = useRef(false)
@@ -39,9 +70,11 @@ export function CodexComposerQuota({ preference, rpc, t, directory, openSettings
   }, [visible])
   if (!quotaEnabled || !quotas?.length) return null
   const shortQuota = quotas.find(quota => Math.abs(quota.windowSeconds - 18000) < 60)
-  const compactQuotas = shortQuota ? [shortQuota] : quotas
+  const tightest = quotas.reduce((a,b) => a.remainingPercent <= b.remainingPercent ? a : b)
+  const compactQuotas = [shortQuota && shortQuota.remainingPercent === tightest.remainingPercent ? shortQuota : tightest]
   const forecastMode = preferenceSnapshot.quickQuotaMode === QUICK_QUOTA_MODE_FORECAST
-  const warning = quotaWarning({ fetchedAt: quotas[0]?.fetchedAt, rateLimits: [{ id: 'current', windows: quotas }] }, preferenceSnapshot.quotaAlerts, Date.now(), preferenceSnapshot)
+  const reached = !quotas[0]?.refreshError && quotaWarning({ fetchedAt: quotas[0]?.fetchedAt, rateLimits: [{ id: 'current', windows: quotas }] }, preferenceSnapshot.quotaAlerts, Date.now(), preferenceSnapshot)
+  const warning = reached && mutedPeriod !== period
   const label = quotas.map(quota => `${windowLabel(quota.windowSeconds, t)}: ${fill(t('remaining'), { value: percent(quota.remainingPercent) })}`).join('; ')
   return <>
     <button ref={trigger} type="button" className="codexComposerQuota" data-mode={preferenceSnapshot.quickQuotaMode} data-warning={warning ? true : undefined} aria-label={`${t('quotaDetails')}: ${label}${warning ? `; ${t('quotaThresholdReached')}` : ''}`}
@@ -61,6 +94,8 @@ export function CodexComposerQuota({ preference, rpc, t, directory, openSettings
         <div><span>{windowLabel(quota.windowSeconds, t)}</span><strong>{fill(t('remaining'), { value: percent(quota.remainingPercent) })}</strong><span className="codexQuotaReset">{shortReset(quota, t)}</span></div>
         {forecastMode ? <p>{formatQuotaForecast(quota.forecast, t, quota)}</p> : null}
       </div>)}
+      {reached && quotas.every(q => Number.isSafeInteger(q.resetsAt)) ? <button type="button" className="codexQuotaSettingsLink" aria-pressed={mutedPeriod === period}
+        onClick={toggleMute}>{mutedPeriod === period ? '✓ ' : ''}{t('periodSilent')}</button> : null}
       {openSettings ? <button type="button" className="codexQuotaSettingsLink" onClick={() => { dismiss(); openSettings() }}>{t('openSubscriptionSettings')}</button> : null}
     </section> : null}
   </>

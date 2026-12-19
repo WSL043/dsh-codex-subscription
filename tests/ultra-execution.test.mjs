@@ -231,14 +231,24 @@ if (process.env.DSH_REMOTE_HISTORY_RUNTIME) test('official DSH prompt refresh an
   const { SystemPrompt } = requireSdk('@deepseek-ai/dsh-system-prompt')
   const { ToolRuntime } = requireSdk('@deepseek-ai/dsh-tools')
   const { SessionProjectionRegistry } = requireSdk('@deepseek-ai/dsh-session-projection')
-  const nativeExecutor = requireSdk('@deepseek-ai/dsh-tool-executor-native')
+  // 0.3 ships execution inside ToolRuntime. Older hosts register a separate plugin.
+  const nativeExecutor = typeof ToolRuntime.prototype.include === 'function'
+    ? undefined : requireSdk('@deepseek-ai/dsh-tool-executor-native')
   const { createScope } = requireSdk('@deepseek-ai/dsh-scope')
   const nativeSession = requireSdk('@deepseek-ai/dsh-session')
   const NativeSessionCtor = nativeSession.Session ?? requireSdk('@deepseek-ai/dsh-session-store').Session
   const ctx = new Context()
   const ownedPlugins = []
-  for (const plugin of [SessionProjectionRegistry, SystemPrompt, AgentRegistry, ToolRuntime, nativeExecutor]) { const fiber = ctx.plugin(plugin); ownedPlugins.push(fiber); await fiber }
-  const agent = { id: 'ultra-native-fixture', session: new NativeSessionCtor('ultra-native-fixture') }, owned = createScope(ctx, agent)
+  const dataPlugin = SessionProjectionRegistry.inject?.includes('sessionData') && requireSdk('@deepseek-ai/dsh-session-data').SessionDataService
+  for (const plugin of [dataPlugin, SessionProjectionRegistry, SystemPrompt, AgentRegistry, ToolRuntime, nativeExecutor].filter(Boolean)) { const fiber = ctx.plugin(plugin); ownedPlugins.push(fiber); await fiber }
+  if (!nativeExecutor) ctx.get('tools').setRoot(new (requireSdk('@deepseek-ai/dsh-tools/pipeline').NativeToolRegistry)())
+  const id = 'ultra-native-fixture'
+  const session = typeof NativeSessionCtor.fromData === 'function'
+    ? NativeSessionCtor.fromData(new (requireSdk('@deepseek-ai/dsh-session-data').ArraySessionData)(
+      nativeSession.checkSessionLog(nativeSession.SessionId(id), nativeSession.buildSessionHeader(nativeSession.SessionId(id),
+        { cwd: resolve('ultra-fixture') }), undefined, undefined, 'snapshot')), {mode:'create', projections:[]})
+    : new NativeSessionCtor(id)
+  const agent = { id, session }, owned = createScope(ctx, agent)
   agent.ctx = owned.ctx
   let entered = 0, observed
   const definition = { name: 'ultra_fixture_tool', description: 'synthetic native guard test', parameters: {}, output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] }, execute(_args, exec) { entered++; observed = exec.agent; return 'synthetic' } }

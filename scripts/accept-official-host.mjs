@@ -236,6 +236,10 @@ async function verifyNonCodexFetchReady(runner, { profile, env }) {
 async function runChromeUiVerification(url) {
   const chrome = await launchChrome({ width: 1280, height: 840 })
   try {
+    if (process.env.DSH_ACCEPT_LANG === 'zh-CN') {
+      await chrome.send('Emulation.setLocaleOverride',{locale:'zh-CN'})
+      await chrome.addInitScript("Object.defineProperties(navigator, {language:{get:()=> 'zh-CN'}, languages:{get:()=> ['zh-CN','zh']}})")
+    }
     await chrome.addInitScript(`(() => {
       window.__acceptHostWarnings = [];
       const origWarn = console.warn.bind(console);
@@ -318,17 +322,50 @@ async function runChromeUiVerification(url) {
 
     const tabs = await chrome.until(
       `(() => {
-        const list = [...document.querySelectorAll('.codexSettingsTabs button[role="tab"], [role="tablist"] button[role="tab"]')].map(t => (t.textContent || '').trim()).filter(Boolean);
+        const list = [...document.querySelectorAll('.codexSettingsTabs button[role="tab"]')].map(t => (t.textContent || '').trim()).filter(Boolean);
         return list.length >= 5 ? list : null;
       })()`,
       15_000,
       'Codex settings tabs',
     )
 
+    // Navigate from the initial tab through search, including a collapsed group.
+    const searchPage = await chrome.eval(`(async () => {
+      const input = document.querySelector('.codexSettingsSearch input')
+      if (!input) return null
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input, 'effortVisibility')
+      input.dispatchEvent(new Event('input', {bubbles:true}))
+      await new Promise(resolve => setTimeout(resolve, 200))
+      document.querySelector('.codexSettingsSearch button')?.click()
+      await new Promise(resolve => setTimeout(resolve, 500))
+      return {
+        disabled: document.querySelector('.codexEffortVisibility button')?.disabled,
+        levels: document.querySelectorAll('.codexEffortVisibility input, .codexEffortVisibility summary').length,
+        tab: document.querySelector('.codexSettingsTabs [aria-selected=true]')?.textContent?.trim()
+      }
+    })()`)
+    assert.deepEqual(searchPage, {disabled:true,levels:0,tab:tabs[1]}, 'No effort choices without an account catalog')
+    console.log('Settings search and signed-out reasoning controls:', searchPage)
     const visitedTabs = []
     for (const label of tabs) {
-      await chrome.clickElement('.codexSettingsTabs button[role="tab"], [role="tablist"] button[role="tab"]', label)
-      await chrome.wait(300)
+      const selector = '.codexSettingsTabs button[role="tab"]'
+      await chrome.clickElement(selector, label)
+      await chrome.wait(350)
+      // A cold profile may still be loading its preference and runtime RPCs.
+      // Wait for the actual Windows capability before checking its initial state.
+      if (process.platform === 'win32' && visitedTabs.length === 2) {
+        await chrome.until("!!document.querySelector('[role=tabpanel]:not([hidden]) section[aria-label=Skydive] .dcsSwitch')",
+          15000, 'Windows Skydive settings loaded')
+      }
+      if (process.env.DSH_ACCEPT_SHOTS) await chrome.shot(join(process.env.DSH_ACCEPT_SHOTS, 'tab-' + visitedTabs.length + '.png'))
+      assert.deepEqual(chrome.problems, [], 'Settings page errors: ' + JSON.stringify(chrome.problems))
+      const selected = await chrome.eval("document.querySelector('.codexSettingsTabs [aria-selected=true]')?.textContent?.trim()")
+      assert.equal(selected, label, 'Settings tab must actually open')
+      if (process.platform === 'win32' && visitedTabs.length === 2) {
+        const toggle = "document.querySelector('[role=tabpanel]:not([hidden]) section[aria-label=Skydive] .dcsSwitch')"
+        assert.equal(await chrome.eval(toggle + "?.getAttribute('aria-checked')"), 'false')
+        console.log('Windows Skydive switch is present and off by default')
+      }
       visitedTabs.push(label)
     }
 

@@ -1,3 +1,4 @@
+import { countActivity } from './activity-summary.js'
 import { CHANNEL, unwrap } from './rpc-contract.js'
 import { validModelKey } from './capability-settings.js'
 
@@ -73,6 +74,9 @@ export function createComposerPredictionController(rpc, { now = Date.now } = {})
   let cached
   let generation = 0
   let disposed = false
+  // Keep only acceptance flags for the most recent suggestions. Delay low-yield
+  // dispatches so typing or switching sessions can cancel them before the RPC.
+  const outcomes = []
   const attempted = new Set()
   const listeners = new Set()
   const publish = next => {
@@ -111,13 +115,20 @@ export function createComposerPredictionController(rpc, { now = Date.now } = {})
     }
     if (attempted.has(key)) return
     anchor = next
+    const started = now()
     const request = ++generation
     const abort = new AbortController()
     pending = abort
     publish({ prediction: null, status: 'loading' })
     // Guard even the first dispatch: disabling during a subscriber callback does no work.
-    Promise.resolve().then(() => {
+    const defer = outcomes.length >= 4 && outcomes.filter(Boolean).length * 4 < outcomes.length
+    const ready = defer ? new Promise(resolve => {
+      const timer = setTimeout(resolve, 600)
+      abort.signal.addEventListener('abort', () => { clearTimeout(timer); resolve() }, { once:true })
+    }) : Promise.resolve()
+    ready.then(() => {
       if (disposed || generation !== request || abort.signal.aborted) return
+      countActivity('predictions')
       attempted.add(key)
       if (attempted.size > 128) attempted.delete(attempted.values().next().value)
       return rpc.call(CHANNEL, 'predictions/generate', {
@@ -125,12 +136,15 @@ export function createComposerPredictionController(rpc, { now = Date.now } = {})
       }, abort.signal)
     }).then(response => {
       if (disposed || generation !== request || abort.signal.aborted || !eligibleDraft(state) || !sameDraft(anchor, state)) return
+      countActivity('predictionMs',Math.max(0,Math.round(now()-started)))
       const value = unwrap(response)
       const prediction = typeof value?.prediction === 'string' ? value.prediction.trim() : ''
       if (prediction && prediction.length <= 4000) {
+        outcomes.push(false)
+        if (outcomes.length > 12) outcomes.shift()
         cached = { key, prediction, at: now() }
         publish({ prediction, status: 'ready' })
-      } else publish(EMPTY)
+      } else { countActivity('predictionSkipped'); publish(EMPTY) }
     }).catch(() => {
       if (!disposed && generation === request) publish(EMPTY)
     }).finally(() => { if (generation === request) pending = undefined })
@@ -151,6 +165,8 @@ export function createComposerPredictionController(rpc, { now = Date.now } = {})
       const prediction = snapshot.prediction
       clear()
       if (!inputActions.insertText(prediction, span)) return false
+      if (outcomes.length) outcomes[outcomes.length - 1] = true
+      countActivity('predictionAccepted')
       inputActions.persistDraft?.()
       return true
     },

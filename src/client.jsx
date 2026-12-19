@@ -1,8 +1,10 @@
+import { TaskActivity } from './client-task-activity.jsx'
+import { SleepCounter } from './client-sleep.jsx'
 import { useLayoutEffect } from 'react'
 import { createSketchSessionRegistry, createSketchWorkspaceRegistry } from './sketch-session-state.js'
 import { withComposerSession, openComposerSession, createSessionOpeners } from './client-session-compat.js'
 import { ComposerImagePreviews, MessageImagePreviews, IMAGE_PREVIEWS_CSS } from './client-image-previews.jsx'
-import { nativeComposerAttachments, needsSubscriptionImageEnhancement } from './composer-attachment-native.js'
+import { draftModelDirectory, nativeComposerAttachments, needsSubscriptionImageEnhancement } from './composer-attachment-native.js'
 import { imageConversationNode } from './image-conversation-node.js'
 import { CodexImageToolRow, CodexImageOutput } from './client-images.jsx'
 import { ImageWorkspace } from './image-workspace.jsx'
@@ -42,7 +44,7 @@ export const inject = [
 function ComposerRight(props) {
   const { sessionId, optionsMenu } = props
   useLayoutEffect(() => () => optionsMenu.clearSession(sessionId), [optionsMenu, sessionId])
-  return <><CodexComposerQuota {...props} /><VoiceCallButton {...props} /><CodexSpeedShortcut {...props} /></>
+  return <><TaskActivity key={props.sessionId} {...props} /><SleepCounter {...props} /><CodexComposerQuota {...props} /><VoiceCallButton {...props} /><CodexSpeedShortcut {...props} /></>
 }
 
 export function apply(ctx) {
@@ -228,6 +230,11 @@ export function apply(ctx) {
       const input = conversation.input.for(actx)
       if (!preference.getSnapshot().imageEditing) throw new Error('Image editing is disabled')
       const ids = input.state.getSnapshot().attachmentIds
+      if (operation.ordered) {
+        const current = input.state.getSnapshot()
+        if (!Array.isArray(ids) || ids.length || current.phase !== 'plain' || current.occurrences?.length)
+          throw Object.assign(Error('Composer has attachments'),{code:'DRAFT_OCCUPIED'})
+      }
       if (operation.sourceId && Array.isArray(ids) && !ids.includes(operation.sourceId)) throw new Error('The source attachment was removed')
       if (files.length) attachImageFiles(conversation, input, files, sessionId, { uploadImages: sessions.subagentAddress(sessionId) === undefined })
       openComposerSession(sessions, ctx.get('uiWorkspace'), sessionId)
@@ -253,7 +260,9 @@ export function apply(ctx) {
     ['conversation.trajectory.images', MessageImagePreviews],
   ]) registerOptionalSingleSlot(ctx.slots, {
     name, priority: -10,
-    inject: sessionId => ({ preference, t, sessionId, nativeAttachments, watchNativeAttachments, nativeTranslate, service: imageViewer, openSketchImage: openSketchImage(sessionId), attachForEdit: attachForEdit(sessionId) }),
+    inject: sessionId => ({ preference, t, sessionId,
+        directory: component === ComposerImagePreviews ? draftModelDirectory(sessionId, scopedDirectories ?? rootDirectories) : undefined,
+        nativeAttachments, watchNativeAttachments, nativeTranslate, service: imageViewer, openSketchImage: openSketchImage(sessionId), attachForEdit: attachForEdit(sessionId) }),
   }, component, () => needsSubscriptionImageEnhancement(preference.getSnapshot()) && (component !== ComposerImagePreviews || nativeAttachments()), sync => preference.subscribe(sync), incidents)
   const attachSketch = (sessionId, blob) => {
     const current = preference.getSnapshot()

@@ -434,8 +434,10 @@ test('official reviewer routes only DSH Auto review calls to the catalog reviewe
     const policy = 'REVIEW_POLICY\nYou are the final authorization reviewer for exactly one pending tool call.'
     await run(policy)
     await run('You are a helpful assistant.')
+    assert.deepEqual(provider.reviewRouting(),{mode:'official',original:'gpt-5.6-sol',target:'codex-auto-review'})
     route = undefined
     await run(policy)
+    assert.deepEqual(provider.reviewRouting(),{mode:'fallback',original:'gpt-5.6-sol',target:'gpt-5.6-sol'})
     reviewModel = 'session'
     route = { id: 'codex-auto-review', effort: 'low' }
     await run(policy)

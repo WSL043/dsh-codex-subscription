@@ -1,3 +1,5 @@
+import { safeReviewRoute } from './review-route.js'
+import { activitySummary, safeTimeline } from './activity-summary.js'
 import { hostDshVersion } from './subagent-runtime.js'
 import { runtimeVersions } from './pi-ai-compat.js'
 import { PACKAGE_VERSION } from './version.js'
@@ -75,6 +77,7 @@ export async function createSubscriptionDiagnostics({ auth, preferences, login =
       }) }
     }],
     ['compaction', 'compaction', () => compaction ? safeCounters(compaction, ['requests', 'checkpointsReceived', 'checkpointsSaved', 'checkpointsReused']) : undefined],
+    ['reviewRouting', 'transport', () => safeReviewRoute(review?.reviewRouting?.())],
     ['review', 'transport', () => typeof review?.reviewCounters === 'function' ? safeCounters({ snapshot: () => review.reviewCounters() }, ['requests', 'routed', 'sessionModel', 'retries']) : undefined],
     ['streamFailure', 'transport', () => {
       const value = review?.streamFailure?.()
@@ -134,12 +137,15 @@ export async function createSubscriptionDiagnostics({ auth, preferences, login =
     account,
     login,
     requests: collected.requests ?? {},
+    activity: activitySummary(),
+    ...(safeTimeline().length ? { timeline:safeTimeline() } : {}),
     log: diagnosticLog.snapshot(300),
     ...(collected.history ? { requestHistory: collected.history } : {}),
     ...(collected.operations ? { operations: collected.operations } : {}),
     ...(collected.websocket ? { websocket: collected.websocket } : {}),
     ...(collected.transportRecovery ? { transportRecovery: collected.transportRecovery } : {}),
     ...(collected.compaction ? { compaction: collected.compaction } : {}),
+    ...(collected.reviewRouting ? { reviewRouting:collected.reviewRouting } : {}),
     ...(collected.review ? { review: collected.review } : {}),
     ...(collected.streamFailure ? { streamFailure: collected.streamFailure } : {}),
     ...(collected.streamHealth?.length ? { streamHealth: collected.streamHealth } : {}),

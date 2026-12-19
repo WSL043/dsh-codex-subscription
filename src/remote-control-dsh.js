@@ -28,6 +28,7 @@ import {
   readFolder,
   realMetadata,
   samePath,
+  folderKey,
 } from './remote-control-paths.js'
 import {
   MAX_PHONE_IMAGES,
@@ -83,6 +84,7 @@ const PHONE_RETURN_MS = 120_000
 const ADOPT_WITHIN_MS = 600_000
 
 export function createDshRemoteControl({ controller, modelController, agents, permissions = () => undefined, workspaces = () => undefined, attachments = () => undefined, remoteImages = undefined, imagePublishMs = 20000, usage = () => undefined, usageProfile = () => undefined, projections = () => undefined, skills = () => undefined, commands = () => undefined, llm = () => undefined, modelMetadata = () => undefined, historySource = undefined, speed = undefined, trace = () => {}, phoneReturnMs = PHONE_RETURN_MS, userAgent, appServerUserAgent = userAgent, configFile = undefined, voice = undefined }) {
+  const threadSearches = new Map()
   const subscribers = new Map() // threadId -> Set<notify>
   const threadSources = new Map() // threadId -> the source the phone named when it created the thread ("user", "realtime_voice", ...)
   const active = new Map() // threadId -> { turn }
@@ -215,7 +217,7 @@ export function createDshRemoteControl({ controller, modelController, agents, pe
       activePermissionProfile: null, approvalPolicy: preset === 'danger-full-access' ? 'never' : 'on-request', approvalsReviewer: 'user', cwd: cwd ?? '',
       initialTurnsPage: null, instructionSources: [], itemsBackwardsCursor: null,
       model: current ? modelKey(current) : 'dsh/default', modelProvider: current?.provider ?? 'dsh',
-      multiAgentMode: 'explicitRequestOnly', reasoningEffort: current?.reasoningEffort ?? null, runtimeWorkspaceRoots: cwd ? [cwd] : [],
+      multiAgentMode: 'explicitRequestOnly', reasoningEffort: current?.provider === 'openai-codex' && current.reasoningEffort === 'off' ? 'none' : current?.reasoningEffort ?? null, runtimeWorkspaceRoots: cwd ? [cwd] : [],
       sandbox: sandboxFor(preset, cwd), serviceTier: shownTier(agent?.session), turnsBackwardsCursor: null,
     }
   }
@@ -678,23 +680,29 @@ export function createDshRemoteControl({ controller, modelController, agents, pe
 
   /** Conversations the phone may see, filtered the way it asks, plus the passages DSH found for a search term. */
   const listed = async (params, signal) => {
+    signal?.throwIfAborted()
     const value = await service().list({}, signal)
+    signal?.throwIfAborted()
     const archived = new Set(workspaces()?.archivedSessionIds ?? [])
     const wantArchived = params?.archived === true
     const excluded = new Set(Array.isArray(params?.excludedThreadIds) ? params.excludedThreadIds : [])
-    const folders = [params?.cwd].flat().filter(entry => typeof entry === 'string')
+    const folders = new Set([params?.cwd].flat().filter(entry => typeof entry === 'string').map(value => folderKey(value)))
     const members = typeof params?.projectId === 'string' ? new Set(workspaceList().find(entry => String(entry.id) === params.projectId)?.sessionIds ?? []) : undefined
     const term = typeof params?.searchTerm === 'string' ? params.searchTerm.trim() : ''
     // DSH searches the messages themselves; a deployment without the search service still matches titles.
     const snippets = new Map()
     if (term !== '') {
-      try { for (const hit of (await service().search({ query: term }, signal)).items ?? []) snippets.set(hit.sessionId, hit.snippet) } catch (error) { trace({ method: 'thread/search:unavailable', reason: String(error?.message ?? error).slice(0, 160) }) /* title matching below still works */ }
+      try { for (const hit of (await service().search({ query: term }, signal)).items ?? []) snippets.set(hit.sessionId, hit.snippet) } catch (error) {
+        signal?.throwIfAborted()
+        if (error?.name === 'AbortError') throw error
+        trace({ method: 'thread/search:unavailable', reason: String(error?.message ?? error).slice(0, 160) }) /* title matching below still works */ }
     }
+    signal?.throwIfAborted()
     const threads = (value.items ?? [])
       .filter(item => item.origin !== 'subagent' && !item.blank && archived.has(item.sessionId) === wantArchived && !excluded.has(item.sessionId)
-        && (folders.length === 0 || folders.includes(item.cwd)) && (members === undefined || members.has(item.sessionId)))
+        && (folders.size === 0 || folders.has(folderKey(item.cwd))) && (members === undefined || members.has(item.sessionId)))
       .map(item => thread({
-        id: item.sessionId, cwd: item.cwd, createdAt: item.updatedAt, updatedAt: item.updatedAt, projectId: projectIdOf(item.sessionId),
+        id: item.sessionId, cwd: item.cwd, createdAt: item.createdAt ?? item.updatedAt, updatedAt: item.updatedAt, projectId: projectIdOf(item.sessionId),
         running: item.running, title: item.projections?.values?.title ?? null,
       }))
     return { threads, snippets }
@@ -907,7 +915,7 @@ export function createDshRemoteControl({ controller, modelController, agents, pe
     'fs/createDirectory': () => ({}),
     'fs/createUniqueDirectory': params => ({
       path: typeof params?.path === 'string' && params.path ? params.path : (process.platform === 'win32' ? 'C:\\dsh\\tmp' : '/tmp/codex'),
-      subdirectoriesCreated: Boolean(Array.isArray(params?.subdirectories) && params.subdirectories.length > 0),
+      subdirectoriesCreated: false,
     }),
     'fs/writeFile': (params, { notify, signal }) => {
       signal?.throwIfAborted()
@@ -980,7 +988,15 @@ export function createDshRemoteControl({ controller, modelController, agents, pe
     'experimentalFeature/list': () => ({ data: [], nextCursor: null }),
     'config/read': () => ({ config: phoneConfig.read(), origins: {}, layers: null }),
     'thread/loaded/list': () => ({ data: [...subscribers.keys()], nextCursor: null }),
-    'thread/unsubscribe': () => ({ status: 'notSubscribed' }),
+    'thread/unsubscribe': ({ threadId }, { notify } = {}) => {
+      const set = subscribers.get(threadId)
+      if (!notify || !set?.delete(notify)) return { status: 'notSubscribed' }
+      if (!set.size) subscribers.delete(threadId)
+      const opened = openedBy.get(notify.clientId)
+      opened?.delete(threadId)
+      if (!opened?.size) openedBy.delete(notify.clientId)
+      return { status: 'unsubscribed' }
+    },
     'thread/list': async (params, { signal }) => {
       const { threads, snippets } = await listed(params, signal)
       return page(threads.filter(entry => matches(entry, params?.searchTerm, snippets)), params)
@@ -993,8 +1009,28 @@ export function createDshRemoteControl({ controller, modelController, agents, pe
       const hits = threads.filter(entry => matches(entry, term, snippets)).map(entry => ({ thread: entry, snippet: snippets.get(entry.id) ?? entry.name ?? entry.preview }))
       return page(hits, params)
     },
-    'thread/search/stream': (params, context) => methods['thread/search'](params, context),
-    'thread/search/stream/cancel': () => ({}),
+    'thread/search/stream': async (params, context) => {
+      const { notify, signal } = context
+      const id = params?.requestId ?? Symbol()
+      const pending = threadSearches.get(notify) ?? new Map()
+      threadSearches.set(notify, pending)
+      pending.get(id)?.abort()
+      const controller = new AbortController()
+      pending.set(id, controller)
+      const combined = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal
+      try {
+        const result = await methods['thread/search'](params, { signal: combined })
+        combined.throwIfAborted()
+        return result
+      } finally {
+        if (pending.get(id) === controller) pending.delete(id)
+        if (!pending.size && threadSearches.get(notify) === pending) threadSearches.delete(notify)
+      }
+    },
+    'thread/search/stream/cancel': (params, { notify } = {}) => {
+      threadSearches.get(notify)?.get(params?.requestId)?.abort()
+      return {}
+    },
     // Matches inside one conversation, so the phone can jump to the message.
     'thread/searchOccurrences': async params => {
       const term = String(params?.searchTerm ?? '').trim()
@@ -1572,8 +1608,7 @@ export function createDshRemoteControl({ controller, modelController, agents, pe
     if (!opened) return
     for (const [threadId, at] of opened) {
       if (Date.now() - at > ADOPT_WITHIN_MS) { opened.delete(threadId); continue }
-      const set = subscribers.get(threadId)
-      if (!set) continue
+      const set = subscribers.get(threadId) ?? new Set()
       for (const other of [...set]) if (other !== notify && other.clientId === notify.clientId) set.delete(other)
       if (!set.has(notify)) subscribe(threadId, notify)
     }
@@ -1605,6 +1640,10 @@ export function createDshRemoteControl({ controller, modelController, agents, pe
   })
   const close = () => {
     closed = true
+    for (const pending of threadSearches.values()) for (const ctl of pending.values()) ctl.abort()
+    threadSearches.clear()
+    openedBy.clear()
+    subscribers.clear()
     for (const running of active.values()) releaseTurnSpeed(running)
     for (const handle of [...stdinUploads.keys()]) discardStdinUpload(handle)
     imageUploads.clear()
@@ -1613,7 +1652,12 @@ export function createDshRemoteControl({ controller, modelController, agents, pe
   return {
     methods, desktopVoice, onSessionEvent, onStream, onApproval, onQuestion, adopt, clearUploads: imageUploads.clear, close,
     forget: notify => {
-      for (const set of subscribers.values()) set.delete(notify)
+      for (const ctl of threadSearches.get(notify)?.values() ?? []) ctl.abort()
+      threadSearches.delete(notify)
+      for (const [threadId, set] of subscribers) {
+        set.delete(notify)
+        if (!set.size) subscribers.delete(threadId)
+      }
       for (const [handle, entry] of [...stdinUploads]) if (entry.notify === notify) discardStdinUpload(handle)
     },
   }

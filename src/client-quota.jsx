@@ -10,7 +10,10 @@ export function quotaUsageController(rpc) {
   if (!controllers.has(rpc)) controllers.set(rpc, createUsageController({
     request: async force => {
       const account = await recoveryCall(rpc, 'status')
-      return account?.authenticated === true ? recoveryCall(rpc, 'usage', { force }) : undefined
+      if (account?.authenticated !== true) return undefined
+      const usage = await recoveryCall(rpc, 'usage', { force })
+      const id = account.accounts?.find(item => item.active)?.id
+      return id && usage ? { ...usage, alertScope: id } : usage
     },
     visible: () => document.visibilityState !== 'hidden',
     onSettled: ({ force, error }) => {
@@ -34,5 +37,5 @@ export function useQuotaUsage(rpc, enabled) {
 
 export function useQuickQuota(rpc, enabled, model) {
   const snapshot = useQuotaUsage(rpc, enabled)
-  return enabled ? selectModelQuotaWindows(snapshot.usage, model).map(window => ({ ...window, fetchedAt: snapshot.usage.fetchedAt, now: snapshot.now, refreshError: snapshot.error !== undefined })) : undefined
+  return enabled ? selectModelQuotaWindows(snapshot.usage, model).map(window => ({ ...window, alertScope: snapshot.usage.alertScope, fetchedAt: snapshot.usage.fetchedAt, now: snapshot.now, refreshError: snapshot.error !== undefined })) : undefined
 }

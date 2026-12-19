@@ -53,6 +53,7 @@ export function CodexNativeModelOptions({ available, sessionId, sessionPreferenc
   const verbosity = profile.verbosityModels.includes(current.model)
   const speed = snapshot.status === 'ready' ? effectiveCodexSpeedMode(resolveSessionSpeedMode(snapshot.speedMode, profile.speedMode), current.model, { supportsFast: fast, supportsUltrafast: ultrafast }) : undefined
   const disabled = locked || snapshot.status !== 'ready' || !snapshot.writable || snapshot.saving
+  const requested = resolveSessionSpeedMode(snapshot.speedMode, profile.speedMode)
   const matchesModel = () => {
     const model = directory.getSnapshot().current
     return model?.provider === current.provider && model.model === current.model
@@ -86,18 +87,23 @@ export function CodexNativeModelOptions({ available, sessionId, sessionPreferenc
       dismiss()
     }
     return <button type="button" role="menuitem" className="codexModelSelectCell" aria-haspopup="menu"
-      data-codex-model-option={field} disabled={disabled} onClick={open} onKeyDown={event => {
+      data-codex-model-option={field} title={t('activeOnly') + ' · ' + label + ' · ' + (items.find(item => item.id === value)?.label ?? '')} disabled={disabled} onClick={open} onKeyDown={event => {
         if (event.key !== 'ArrowRight') return
         event.preventDefault()
         event.stopPropagation()
         open(event)
       }}>
       <span className="codexModelSelectCellLabel">{label}</span>
-      <span className="codexModelSelectCellValue">{items.find(item => item.id === value)?.label}</span>
+      <span className="codexModelSelectCellValue">{items.find(item => item.id === value)?.label}{field === SPEED_MODE_FIELD && value === 'default' && speed ? ' · ' + (items.find(item => item.id === speed)?.label ?? speed) : ''}</span>
       <IconChevronRightOutline14 className="codexModelSelectCellChevron" />
     </button>
   }
+  const speedName = id => t(id === 'ultrafast' ? 'speedUltrafast' : id === 'fast' ? 'speedFast' : 'speedStandard')
   return <>
+    {speed && <div className="codexSessionSummary" role="presentation">
+      {t('activeOnly')} · {speedName(speed)}{requested !== speed ? ' · ' + t('speedLimited') + ' ' + speedName(requested) : ''}
+      {verbosity ? ' · ' + (verbosityItems.find(item => item.id === snapshot.outputVerbosity)?.label ?? t('verbosityDefault')) : ''}
+    </div>}
     {(fast || ultrafast) && row(SPEED_MODE_FIELD, t('speedTitle'), speedItems, snapshot.speedMode === 'default' ? 'default' : speed)}
     {verbosity && row(OUTPUT_VERBOSITY_FIELD, t('verbosityTitle'), verbosityItems, snapshot.outputVerbosity)}
   </>

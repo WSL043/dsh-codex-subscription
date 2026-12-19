@@ -4,6 +4,7 @@ import { modelKey, parseModelKey } from './remote-control-paths.js'
 
 const TIER_OF = { fast: 'priority', ultrafast: 'ultrafast' }
 const MODE_OF = { priority: 'fast', fast: 'fast', ultrafast: 'ultrafast', default: 'standard' }
+const phoneLevel = (provider, level) => provider === 'openai-codex' && level === 'off' ? 'none' : level
 const EFFORT_ORDER = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']
 
 export const sameSelection = (a, b) => a?.provider === b?.provider && a?.model === b?.model && a?.reasoningEffort === b?.reasoningEffort
@@ -20,11 +21,12 @@ const phoneEfforts = model => Array.isArray(model?.reasoning?.efforts)
 
 export function clampEffort(requested, supported, defaultEffort) {
   if (requested === 'persistent') return supported.includes(requested) ? requested : undefined
-  const targetRank = EFFORT_ORDER.indexOf(requested)
+  const rankOf = id => EFFORT_ORDER.indexOf(id === 'off' ? 'none' : id)
+  const targetRank = rankOf(requested)
   if (targetRank >= 0) {
     let best, bestDist = Infinity
     for (const id of supported) {
-      const rank = EFFORT_ORDER.indexOf(id)
+      const rank = rankOf(id)
       if (rank < 0) continue
       const dist = Math.abs(rank - targetRank)
       if (dist < bestDist) { best = id; bestDist = dist }
@@ -106,15 +108,21 @@ export function createCatalogManager({ service, modelController, llm, modelMetad
   /** Apply a model or effort the phone picked; align effort with target model capabilities. */
   const applySelection = async (agent, sessionId, params) => {
     const picked = parseModelKey(params?.model)
-    const effort = typeof params?.effort === 'string' && params.effort.trim() ? params.effort.trim() : undefined
+    let effort = typeof params?.effort === 'string' && params.effort.trim() ? params.effort.trim() : undefined
     if (!picked && effort === undefined) return
     const current = selection(agent) ?? {}
     const provider = picked?.provider ?? current.provider
     const model = picked?.model ?? current.model
     if (!provider || !model) return
     const sameModel = provider === current.provider && model === current.model
+    if (provider === 'openai-codex' && effort === 'none') effort = 'off'
+    // A phone can echo a saved selection that no longer appears in its menu.
+    // Do not reselect that model and lose the session's explicit setting.
+    if (sameModel && (!effort || (effort === current.reasoningEffort && effort !== 'persistent'))) return
     // An account change can revoke the preset after the phone opened the picker.
-    let currentCatalog = effort === 'persistent' ? await loadCatalog() : catalog ?? await loadCatalog().catch(() => undefined)
+    let currentCatalog = effort === 'persistent' ? await loadCatalog()
+      : provider === 'openai-codex' && effort ? await loadCatalog().catch(() => catalog)
+        : catalog ?? await loadCatalog().catch(() => undefined)
     let modelEntry = findCatalogModel(currentCatalog, provider, model)
     if (!modelEntry && currentCatalog && effort !== 'persistent') {
       currentCatalog = await loadCatalog().catch(() => currentCatalog)
@@ -163,9 +171,9 @@ export function createCatalogManager({ service, modelController, llm, modelMetad
       const modalities = groupModalities[i]
       for (const model of group.models ?? []) {
         const key = modelKey({ provider: group.id, model: model.id })
-        const efforts = phoneEfforts(model).map(effort => ({ reasoningEffort: effort.id, description: effort.name ?? effort.id }))
+        const efforts = phoneEfforts(model).map(effort => ({ reasoningEffort: phoneLevel(group.id, effort.id), description: effort.name ?? effort.id }))
         const supported = efforts.length > 0 ? efforts : [{ reasoningEffort: 'medium', description: 'Default' }]
-        const preferred = model.reasoning?.defaultEffort
+        const preferred = phoneLevel(group.id, model.reasoning?.defaultEffort)
         const defaultReasoningEffort = preferred && canFallbackTo(preferred) ? preferred
           : supported.find(entry => canFallbackTo(entry.reasoningEffort))?.reasoningEffort ?? 'medium'
         data.push({

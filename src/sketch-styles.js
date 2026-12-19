@@ -1,4 +1,11 @@
 export const SKETCH_CSS = `
+.codexObjectTools{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:3;display:flex;align-items:center;justify-content:center;gap:8px;padding:6px 10px;max-width:calc(100% - 32px);width:max-content;flex-wrap:wrap;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-2,#333);border:1px solid var(--sketch-line);box-shadow:0 3px 10px #0002;border-radius:12px;font-size:12px}
+.codexObjectTools button{font:inherit;min-width:26px;height:26px;color:inherit;background:transparent;border:0;border-radius:6px;cursor:pointer}
+.codexObjectTools button:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.codexObjectTools label{display:flex;gap:6px;align-items:center}
+.codexObjectTools input{width:88px}
+.codexSketchVersions{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;font-size:12px}
+.codexSketchVersions button,.codexSketchVersions select{background:var(--dsw-alias-bg-module-platform);color:inherit;border:1px solid var(--sketch-line);border-radius:8px;padding:5px 9px;cursor:pointer}
 
 .codexSketchSizeControl,.codexSketchSizeModes{display:flex;align-items:center;gap:4px}.codexSketchSizeControl{gap:8px;color:var(--sketch-muted);font-size:11px}.codexSketchSizeControl input{width:76px;margin:0;accent-color:var(--sketch-accent)}.codexSketchSizeControl output{min-width:25px;font-variant-numeric:tabular-nums}.codexSketchSizeModes button{padding:3px 6px;border-radius:6px}.codexSketchSizeModes button[aria-pressed=true]{background:var(--sketch-line);color:var(--sketch-fg)}
 .codexSketchSelection{position:absolute;width:min(100cqw,calc(100cqh * var(--sketch-ratio,1)));height:auto;aspect-ratio:var(--sketch-ratio);pointer-events:none;overflow:visible}

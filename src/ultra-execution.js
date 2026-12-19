@@ -1,3 +1,4 @@
+import { countActivity } from './activity-summary.js'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { scopedStream, wrapExecutionAdapter } from './execution-adapter.js'
 import { LlmError } from '@deepseek-ai/dsh-llm'
@@ -28,7 +29,7 @@ function nativeDelegations(ctx, agent) {
  * adapter receives the model's native effort. DSH owns child scheduling,
  * sandbox/approval decisions, concurrency/depth budgets and cancellation.
  */
-export function createUltraExecutionPreset({ catalog, resolveAgent = () => undefined, prepareRequest,
+export function createUltraExecutionPreset({ tasks, catalog, resolveAgent = () => undefined, prepareRequest,
   defaultEffort = () => undefined, delegations = nativeDelegations } = {}) {
   const scope = new AsyncLocalStorage(), bindings = new Map()
   let context, installed = false
@@ -63,6 +64,7 @@ export function createUltraExecutionPreset({ catalog, resolveAgent = () => undef
     return binding
   }
   const request = (agent, config, signal, turn) => {
+    tasks?.delegation(agent?.session?.id)
     const existing = bindings.get(agent)
     if (existing) deactivate(existing)
     const implicitUltra = config.reasoningEffort === undefined && defaultEffort(config.model) === 'ultra'
@@ -83,6 +85,7 @@ export function createUltraExecutionPreset({ catalog, resolveAgent = () => undef
     const policy = Object.freeze({ version: 1, provider: config.provider, model: config.model,
       requestedEffort: 'ultra', effectiveEffort: preset.effectiveEffort, delegationPolicy: 'proactive',
       tools: Object.freeze(tools.map(tool => tool.name)), turn })
+    tasks?.delegation(agent?.session?.id, policy)
     const state = { policy, tools, signal, active: true, preset: { ...preset } }
     binding.state = state
     const abort = () => { state.active = false }
@@ -115,6 +118,8 @@ export function createUltraExecutionPreset({ catalog, resolveAgent = () => undef
           throw unavailable('Ultra requires a matching live DSH request policy; retry through the Agent')
         }
       }
+      countActivity('ultra')
+      if (state && !state.policy.tools.length) countActivity('ultraWithoutTools')
       input = { ...options, reasoningEffort: captured.effectiveEffort === 'none' ? 'off' : captured.effectiveEffort }
     }
     return yield* scopedStream(scope, state, factory, input)

@@ -209,7 +209,9 @@ export class CodexLoginCoordinator {
       .then(() => this.auth.login(interaction, renewId !== undefined ? { renewId } : label === undefined ? {} : { label: label.trim() }))
       .then(async () => {
         if (controller.signal.aborted) return
+        session.view = { id, provider: 'openai-codex', method, phase:'confirming' }
         const status = await this.auth.status()
+        if (controller.signal.aborted) return
         session.view = {
           id,
           provider: 'openai-codex',

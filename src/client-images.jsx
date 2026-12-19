@@ -53,7 +53,9 @@ function CodexGeneratedImage({ attachment, original, gallery, rpc, sessionId, lo
         },
         actions: !features.imageEditing || original?.mediaType === 'image/gif' ? [] : [{
           id: 'continue-editing', label: t('imageEdit'), pendingLabel: t('imageEditPreparing'), errorLabel: t('imageEditFailed'), closeOnSuccess: true,
-          onInvoke: ({ annotations = [], src: preview, signal }) => {
+          references: true,
+            onInvoke: ({ annotations = [], src: preview, signal, references, prompt }) => {
+            if (references) return attachForEdit(editSource ?? preview, downloadName, prompt, [], undefined, false, references, { signal, ordered:true })
             const imageKey = String(attachment.attachmentId ?? 'image').replace(/^sha256:/u, '').slice(0, 12).replace(/[^a-zA-Z0-9_-]/gu, '_')
             const sourceName = annotations.length === 0 ? downloadName : `edit-${imageKey}.png`
             const referenceName = `pins-${imageKey}.png`
@@ -152,7 +154,11 @@ export function CodexImageToolRow({ presentation = 'tool', block, gallery, sessi
     {showOutput ? null : <div className="codexImageToolRow"><StateIcon className="codexImageToolIcon" aria-hidden="true" /><span className="codexImageToolTitle">{t('imageGenerate')}</span><span className="codexImageToolState">{status}</span></div>}
     {/* Retain the tool preview for inspection while the completed output renders independently. */}
     {(!showOutput && !settled) || image === undefined ? null : <div className="codexImageToolGallery"><CodexGeneratedImage features={features} attachment={image.attachment} original={original} gallery={gallery} rpc={rpc} sessionId={sessionId} loadImage={loadImage} openSketchImage={openSketchImage} attachForEdit={attachForEdit} getImageViewer={getImageViewer} getInternalImageViewer={getInternalImageViewer} t={t} /></div>}
-    {!showOutput && typeof block?.meta?.requestedModel === 'string' ? <details className="codexImageDetails"><summary>{t('imageDetails')}</summary><p>{t('imageRequestedModel')}: {block.meta.requestedModel.slice(0,100)}<br />{t('imageReportedModel')}: {typeof block.meta.reportedModel === 'string' ? block.meta.reportedModel.slice(0,100) : t('imageModelUnreported')}<br />{t('imageRequestedSize')}: {String(block.meta.requestedSize ?? 'auto').slice(0,40)} · {t('imageActualSize')}: {original?.width} × {original?.height}</p></details> : null}
+    {!showOutput && typeof block?.meta?.requestedModel === 'string' ? <details className="codexImageDetails"><summary>{t('imageDetails')}</summary><p>{t('imageRequestedModel')}: {block.meta.requestedModel.slice(0,100)}<br />{t('imageReportedModel')}: {typeof block.meta.reportedModel === 'string' ? block.meta.reportedModel.slice(0,100) : t('imageModelUnreported')}<br />{t('imageRequestedSize')}: {String(block.meta.requestedSize ?? 'auto').slice(0,40)} · {t('imageActualSize')}: {original?.width} × {original?.height}
+      {original && <> · {Math.ceil(original.bytes/1024)} KiB · {original.mediaType}</>}
+      {Array.isArray(block.meta.references) && <><br />{t('referenceOrder')} · {block.meta.references.slice(0,5).map((kind,i) =>
+        '#' + (i+1) + ' ' + t(kind === 'attachment' ? 'referenceChat' : 'referenceFile')).join(' → ')}</>}
+    </p></details> : null}
     {error === undefined ? null : <p className="codexImageToolError">{error}</p>}
   </div>
 }

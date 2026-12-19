@@ -1,3 +1,4 @@
+import { catalogEfforts, effortPreview, hiddenEfforts } from './effort-visibility.js'
 import { DEFAULT_REASONING_EFFORTS, normalizeDisabledModels } from './settings-contract.js'
 
 const PROVIDER = 'openai-codex'
@@ -11,11 +12,12 @@ export function createSubagentDefaults({ readSettings, catalog, modelSelection, 
     if (!selection || typeof selection.enabled !== 'boolean') return []
     const disabled = normalizeDisabledModels(settings.disabledModels)
     return catalog.getModels().filter(model => !disabled.includes(model.id)
-      && (!selection.enabled || permits(selection.allowedModels, model.id))).map(model => ({
-      id: model.id,
-      name: model.name,
-      efforts: SUBAGENT_EFFORTS.filter(effort => catalog.metadata(model.id)?.thinkingLevelMap?.[effort] != null),
-    }))
+      && (!selection.enabled || permits(selection.allowedModels, model.id))).map(model => {
+      const meta = catalog.metadata(model.id)
+      const efforts = catalogEfforts(meta)
+      const menu = effortPreview({ efforts, recommended: meta?.defaultReasoningEffort }, hiddenEfforts(settings.hiddenEfforts))
+      return { id: model.id, name: model.name, efforts: menu.efforts.map(e => e.id) }
+    })
   }
 
   return {

@@ -1,3 +1,4 @@
+import { activitySummary } from './activity-summary.js'
 import { useEffect, useState } from 'react'
 import { SettingsLabel } from './client-hint.jsx'
 import { Button } from './client-primitives.jsx'
@@ -23,7 +24,10 @@ export function DiagnosticsCard({ rpc, t, diagnostics }) {
     void Promise.allSettled([recoveryCall(rpc, 'diagnostics'), Promise.resolve().then(() => diagnostics?.collect())]).then(([server, client]) => {
       const combined = { ...(server.status === 'fulfilled' ? server.value : clientDiagnostic(server.reason)),
         client: client.status === 'fulfilled' && client.value ? client.value : { status: 'unknown' } }
-      setReport(compactDiagnostic(combined))
+      const summary = compactDiagnostic(combined)
+      const local = activitySummary()
+      if (Object.keys(local).length) summary.clientActivity = local
+      setReport(summary)
     }).finally(() => setBusy(false))
   }
   const text = report === undefined ? undefined : JSON.stringify(report, null, 2)
@@ -54,6 +58,29 @@ export function DiagnosticsCard({ rpc, t, diagnostics }) {
         <span className="codexSubscriptionHealthValue">{formatHealthStatus(t, item)}</span>
       </li>)}
     </ul> : null}
+    {report && <div className="codexInlineStats">
+      {report.activity?.audioAttached || report.activity?.audioCount || report.activity?.audioSize || report.activity?.audioFormat
+        ? <span>{t('audioDelivery')} · {report.activity.audioAttached ?? 0} / {report.activity.audioCount ?? 0} / {report.activity.audioSize ?? 0} / {report.activity.audioFormat ?? 0}</span> : null}
+      {report.activity?.imageGenerated > 0 && <span>{t('imageGenerationRow')} × {report.activity.imageGenerated} · {t('referenceOrder')} × {report.activity.imageReferences ?? 0}</span>}
+      {report.clientActivity?.predictions > 0 && <span>{t('composerPredictions')} · {report.clientActivity.predictionAccepted ?? 0}/{report.clientActivity.predictions}</span>}
+      {report.activity?.fetchSuccess > 0 && <span>{t('fetchTitle')} · {report.activity.fetchSuccess} · ↩ {report.activity.fetchFallback ?? 0} · Σ {report.activity.fetchDurationMs ?? 0} ms</span>}
+      {report.activity?.ultra > 0 && <span>Ultra · {report.activity.ultra - (report.activity.ultraWithoutTools ?? 0)}/{report.activity.ultra} · {t('subagentBackendTitle')}</span>}
+      {(report.activity?.searchCodex || report.activity?.searchHost) ? <span>{t('searchTitle')} · Codex × {report.activity.searchCodex ?? 0} · DSH × {report.activity.searchHost ?? 0} · {t('sourceTotal')} × {report.activity.searchSources ?? 0}</span> : null}
+      {report.interrupted && <span>{t('streamIdleTimeoutTitle')} · {t('interrupted_' + report.interrupted.phase)} {report.interrupted.idleMs !== undefined && ' · ' + report.interrupted.idleMs + ' ms'}</span>}
+      {report.firstEventMs && <span>{t('connectionTitle')} · p50 {report.firstEventMs.p50} ms · p95 {report.firstEventMs.p95} ms</span>}
+      {report.websocket?.requests > 0 && <span>WebSocket · {report.websocket.connectionsReused ?? 0}/{report.websocket.requests} · SSE ↩ {report.websocket.sseFallbacks ?? 0}</span>}
+      {report.pluginCompaction?.requests > 0 && <span>{t('compactionTitle')} · {report.pluginCompaction.checkpointsSaved ?? 0}/{report.pluginCompaction.requests}</span>}
+      {report.reviewRouting && <span>{t('reviewLast')} · {report.reviewRouting.original} → {report.reviewRouting.target} · {t('reviewModel_' + report.reviewRouting.mode)}</span>}
+      {report.review?.requests > 0 && <span>{t('reviewModelTitle')} · {report.review.routed ?? 0}/{report.review.requests}</span>}
+    </div>}
+    {report?.timeline?.length > 0 && <details className="codexAdvancedFold codexAdvancedInline">
+      <summary>{t('activityTimeline')}</summary>
+      {report.timeline.slice().reverse().map(({event,time,source,ms,total},index) => <div className="codexInlineStats" key={index}>
+        <time>{new Date(time).toLocaleTimeString()}</time>
+        <span>{t('event_' + event)} {source ? ' · ' + source : ''}{total != null && ' × ' + total}</span>
+        <span>{ms !== undefined ? ms.toLocaleString() + ' ms' : ''}</span>
+      </div>)}
+    </details>}
     {text === undefined ? null : <details className="codexAdvancedFold codexAdvancedInline">
       <summary>{t('diagnosticsPreview')}</summary>
       <pre className="codexSubscriptionLog" tabIndex={0}>{text}</pre>

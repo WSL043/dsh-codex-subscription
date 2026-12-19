@@ -1,3 +1,4 @@
+import { countActivity } from './activity-summary.js'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { sketchCommandArray } from './sketch-command-schema.js'
 import { readSessionImage } from './codex-images.js'
@@ -15,7 +16,7 @@ export function createSketchAgentTool(bridge, attachments, getSessionMessages = 
       documentId:{type:'string',description:'From inspect; required except for inspect.'},
       revision:{type:'integer',description:'From latest response; required for apply/reference/save/finish.'},
       requestId:{type:'string',description:'Unique id for apply/reference/save/finish; exact retries are deduplicated. After timeout inspect recentRequests before repeating a write.'},
-      commands:{oneOf:[sketchCommandArray,{type:'string'}],description:'Prefer a native command array. Legacy JSON string also accepted. Required for apply. Use named objects and update existing IDs; prefer Bezier start + segments (control1/control2/end) for curves, not hundreds of pen points.'},
+      commands:{oneOf:[sketchCommandArray,{type:'string'}],description:'Preview with commands and revision to check the whole batch and resulting layer and point counts without applying it. Use apply with the same revision to commit. Prefer a native command array. Legacy JSON string also accepted. Required for apply. Use named objects and update existing IDs; prefer Bezier start + segments (control1/control2/end) for curves, not hundreds of pen points.'},
       name:{type:'string',description:'Draft name for save/finish.'},
       attachmentId:{type:'string',description:'reference only: the attachmentId of the chosen session image or image tool result (copy it from the image block, never a path or filename). It is added to the board as a hidden picture layer, ready for preview compare.'},
       compare:{type:'boolean',description:'preview only: blend the drawing 50/50 with the reference picture layer on the board, so offsets show as ghosting. Needs a picture layer; if missing, load the intended session image with reference first.'},
@@ -42,7 +43,7 @@ export function createSketchAgentTool(bridge, attachments, getSessionMessages = 
       if(typeof sessionId!=='string')throw Error('A session-owned sketch call is required')
       const request={...args}
       delete request.attachmentId
-      if(args.action==='apply') {try{request.commands=typeof args.commands==='string'?JSON.parse(args.commands):args.commands;if(!Array.isArray(request.commands))throw Error()}catch{throw Error('commands must be a native array or JSON array string')}}
+      if(args.action==='apply' || (args.action==='preview' && args.commands!==undefined)) {try{request.commands=typeof args.commands==='string'?JSON.parse(args.commands):args.commands;if(!Array.isArray(request.commands))throw Error()}catch{throw Error('commands must be a native array or JSON array string')}}
       if(args.action==='reference'){
         const image=await readSessionImage(args.attachmentId,attachments,exec.signal,await getSessionMessages(sessionId))
         if(image.data.byteLength>MAX_REFERENCE_BYTES)throw Error('The reference image is too large to send to the board; ask the user to add it with the pictures button on the board')
@@ -50,6 +51,10 @@ export function createSketchAgentTool(bridge, attachments, getSessionMessages = 
         request.name=image.name??'reference'
       }
       const value=await bridge.request(sessionId,request,exec.signal)
+      if (args.action==='apply' && Array.isArray(request.commands)) {
+        countActivity('sketchBatches')
+        countActivity('sketchOperations',request.commands.length)
+      }
       if(args.action==='finish'&&!value.png)throw Error('The board returned no final image. Reload DSH to load the current sketch client, then inspect the saved drawing before retrying.')
       if(value.png){
         if(!/^data:image\/png;base64,/.test(value.png) || value.png.length>8*1024*1024)throw Error('Invalid sketch preview')

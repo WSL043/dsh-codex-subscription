@@ -1,3 +1,5 @@
+import { safeTimeline } from './activity-summary.js'
+import { effortChoices, hiddenEfforts, modelEfforts } from './effort-visibility.js'
 import { REQUEST_BLOCKED, isAccessFailureMessage } from './http-failure.js'
 import { PREFERENCE_FIELDS } from './preference-fields.js'
 import {
@@ -70,7 +72,9 @@ export async function settlesLive(preferences, patch, signal, { attempts = 8, de
     const current = preferences.status()
     return Object.entries(patch).every(([field, value]) => field === FETCH_ORDER_FIELD
       ? JSON.stringify(current[field]) === JSON.stringify(value)
-      : sortedIfList(current[field]) === sortedIfList(value))
+      : field === 'modelReasoningEfforts'
+        ? sortedIfList(Object.entries(current[field] ?? {})) === sortedIfList(Object.entries(value))
+        : sortedIfList(current[field]) === sortedIfList(value))
   }
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     if (live()) return true
@@ -88,6 +92,21 @@ function buildPreferencePatch(payload) {
       return { error: publicError('internal', 'Invalid custom instructions preference') }
     }
     patch[CUSTOM_INSTRUCTIONS_FIELD] = instructions
+  }
+  if (Object.hasOwn(payload ?? {}, 'modelReasoningEfforts')) {
+    const value = payload.modelReasoningEfforts
+    const normalized = modelEfforts(value)
+    if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(normalized).length !== Object.keys(value).length) {
+      return { error: publicError('invalid-input', 'Invalid model reasoning defaults') }
+    }
+    patch.modelReasoningEfforts = normalized
+  }
+  if (Object.hasOwn(payload ?? {}, 'hiddenEfforts')) {
+    const value = payload.hiddenEfforts
+    if (!Array.isArray(value) || value.length >= effortChoices.length || hiddenEfforts(value).length !== value.length) {
+      return { error: publicError('invalid-input', 'Invalid hidden reasoning levels') }
+    }
+    patch.hiddenEfforts = hiddenEfforts(value)
   }
   if (Object.hasOwn(payload ?? {}, DISABLED_MODELS_FIELD)) {
     const disabled = payload[DISABLED_MODELS_FIELD]
@@ -161,6 +180,10 @@ function buildPreferencePatch(payload) {
 }
 
 export function createSubscriptionRpcHandler({
+  tasks, inspectSubagent,
+  recoveryImages, liveSession,
+  previousAccount,
+  sleepMonitor,
   authHandler,
   usageReader,
   accountUsageReader,
@@ -241,7 +264,7 @@ export function createSubscriptionRpcHandler({
       return publicError('invalid-input', 'Invalid voice request')
     }
     if (endpoint === 'voice/stop') {
-      desktopVoice.stop(payload.sessionId)
+      desktopVoice.stop(payload.sessionId, payload.ticket)
       return ok({})
     }
     const current = preferences?.status?.() ?? {}
@@ -251,6 +274,7 @@ export function createSubscriptionRpcHandler({
     await nativeVoice?.close()
     signal?.throwIfAborted()
     return ok(await desktopVoice.start({
+      issueTicket: true,
       sessionId: payload.sessionId,
       sdp: payload.sdp,
       voice: current.voiceVoice,
@@ -313,7 +337,7 @@ export function createSubscriptionRpcHandler({
       if (!session) return publicError('not-found', 'Session is unavailable')
       const writable = sessionPreferences.writable
       if (updating && !writable) return publicError('unavailable', 'Codex session preferences are read-only')
-      const values = updating ? sessionPreferences.update(session, changes) : sessionPreferences.current(session)
+      const values = updating ? await sessionPreferences.update(session, changes, signal) : sessionPreferences.current(session)
       return ok({ ...values, writable })
     }
     let patch
@@ -402,6 +426,24 @@ export function createSubscriptionRpcHandler({
     'remote/clients': (payload, signal) => handleRemote('clients', payload, signal),
     'remote/revoke': (payload, signal) => handleRemote('revoke', payload, signal),
 
+    'activity/web': () => ok(safeTimeline().filter(e => /^(fetch|search)/.test(e.event))),
+    'subagent/check': () => ok(inspectSubagent?.() ?? null),
+    'activity/status': payload => {
+      const id = payload?.sessionId
+      const task = tasks?.read(id)
+      const recovery = recoveryImages?.status(id)
+      return ok(recovery ? { ...task, recovery } : task ?? null)
+    },
+    'image/recover': (payload, signal) => rpcAction(signal, async () => {
+      const id = payload?.sessionId
+      if (typeof id !== 'string' || liveSession?.(id)?.id !== id || typeof payload.token !== 'string') return publicError('not-found','Session unavailable')
+      return ok(await recoveryImages.retry(id,payload.token))
+    }, () => publicError('operation-error','Image recovery failed')),
+    'activity/cancel-wait': payload => ok(tasks?.cancel(payload?.sessionId, payload?.token) ?? false),
+    'persistent/status': payload => ok(sleepMonitor?.read(payload?.sessionId, false) ?? null),
+    'persistent/wake': payload => ok(sleepMonitor?.read(payload?.sessionId, true, payload?.waitId) ?? null),
+    'storage/originals': (_payload, signal) => rpcAction(signal, async () => ok(await originalImages.inventory(signal)),
+      () => publicError('unavailable','Image inventory unavailable')),
     'storage/status': (_payload, signal) => rpcAction(signal, async () => ok(await usageReader.storage()),
       () => publicError('operation-error', 'Could not manage forecast cache')),
     'storage/clear-forecast': (_payload, signal) => rpcAction(signal, async () => {
@@ -482,6 +524,13 @@ export function createSubscriptionRpcHandler({
     const handler = Object.hasOwn(endpoints, endpoint) ? endpoints[endpoint] : undefined
     if (handler) return handler(payload, signal)
     const result = await authHandler(endpoint, payload, signal)
+    if (endpoint === 'status' && result.ok && Array.isArray(result.value?.accounts)) {
+      const previous = previousAccount?.()
+      const accounts = result.value.accounts
+      if (previous && accounts.some(a => a.active && a.id === previous.to) && accounts.some(a => !a.active && a.id === previous.from)) {
+        return ok({ ...result.value, autoSwitch: { from: previous.from, time: previous.time, cause: previous.cause } })
+      }
+    }
     if (result.ok === true && (endpoint === 'logout' || endpoint === 'account/select' || endpoint === 'account/remove'
       || (endpoint === 'login/status' && result.value?.authenticated === true))) {
       // The account transaction has committed. Auxiliary cache failures must not

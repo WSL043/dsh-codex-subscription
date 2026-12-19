@@ -50,8 +50,18 @@ export function composeSketchPreview({ doc, images, width, height, options = {},
     }
     place(reference, 0); place(drawing, 1)
     if (mode === 'diff') {
-      const heat = makeSurface(reference.width, reference.height)
-      const pixels = diffHeatmap(readPixels(reference), readPixels(drawing))
+      // Cap the feedback heat map at twice the displayed resolution. The independent
+      // measurement path still works on source pixels and the same normalized box.
+      const width = Math.min(reference.width, paneWidth * 2)
+      const height = Math.min(reference.height, paneHeight * 2)
+      const sample = source => {
+        if (source.width === width && source.height === height) return readPixels(source)
+        const scaled = makeSurface(width, height)
+        scaled.getContext('2d').drawImage(source, 0, 0, width, height)
+        return readPixels(scaled)
+      }
+      const heat = makeSurface(width, height)
+      const pixels = diffHeatmap(sample(reference), sample(drawing))
       heat.getContext('2d').putImageData(new ImageData(pixels.data, pixels.width, pixels.height), 0, 0)
       place(heat, 2)
     }

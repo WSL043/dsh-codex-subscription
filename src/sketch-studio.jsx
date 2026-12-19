@@ -1,3 +1,4 @@
+import { alignmentCommands } from './sketch-objects.js'
 import { SketchLayerPanel } from './sketch-layer-panel.jsx'
 import { randomUuid } from './browser-uuid.js'
 import { SketchPicturePanel } from './sketch-picture-panel.jsx'
@@ -90,8 +91,17 @@ export function SketchStudio({
   )
   const agentLocked = agentState === 'drawing'
   const [noticeHidden, setNoticeHidden] = useState(false)
-  const [stability, setStability] = useState(0),
-    [flow, setFlow] = useState(100),
+  const [pointer, setPointer] = useState('mouse')
+  const [smoothing, setSmoothing] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('codex-sketch-stability') || '{}') ?? {} } catch { return {} }
+  })
+  const stability = smoothing[pointer] ?? 0
+  const setStability = value => {
+    const next = { ...smoothing, [pointer]: value }
+    setSmoothing(next)
+    try { localStorage.setItem('codex-sketch-stability', JSON.stringify(next)) } catch {}
+  }
+  const [flow, setFlow] = useState(100),
     [picturesOpen, setPicturesOpen] = useState(false)
   const pictureInput = useRef(null),
     received = useRef(null)
@@ -116,12 +126,32 @@ export function SketchStudio({
     selected = selectedLayer?.strokes.find(
       (s, i) => objectId(s, i) === selection?.id
     )
-  const editObject = (patch, action = 'update') => {
+  const members = selected && selection.ids?.length ? selectedLayer.strokes.filter(s=>selection.ids.includes(s.id)) : []
+  const group = members.length > 1
+  const [guide,setGuide] = useState()
+  const align = (axis, anchor) => {
+    if (busy || active.current || agentRun.current?.locked || !group) return
+    try {
+      const next = applySketchCommands(doc.current, alignmentCommands(selection.layer,members,axis,anchor))
+      const box = objectBounds(next.layers.find(l=>l.id === selection.layer).strokes.find(s=>s.id===selection.id))
+      checkpoint()
+      doc.current = next
+      setGuide({axis, at:box[axis]+anchor*box[axis === 'x' ? 'width':'height']})
+      schedule()
+    } catch (e) { setError(e.message) }
+  }
+  useEffect(() => {
+    if (!guide) return
+    const id = setTimeout(()=>setGuide(undefined),1000)
+    return () => clearTimeout(id)
+  },[guide])
+  const editObject = (patch, action = 'update', transform) => {
     if (agentRun.current?.locked || busy || !selected) return
     try {
-      const next = applySketchCommands(doc.current, [
-        { op: 'object', ...selection, action, patch }
-      ])
+      const targets = group && !patch.text ? members.map(s=>s.id) : [selection.id]
+      const next = applySketchCommands(doc.current, targets.map(id => ({
+        op:'object', layer:selection.layer, id, action, patch, ...(transform ? { transform } : {})
+      })))
       if (!sizeGesture.current) checkpoint()
       doc.current = next
       schedule()
@@ -183,17 +213,21 @@ export function SketchStudio({
   ])
   const paint = () => {
     if (!canvas.current) return
-    const w = doc.current.width ?? SKETCH_SIZE,
-      h = doc.current.height ?? SKETCH_SIZE
+    const width = doc.current.width ?? SKETCH_SIZE, height = doc.current.height ?? SKETCH_SIZE
+    const scale = sizeGesture.current || active.current?.object?.clip || active.current?.object?.blur
+      ? Math.min(1, 640 / Math.max(width,height)) : 1
+    const w = Math.max(1,Math.round(width*scale)), h = Math.max(1,Math.round(height*scale))
     if (canvas.current.width !== w) canvas.current.width = w
     if (canvas.current.height !== h) canvas.current.height = h
+    const preview = scale === 1 ? doc.current : { ...doc.current, layers:doc.current.layers.map(l => ({...l,
+      strokes:l.strokes.map(s=>({...s,width:s.width*scale,...(s.blur ? {blur:s.blur*scale} : {})}))})) }
     paintSketchLayers(
       canvas.current.getContext('2d'),
-      doc.current,
+      preview,
       cache.current,
       w,
       h,
-      active.current?.eraseStroke ? undefined : active.current?.layer,
+      active.current?.object || active.current?.eraseStroke ? undefined : active.current?.layer,
       images.current
     )
   }
@@ -253,7 +287,17 @@ export function SketchStudio({
       cache,
       setSelection,
       setTextEdit,
-      setRecovered
+      setRecovered,
+      approveImport(file, next, source, report) {
+        if (!report && next.layers.length < 7 && file.size < 4 * 1024 * 1024) return true
+        const px = source.width ?? SKETCH_SIZE, py = source.height ?? SKETCH_SIZE
+        const pixels = (source.originalWidth && source.originalWidth !== px ? source.originalWidth + ' × ' + source.originalHeight + ' → ' : '') +
+          px + ' × ' + py + ' · RGBA ≈ ' + (px * py * 4 * next.layers.length / 1048576).toFixed(1) + ' MiB'
+        const size = (file.size / 1048576).toFixed(2) + ' MiB'
+        const layers = t('sketchLayers') + ' ' + next.layers.length + '/8'
+        return window.confirm([t('sketchImport') + ' · ' + file.name, pixels + ' · ' + size + ' · ' + layers,
+          ...(report?.warnings ?? []).slice(0, 8), report?.clampedPoints ? 'SVG · ' + report.clampedPoints + ' ↦ [0, 1]' : ''].join('\n'))
+      }
     })
   useEffect(() => {
     let live = true
@@ -341,6 +385,15 @@ export function SketchStudio({
     if (!navigation.shortcuts) return
     if (navigation.keyDown(event)) return
     if (agentRun.current?.locked) return
+    if (selection && !event.ctrlKey && !event.metaKey && !event.altKey && /^Arrow(Up|Down|Left|Right)$/.test(event.key)) {
+      event.preventDefault()
+      event.stopPropagation()
+      const step = event.shiftKey ? 10 : 1
+      const x = event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0
+      const y = event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0
+      editObject({}, 'update', { dx: x / (doc.current.width ?? SKETCH_SIZE), dy: y / (doc.current.height ?? SKETCH_SIZE) })
+      return
+    }
     if (selection && ['Delete', 'Backspace'].includes(event.key)) {
       event.preventDefault()
       editObject({}, 'delete')
@@ -439,6 +492,13 @@ export function SketchStudio({
     }
     schedule()
   }
+  const abortGesture = useRef()
+  abortGesture.current = () => { if (active.current) end({ pointerId:active.current.id }, true) }
+  useEffect(() => {
+    const stop = () => abortGesture.current?.()
+    window.addEventListener('blur', stop)
+    return () => window.removeEventListener('blur', stop)
+  }, [])
   const history = (direction) => {
     if (busy || agentRun.current?.locked || active.current) return
     const source = direction === 'undo' ? undo : redo,
@@ -495,11 +555,11 @@ export function SketchStudio({
       setError('')
       schedule()
     },
-    preview: async (options) => {
-      const w = doc.current.width ?? SKETCH_SIZE,
-        h = doc.current.height ?? SKETCH_SIZE
+    preview: async (options, previewDoc = doc.current) => {
+      const w = previewDoc.width ?? SKETCH_SIZE,
+        h = previewDoc.height ?? SKETCH_SIZE
       return composeSketchPreview({
-        doc: doc.current,
+        doc: previewDoc,
         images: images.current,
         width: w,
         height: h,
@@ -862,8 +922,12 @@ export function SketchStudio({
               if (!busy && !agentRun.current?.locked && tool === 'select' && selected?.shape === 'text') setTextEdit({ selection, value: selected.text })
             }}
             onPointerDown={(event) => {
-              if (busy || !enabled || active.current) return
-              if (navigation.down(event)) return
+              if (busy || !enabled) return
+              if (event.pointerType === 'touch' && navigation.track(event, () => {
+                if (active.current) end({pointerId:active.current.id}, true)
+              })) return
+              if (active.current || navigation.down(event)) return
+              setPointer(event.pointerType || 'mouse')
               if (agentRun.current?.locked) return
               if (event.button !== 0) return
               const point = sketchPoint(
@@ -878,7 +942,7 @@ export function SketchStudio({
               }
               if (tool === 'select') {
                 doc.current = identifyObjects(doc.current)
-                if (selected) {
+                if (selected && !event.shiftKey && !group) {
                   const b = objectBounds(selected),
                     end = ['line', 'arrow'].includes(selected.shape)
                       ? selected.points.at(-1)
@@ -925,6 +989,13 @@ export function SketchStudio({
                     hit = { layer: l.id, stroke }
                     break
                   }
+                }
+                if (event.shiftKey && hit && selection?.layer === hit.layer) {
+                  const ids = new Set(selection.ids ?? [selection.id])
+                  if (ids.has(hit.stroke.id)) ids.delete(hit.stroke.id)
+                  else ids.add(hit.stroke.id)
+                  setSelection(ids.size ? {layer:hit.layer,id:[...ids].at(-1),ids:[...ids]} : null)
+                  return
                 }
                 setSelection(
                   hit ? { layer: hit.layer, id: hit.stroke.id } : null
@@ -1003,7 +1074,7 @@ export function SketchStudio({
                 layer: layer.id,
                 eraseStroke,
                 last: start,
-                smoothing: tool === 'pen' ? stability : 0
+                smoothing: tool === 'pen' ? smoothing[event.pointerType] ?? 0 : 0
               }
               canvas.current.setPointerCapture(event.pointerId)
               setError('')
@@ -1032,15 +1103,19 @@ export function SketchStudio({
               }}
               aria-hidden="true"
             >
-              <rect
-                {...objectBounds(selected)}
+                {group && members.filter(s=>s.id !== selection.id).map(s=><rect key={s.id} {...objectBounds(s)} fill="none" stroke="#0088ff" strokeWidth=".002" strokeDasharray=".008 .005"/>)}
+                {group && guide && (guide.axis === 'x'
+                  ? <line x1={guide.at} x2={guide.at} y1="0" y2="1" stroke="#ed5397" strokeWidth=".002"/>
+                  : <line y1={guide.at} y2={guide.at} x1="0" x2="1" stroke="#ed5397" strokeWidth=".002"/>)}
+                <rect
+                  {...objectBounds(selected)}
                 fill="none"
                 stroke="#0088ff"
                 strokeWidth=".002"
                 strokeDasharray=".008 .005"
               />
-              <circle
-                cx={
+                {!group && <circle
+                  cx={
                   ['line', 'arrow'].includes(selected.shape)
                     ? selected.points.at(-1).x
                     : objectBounds(selected).x + objectBounds(selected).width
@@ -1054,10 +1129,21 @@ export function SketchStudio({
                 fill="white"
                 stroke="#0088ff"
                 strokeWidth=".002"
-              />
+              />}
             </svg>
           ) : null}
 
+            {selected && tool === 'select' && !agentLocked && !textEdit && <div className="codexObjectTools" role="group" aria-label={t('sketchTool_select')}>
+              {group ? <><span>× {members.length}</span>{['x','y'].map((axis,i) => <div key={axis}>
+                {[0,0.5,1].map((anchor,j) => <button type="button" key={anchor} title={t('sketchAlign') + ' · ' + ['←','↔','→','↑','↕','↓'][3*i+j]}
+                  onClick={() => align(axis,anchor)}>{['←','↔','→','↑','↕','↓'][3*i+j]}</button>)}
+              </div>)}</> : <small>{t('sketchMulti')}</small>}
+              <label>{t('sketchSoftness')} <input type="range" min={0} max={64} step={1} value={selected.blur ?? 0} disabled={busy}
+                onPointerDown={e => { if (busy || active.current) return; e.currentTarget.setPointerCapture(e.pointerId); checkpoint(); sizeGesture.current=true }}
+                onLostPointerCapture={() => { sizeGesture.current=false; schedule() }}
+                onChange={e => editObject({blur:Number(e.target.value)})}/></label>
+              <output>{selected.blur ?? 0}px</output>
+            </div>}
           {textEdit ? (
             <form
               className="codexSketchTextEditor"
@@ -1133,6 +1219,15 @@ export function SketchStudio({
               current={doc.current}
               images={images.current}
               name={saved.current?.name}
+              onRestore={(prior, baseline) => {
+                if (busy || active.current || agentRun.current?.locked || doc.current !== baseline || !timeline.current.includes(prior)) return
+                checkpoint()
+                saved.current = null
+              doc.current = identifyObjects(structuredClone(prior))
+                setSelection(null); setTextEdit(null); cache.current.clear()
+                setReplayOpen(false)
+                schedule()
+              }}
               onClose={() => setReplayOpen(false)}
               t={t}
             />,
@@ -1214,6 +1309,7 @@ export function SketchStudio({
               }}
               onEnd={() => {
                 sizeGesture.current = false
+                schedule()
               }}
               onChange={(value) => {
                 if (opacityMode) {

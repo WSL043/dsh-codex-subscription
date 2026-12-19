@@ -62,6 +62,20 @@ test('all README languages retain navigation, installation commands, media and s
   }
 })
 
+test('each README links to a complete localized changelog entry', () => {
+  const changelog = read('CHANGELOG.md')
+  for (const [name, , locale] of languages) {
+    const entry = read(name).match(/CHANGELOG[.]md#([a-z0-9-]+)/u)?.[1]
+    assert.ok(entry?.endsWith('-' + locale), name)
+    const anchor = '<a id="' + entry + '"></a>'
+    assert.ok(changelog.includes(anchor), name)
+    const section = changelog.split(anchor)[1].split('<a id=')[0]
+    assert.equal(section.match(/^#### /gmu)?.length, 4, name)
+    assert.match(section, /Windows/u)
+    assert.match(section, /Skydive/u)
+  }
+})
+
 test('compatibility rechecks update every existing language and still work on older two-README tags', () => {
   for (const [readmes, preview] of [[files.slice(0, 2), false], [files, false], [files, true]]) {
     const tmp = mkdtempSync(join(tmpdir(), 'dsh-readme-'))

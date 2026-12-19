@@ -7,7 +7,7 @@ import { normalizeDefaultReasoningEffort } from '../src/settings-contract.js'
 import { createOfficialModelCatalog, parseOfficialModelCatalog } from '../src/model-catalog.js'
 import { createPreferenceController } from '../src/preference-controller.js'
 
-function harness() {
+function harness(hidden = () => []) {
   let preference = 'auto', fallback = 'medium'
   const sent = []
   const base = openaiCodexProvider(), original = base.getModels().find(model => model.id === 'gpt-5.6-luna')
@@ -20,7 +20,7 @@ function harness() {
   const provider = { ...openaiCodexSubscriptionProvider({ catalog: { getModels: () => models } }), streamSimple(model, _context, options) { sent.push({ model: model.id, reasoning: options.reasoning }); throw Error('controlled synthetic stop') } }
   const profiles = () => new Map([['openai-codex', { provider: 'openai-codex', piProvider: provider, configuredMaxTokens: new Map(), modelErrors: new Map(), streamIdleTimeoutMs: 1000 }]])
   const native = new PiAiAdapter({ profiles, resolveApiKey: async () => 'synthetic-token' })
-  const adapter = withDefaultReasoningEffort(native, { preference: () => preference, modelDefault: () => fallback })
+  const adapter = withDefaultReasoningEffort(native, { hidden, preference: () => preference, modelDefault: () => fallback })
   const request = (model, extra = {}) => ({ provider: 'openai-codex', model, messages: [{ role: 'user', content: [{ type: 'text', text: 'synthetic fixture' }] }], ...extra })
   const drain = async stream => { const events = []; for await (const event of stream) events.push(event); return events }
   return { adapter, native, sent, request, drain, choose: value => { preference = value }, fallback: value => { fallback = value } }
@@ -139,4 +139,26 @@ test('preferences expose auto initially and retain accepted defaults through wri
   await controller.set({ defaultReasoningEffort: 'auto' })
   assert.equal(controller.getSnapshot().defaultReasoningEffort, 'auto')
   controller.dispose()
+})
+
+test('DSH directory hides levels after Pi listModels, prepared calls preserve old manual choices', async () => {
+  let hidden = ['high', 'medium']
+  const h = harness(() => hidden)
+  h.choose('high')
+  const provider = 'openai-codex'
+  const listed = await h.adapter.listModels(provider)
+  assert.ok(listed.every(entry => !entry.reasoning))
+  const menu = (await h.adapter.resolveModel(provider, 'extended')).reasoning
+  assert.deepEqual(menu.efforts.map(e => e.id), ['low', 'xhigh', 'max'])
+  assert.equal(menu.defaultEffort, 'low')
+  const call = await h.adapter.prepareCall(provider, 'extended')
+  assert.equal(call.model.reasoning.defaultEffort, 'low')
+  assert.ok(call.model.reasoning.efforts.some(e => e.id === 'high'))
+  await h.drain(call.stream(h.request('extended', { reasoningEffort: 'high' })))
+  assert.equal(h.sent.at(-1).reasoning, 'high')
+  await h.drain(h.adapter.stream(h.request('extended')))
+  assert.equal(h.sent.at(-1).reasoning, 'low')
+  hidden = []
+  assert.equal((await h.adapter.resolveModel(provider, 'extended')).reasoning.defaultEffort, 'high')
+  assert.equal((await h.adapter.resolveModel(provider, 'limited')).reasoning.defaultEffort, 'medium')
 })

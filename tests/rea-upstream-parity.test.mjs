@@ -234,7 +234,7 @@ test('remote control maps os/arch to Rust values, guards CDN 404s, ignores backe
     const streamHits = await bridge.methods['thread/search/stream']({ searchTerm: 'Astra' }, { signal: new AbortController().signal })
     assert.equal(streamHits.data.length, 1)
     assert.deepEqual(bridge.methods['thread/search/stream/cancel']({ requestId: '1' }), {})
-    assert.deepEqual(bridge.methods['fs/createUniqueDirectory']({ path: '/tmp/u1', subdirectories: ['a'] }), { path: '/tmp/u1', subdirectoriesCreated: true })
+    assert.deepEqual(bridge.methods['fs/createUniqueDirectory']({ path: '/tmp/u1', subdirectories: ['a'] }), { path: '/tmp/u1', subdirectoriesCreated: false })
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

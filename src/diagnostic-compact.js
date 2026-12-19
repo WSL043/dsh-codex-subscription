@@ -1,3 +1,5 @@
+import { safeReviewRoute } from './review-route.js'
+import { activitySummary, safeTimeline } from './activity-summary.js'
 const preferences = {
   accountFailover: [true, false],
   connectionMode: ['sse', 'websocket'], compactionMode: ['dsh', 'cloud'],
@@ -26,6 +28,14 @@ function counters(value, keys) {
 
 // The report that can be pasted into a public issue uses only structured observations.
 export function compactDiagnostic(report) {
+  const activity = activitySummary(report.activity)
+  const reviewRouting = safeReviewRoute(report.reviewRouting)
+  const review = counters(report.review, ['requests','routed','sessionModel','retries'])
+  const streams = Array.isArray(report.streamHealth) ? report.streamHealth.slice(-20) : []
+  const timeline = safeTimeline(report.timeline ?? [])
+  const failure = streams.slice().reverse().find(e => e?.status === 'failed')
+  const latencies = streams.map(e => e?.firstEventMs).filter(n => Number.isSafeInteger(n) && n >= 0).sort((a,b)=>a-b)
+  const latency = latencies.length ? { samples:latencies.length, p50:latencies[Math.ceil(latencies.length*.5)-1], p95:latencies[Math.ceil(latencies.length*.95)-1] } : undefined
   const attempts = new Map()
   const network = recentOperations(report.requestHistory?.events, event => event.model ? `${event.area}:${event.model}` : event.area, id => {
     if (typeof id !== 'string' || !/^[a-f0-9-]{36}$/u.test(id)) return undefined
@@ -51,6 +61,15 @@ export function compactDiagnostic(report) {
     .map(({ id, reason }) => ({ id, reason }))
   return {
     format: 'support-2',
+    ...(Object.keys(activity).length ? {activity} : {}),
+    ...(timeline.length ? { timeline } : {}),
+    ...(failure ? { interrupted: {
+      phase: failure.outputStarted ? 'output' : failure.eventCount ? 'events' : 'waiting',
+      ...(Number.isSafeInteger(failure.lastEventAgoMs) && failure.lastEventAgoMs >= 0 ? {idleMs:failure.lastEventAgoMs} : {})
+    }} : {}),
+    ...(reviewRouting ? {reviewRouting} : {}),
+    ...(review && Object.keys(review).length ? {review} : {}),
+    ...(latency ? {firstEventMs:latency} : {}),
     plugin: report.version ?? report.pluginVersion,
     dsh: report.runtime?.dsh,
     ...(report.client?.version && report.version && report.client.version !== report.version ? { pluginClient: report.client.version } : {}),

@@ -25,6 +25,14 @@
 > [!NOTE]
 > **维护频率说明**：作者日常主力已转向其他模型，近期较少使用 GPT / Codex，本项目将降低日常维护与新功能迭代频率（仍会按需跟进关键兼容性与故障修复）。欢迎提交 PR。
 
+## 本版更新 · v3.5.0
+
+- 在「模型」里分别设置默认推理等级和输入框可见档位。展开菜单可连续勾选，按 Esc 退出。单个模型可覆盖全局默认，会话中的手选值优先。
+- 输入框旁的活动面板显示连接、额度等待、子任务及云端压缩状态。图片查看器的「更多」可编排参考图，画板支持 Shift 多选对齐和从历史版本继续编辑。
+- Windows Skydive 默认关闭。启用后先检查状态，只有明确授权时才可派发任务或截取窗口。真实任务可操作整个桌面并消耗 ChatGPT 额度。
+
+[更新日志](CHANGELOG.md#v350-zh) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.5.0)
+
 ## 核心功能
 
 | 你想做什么 | 插件提供什么 |
@@ -60,7 +68,7 @@ CLI 和 Web 的 Node.js 要求见 [DSH 官方运行说明](https://github.com/de
 2. 在 **包名或地址** 输入框中粘贴下面的包名（已带版本号）：
 
    ```text
-   dsh-codex-subscription@3.4.0
+   dsh-codex-subscription@3.5.0
    ```
 
 3. 点击 **安装**，等待安装完成；按页面提示操作，需要重启时先保存工作。
@@ -77,7 +85,7 @@ CLI 和 Web 的 Node.js 要求见 [DSH 官方运行说明](https://github.com/de
 <summary>终端安装（已能运行 dsh 命令）</summary>
 
 ```sh
-dsh plugin --profile web add dsh-codex-subscription@3.4.0
+dsh plugin --profile web add dsh-codex-subscription@3.5.0
 ```
 
 安装完成后按提示重启 DSH，再到 **设置 → Codex 订阅** 登录。插件页面和终端均由 DSH 管理安装。
@@ -90,7 +98,7 @@ dsh plugin --profile web add dsh-codex-subscription@3.4.0
 先在 Web 中完成登录并选择一次 Codex 模型，再把同一个插件安装到 Headless profile：
 
 ```sh
-dsh plugin --profile headless add dsh-codex-subscription@3.4.0
+dsh plugin --profile headless add dsh-codex-subscription@3.5.0
 dsh --profile headless "只回复：ok"
 ```
 
@@ -114,6 +122,9 @@ dsh --profile headless "只回复：ok"
 
 登录后，在 **设置 → Codex 订阅 → 模型** 选择默认模型和推理等级。要为当前会话换模型，用输入框旁的模型选择器。
 
+- **默认推理等级** 可以设置全局默认值，也能先选一个模型，再单独设定该模型的档位。“跟随全局”会沿用全局偏好，“模型默认”会采用模型目录推荐值。手动选择的会话档位优先。
+- **输入框推理档位** 用下拉菜单里的勾选控制哪些档位可见。可以连续点选或选择“全部显示”，按 Esc 退出。每个模型至少保留一个常规档位。隐藏已设为默认的档位时，插件会保留原偏好，恢复显示后继续使用。Ultra 和 Persistent 只在支持时出现，Persistent 需手动选择。
+
 <p align="center"><img src="docs/assets/interface-models-zh.png" width="705" alt="模型"></p>
 
 </details>
@@ -125,7 +136,7 @@ dsh --profile headless "只回复：ok"
 | --- | --- |
 | **开始** | 登录与切换账号、各功能开关一览、订阅额度、额度显示和提醒 |
 | **模型** | 默认模型、默认推理等级与模型列表、回答风格、自定义指令与推理摘要；折叠的“高级”里有上下文长度、重试、连接方式、云端压缩、审查模型 |
-| **联网与工具** | 其他模型能否用订阅功能的总开关，搜索来源、有序网页读取来源、ChatGPT 连接器、Mac 上的 Skydive、官方 Codex 子任务 |
+| **联网与工具** | 其他模型能否用订阅功能的总开关，搜索来源、有序网页读取来源、ChatGPT 连接器、Mac 和 Windows 上的 Skydive、官方 Codex 子任务 |
 | **创作** | 图片生成、编辑、输入框 @生图、图片查看器，草图画板和 Agent 绘图 |
 | **手机与更多** | 手机远程控制、语音对话（实验性）、本机缓存、支持诊断 |
 
@@ -288,6 +299,7 @@ dsh --profile headless "只回复：ok"
 | **手机远程控制** | 在 ChatGPT 手机 App 的 Codex 里直接指挥电脑上的 DSH：新建、续聊、归档对话，切换模型和权限，回答审批和提问，DeepSeek 等任意 DSH 模型都能用 | Beta；默认关闭，设置 → Codex 订阅 → 手机与更多 → 手机远程控制，扫码或输入手动码配对 |
 | **语音对话（Beta）** | 从输入框开始语音对话，支持打断与口头自然挂断；Linux 安装 GStreamer WebRTC 依赖后支持原生桌面直接通话，缺少 WebRTC 时可转到浏览器通话。 | 在“手机与更多”中开启，默认关闭。通话时按提示允许使用麦克风。 |
 | **Mac 上的 Skydive（Beta）** | 通过内置本地编译的 Swift 辅助程序（校验 OpenAI 官方签名 `2DC432GLL2`）调用 Mac 版 ChatGPT 的 Skydive 操作宿主 Mac 桌面，获取 OCR 文字或目标窗口截图，并在取消/超时时自动请求 Stop。 | 仅限 macOS（26+，需安装 Xcode 命令行工具及打开 ChatGPT Skydive）；默认关闭，位于“联网与工具”，每次派发均需 DSH 单次审批。 |
+| **Windows Skydive (Beta)** | 本机编译 .NET 辅助程序，检查应用包身份和前台空输入框。回传可访问文字或唯一目标窗口 PNG。 | 默认关闭。每次审批后 12 秒内切回 Skydive。任务可操作整个桌面并使用 ChatGPT 额度。状态不明确时手动核对，勿自动重发。 |
 | **Codex 独立子任务** | 用订阅登录执行 Codex 子任务，并设置子任务的模型与推理等级。 | 在 DSH 插件页安装“Codex 子智能体”。按“联网与工具 → 独立子任务”的提示准备 CLI，再选择 Codex（订阅）。 |
 | **云端上下文压缩** | 使用 Codex 云端压缩继续长对话，同时保留 DSH 历史与原生压缩 | Beta / 实验性；默认关闭，开启的请求使用 SSE |
 | **WebSocket 连接** | 实验性复用连接和上下文传输，连接失败可回退 SSE | 默认 SSE。超过服务端通告的 WebSocket 大小上限时，发送前改走 SSE。 |
@@ -320,7 +332,7 @@ dsh --profile headless "只回复：ok"
 <summary>终端方式</summary>
 
 ```sh
-dsh plugin --profile web update dsh-codex-subscription@3.4.0
+dsh plugin --profile web update dsh-codex-subscription@3.5.0
 ```
 
 仅在需要卸载时运行：

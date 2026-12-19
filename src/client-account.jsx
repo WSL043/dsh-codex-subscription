@@ -146,8 +146,9 @@ export function AccountCard({ rpc, t, account, setAccount, onSignedOut, active =
   const loginContent = <>
     {flow?.phase === 'waiting_device' ? <div className="codexSubscriptionFlow"><p>{t('deviceHint')}</p><code className="codexSubscriptionCode">{flow.deviceCode?.userCode}</code><a href={flow.deviceCode?.verificationUri} target="_blank" rel="noreferrer">{t('openLogin')}</a><p>{t('waiting')}</p><Button type="button" variant="outline" disabled={busy} onClick={cancel}>{t('cancel')}</Button></div> : null}
     {flow?.phase === 'waiting_input' ? <form className="codexSubscriptionFlow" onSubmit={submit}><p>{t('manualCode')}</p><Input className="codexSubscriptionInput" value={manualCode} onChange={event => setManualCode(event.currentTarget.value)} autoComplete="off" spellCheck={false} /><div className="codexSubscriptionActions"><Button type="submit" variant="primary" disabled={busy || manualCode.trim() === ''}>{t('submit')}</Button><Button type="button" variant="outline" disabled={busy} onClick={cancel}>{t('cancel')}</Button></div></form> : null}
-    {((renewId !== undefined && busy && flow === undefined) || ['starting', 'waiting_browser'].includes(flow?.phase)) ? <div className="codexSubscriptionFlow">
-      <p role="status">{t(renewId === undefined ? 'waiting' : 'renewAccountHint')}</p>
+    {((renewId !== undefined && busy && flow === undefined) || ['starting', 'waiting_browser', 'confirming'].includes(flow?.phase)) ? <div className="codexSubscriptionFlow">
+      <p role="status">{renewId && <strong>{accounts.find(a => a.id === renewId)?.label ?? t('renewAccountHint')} · </strong>}
+        {t(flow?.phase === 'confirming' ? 'loginConfirming' : flow?.phase === 'waiting_browser' ? 'loginCallback' : 'loginStarting')}</p>
       <div className="codexSubscriptionActions">
         {flow?.authUrl === undefined ? null : <a href={flow.authUrl} target="_blank" rel="noreferrer">{t('openLogin')}</a>}
         {renewId === undefined ? null : <Button type="button" variant="outline" disabled={busy} onClick={() => begin('device_code', { renewId })}>{t('deviceLogin')}</Button>}
@@ -162,6 +163,10 @@ export function AccountCard({ rpc, t, account, setAccount, onSignedOut, active =
       <div className="codexSubscriptionActions">{signedIn ? <><Button type="button" variant="outline" disabled={busy || loginVisible} onClick={() => { setFlow(undefined); setError(undefined); setRenewId(undefined); setAdding(true) }}>{t('addAccount')}</Button>{confirmSignOut ? <><Button type="button" variant="outline" disabled={busy} onClick={logout}>{t('signOutConfirm')}</Button><Button type="button" variant="outline" onClick={() => setConfirmSignOut(false)}>{t('removeCancel')}</Button></> : <Button type="button" variant="outline" disabled={busy || loginVisible} onClick={() => setConfirmSignOut(true)}>{t(accounts.length > 1 ? 'signOutAll' : 'logout')}</Button>}</> : accountReady && (flow === undefined || ['failed', 'cancelled'].includes(flow.phase)) ? <><Button type="button" variant="primary" disabled={busy} onClick={() => begin('browser')}>{t('browserLogin')}</Button><Button type="button" variant="outline" disabled={busy} onClick={() => begin('device_code')}>{t('deviceLogin')}</Button></> : null}</div>
     </div>
     {signedIn && accounts.length > 0 ? <div className="codexSubscriptionAccounts">
+      {account.autoSwitch && <div className="codexInlineStats">
+        <span>{t('event_accountSwitch')} · {t(account.autoSwitch.cause === 'capacity' ? 'serviceBusy' : 'quotaExhausted')} · {new Date(account.autoSwitch.time).toLocaleTimeString()} · {t('scopeSessions')}</span>
+        <span>#{accounts.findIndex(a=>a.id === account.autoSwitch.from)+1} → #{accounts.findIndex(a=>a.active)+1}</span>
+      </div>}
       {accounts.map(candidate => {
         const entry = quotas.entries[candidate.id]
         const disabled = busy || loginVisible
@@ -177,7 +182,7 @@ export function AccountCard({ rpc, t, account, setAccount, onSignedOut, active =
                 setRenewId(candidate.id)
                 begin('browser', { renewId: candidate.id })
               }}>{t('renewAccount')}</Button> : null}
-              {candidate.active ? null : <Button type="button" variant="outline" disabled={disabled} onClick={() => selectAccount(candidate.id)}>{t('switchAccount')}</Button>}
+              {candidate.active ? null : <Button type="button" variant="outline" disabled={disabled} onClick={() => selectAccount(candidate.id)}>{t(candidate.id === account.autoSwitch?.from ? 'restoreAccount' : 'switchAccount')}</Button>}
               {accounts.length > 1 ? <Button type="button" variant="outline" disabled={disabled} onClick={() => removeAccount(candidate.id)}>{removeId === candidate.id ? t('removeConfirm') : t('removeAccount')}</Button> : null}
               {removeId === candidate.id ? <Button type="button" variant="outline" disabled={busy} onClick={() => setRemoveId(undefined)}>{t('removeCancel')}</Button> : null}
             </div>

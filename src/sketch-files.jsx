@@ -19,7 +19,9 @@ export function SketchFiles({
     [name, setName] = useState(''),
     [remove, setRemove] = useState(null),
     [working, setWorking] = useState(false)
+  const [storage, setStorage] = useState()
   const [format, setFormat] = useState('png')
+  const maxSide = useRef(1024)
   const input = useRef(null),
     host = useRef(null)
   useEffect(() => {
@@ -43,7 +45,10 @@ export function SketchFiles({
         setWorking(false)
       }
     })
-  const refresh = async () => setRows(await sketchDrafts('list'))
+  const refresh = async () => {
+    setRows(await sketchDrafts('list'))
+    setStorage(await sketchDrafts('usage'))
+  }
   return (
     <div
       ref={host}
@@ -78,7 +83,7 @@ export function SketchFiles({
           e.target.value = ''
           if (file)
             void run(async () => {
-              await importImage(file)
+              await importImage(file,{maxSide:maxSide.current})
               setOpen(false)
             })
         }}
@@ -102,9 +107,12 @@ export function SketchFiles({
             <button
               type="button"
               disabled={disabled || working}
-              onClick={() => input.current.click()}
+              onClick={() => {maxSide.current=1024; input.current.click()}}
             >
               {t('sketchImport')}
+            </button>
+            <button type="button" disabled={disabled || working} onClick={() => {maxSide.current=512; input.current.click()}}>
+              {t('sketchSmallCopy')} · 512 px
             </button>
           </div>
           <input
@@ -160,6 +168,8 @@ export function SketchFiles({
           </button>
           <small>{t('sketchFormatHint')}</small>
           <small>{t('sketchLocalDrafts')}</small>
+          {storage && <small>{(storage.bytes/1048576).toFixed(2)} / {storage.limit/1048576} MiB
+            {storage.recovery > 0 ? ' · ' + t('recoveryPoint') + ' ' + new Date(storage.recovery).toLocaleString() : null}</small>}
           <div className="codexSketchDraftList">
             {rows.map((row) => (
               <div key={row.id}>
@@ -174,7 +184,7 @@ export function SketchFiles({
                     })
                   }
                 >
-                  {row.name}
+                  {row.name} {Number.isFinite(row.size) && <small>· {Math.ceil(row.size/1024)} KiB</small>}
                 </button>
                 <button
                   type="button"

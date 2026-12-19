@@ -1034,3 +1034,23 @@ test('a failed first catalog read is retried on its own, and stops once the list
   assert.equal(catalog.status().source, 'online')
   assert.equal(timers.filter(item => item.delay === 5 || item.delay === 10).every(item => item.cleared), true)
 })
+
+test('catalog reports actual additions and removals only within the same account', async () => {
+  let accountId = 'fixture-a', slug = 'gpt-test-a'
+  const catalog = createOfficialModelCatalog({
+    baseModels: () => base, getAuth: async () => ({ auth: { apiKey: 'fixture' } }),
+    readCredential: async () => ({ type: 'oauth', access: 'fixture', accountId }),
+    fetch: async () => Response.json({ models: [remote({ slug })] }),
+  })
+  await catalog.refresh()
+  assert.equal(catalog.changes(), undefined)
+  slug = 'gpt-test-b'
+  await catalog.refresh()
+  assert.deepEqual(catalog.changes(), { added: [slug], removed: ['gpt-test-a'] })
+  accountId = 'fixture-b'
+  slug = 'gpt-test-c'
+  await catalog.refresh()
+  assert.equal(catalog.changes(), undefined)
+  catalog.clear()
+  assert.equal(catalog.snapshotTime(), undefined)
+})

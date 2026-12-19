@@ -1,3 +1,4 @@
+import { SettingsSearch } from './settings-search.jsx'
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { PROJECT_URL, useAccountStatusSnapshot, usePreferenceSnapshot } from './client-shared.js'
 import { Button } from './client-primitives.jsx'
@@ -88,6 +89,7 @@ export function CodexSection({ preference, rpc, accountStatus, t, diagnostics, d
   }, [accountStatus, preference])
   return <section className="codexSubscription" data-embedded={embedded || undefined}>
     {embedded ? null : <div className="codexSubscriptionHead"><h2>{t('title')}</h2><ProjectLink t={t} /></div>}
+    <SettingsSearch t={t} go={selectTab} root={id} />
     <div className="codexSettingsTabs" ref={tabsRef} role="tablist" aria-label={t('title')}>
       {tabs.map((value, index) => <button key={value} type="button" role="tab" id={`${id}-${value}-tab`} aria-controls={`${id}-${value}`} aria-selected={tab === value} tabIndex={tab === value ? 0 : -1}
         onClick={() => selectTab(value)} onKeyDown={event => {

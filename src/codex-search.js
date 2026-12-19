@@ -1,3 +1,5 @@
+import { domainAllowed } from './capability-settings.js'
+import { countActivity, recordActivity } from './activity-summary.js'
 import { fedrampHeaders } from './account-vault.js'
 import { readSubscriptionCredentials, subscriptionCredentialReady } from './subscription-credentials.js'
 import { randomUUID } from 'node:crypto'
@@ -83,7 +85,8 @@ export function createCodexSearchProvider(options) {
     available: () => true,
     ready: () => readCapabilitySettings(options.resolvePreferences?.()).searchMode === 'disabled'
       ? false : subscriptionCredentialReady(options.readCredential),
-    async search(request, signal) {
+    async search(request, signal, automatic = false) {
+      const started = Date.now()
       signal?.throwIfAborted()
       const preferences = readCapabilitySettings(options.resolvePreferences?.())
       if (preferences.searchMode === 'disabled') throw new WebError('Codex search is disabled in subscription settings', 'WEB_PROVIDER_UNAVAILABLE')
@@ -161,10 +164,14 @@ export function createCodexSearchProvider(options) {
       try {
         const result = parseSearchResponse(value)
         if (preferences.searchDomains.length > 0) {
-          result.sources = result.sources.filter(source => {
-            const hostname = new URL(source.url).hostname.toLowerCase()
-            return preferences.searchDomains.some(domain => hostname === domain || hostname.endsWith(`.${domain}`))
-          })
+          const previous = result.sources.length
+          result.sources = result.sources.filter(source => domainAllowed(source.url,preferences.searchDomains))
+          countActivity('searchFiltered',previous-result.sources.length)
+        }
+        if (!automatic) {
+          countActivity('searchCodex')
+          countActivity('searchSources',result.sources?.length ?? 0)
+          recordActivity(result.sources?.length ? 'searchDone' : 'searchEmpty', Date.now()-started, 'Codex',result.sources?.length ?? 0)
         }
         return result
       } catch (error) {
@@ -193,7 +200,7 @@ export function createCodexAutoSearchProvider(options) {
       return Promise.reject(error)
     }
   }
-  const viaCodex = (request, signal) => options.codex.search(request, signal)
+  const viaCodex = (request, signal) => options.codex.search(request, signal, true)
   return Object.freeze({
     id: CODEX_AUTO_SEARCH_PROVIDER_ID,
     title: 'Codex Subscription (Auto)',
@@ -203,15 +210,27 @@ export function createCodexAutoSearchProvider(options) {
       try { return await dsh().ready?.(llmProvider) ?? true } catch { return false }
     },
     async search(request, signal) {
+      const started = Date.now()
       const codexFirst = options.resolveModelProvider?.() === 'openai-codex'
       const [first, second] = codexFirst ? [viaCodex, viaDsh] : [viaDsh, viaCodex]
       try {
-        return await first(request, signal)
+        const result = await first(request, signal)
+        signal?.throwIfAborted()
+        countActivity(codexFirst ? 'searchCodex' : 'searchHost')
+        countActivity('searchSources',result?.sources?.length ?? 0)
+        recordActivity(result?.sources?.length ? 'searchDone' : 'searchEmpty', Date.now()-started, codexFirst ? 'Codex' : 'DSH',result?.sources?.length ?? 0)
+        return result
       } catch (error) {
         if (!unavailable(error) || signal?.aborted) throw error
         try {
-          return await second(request, signal)
+          const result = await second(request, signal)
+          signal?.throwIfAborted()
+          countActivity(codexFirst ? 'searchHost' : 'searchCodex')
+          countActivity('searchSources',result?.sources?.length ?? 0)
+          recordActivity('searchFallback',Date.now()-started,codexFirst ? 'DSH' : 'Codex',result?.sources?.length ?? 0)
+          return result
         } catch (fallbackError) {
+          if (!signal?.aborted) recordActivity('searchUnavailable', Date.now()-started, codexFirst ? 'Codex' : 'DSH')
           // Report the preferred side's reason: it is the one the conversation's model expects to work.
           throw unavailable(fallbackError) ? error : fallbackError
         }

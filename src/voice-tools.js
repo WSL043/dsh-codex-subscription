@@ -24,16 +24,26 @@ export function createEndVoiceCallTool({ end, isActive }) {
 export function withEndCallTool(desktopVoice, register) {
   if (!desktopVoice) return desktopVoice
   const open = new Set()
+  const tickets = new Map()
+  let sequence = 0
   let dispose
   const release = sessionId => { open.delete(sessionId); if (open.size === 0 && dispose) { dispose(); dispose = undefined } }
   return Object.freeze({
     async start(params) {
       const result = await desktopVoice.start(params)
+      const ticket = String(++sequence)
+      tickets.set(params.sessionId, ticket)
       open.add(params.sessionId)
       dispose ??= register(createEndVoiceCallTool({ end: id => desktopVoice.end(id), isActive: id => desktopVoice.status(id).active }))
+      return params.issueTicket ? { ...result, ticket } : result
+    },
+    stop(sessionId, ticket) {
+      if (ticket !== undefined && tickets.get(sessionId) !== ticket) return
+      tickets.delete(sessionId)
+      const result = desktopVoice.stop(sessionId)
+      release(sessionId)
       return result
     },
-    stop(sessionId) { const result = desktopVoice.stop(sessionId); release(sessionId); return result },
     end: sessionId => desktopVoice.end(sessionId),
     interrupt: sessionId => desktopVoice.interrupt(sessionId),
     status: sessionId => desktopVoice.status(sessionId),

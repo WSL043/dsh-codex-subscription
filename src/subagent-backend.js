@@ -64,7 +64,7 @@ const CHILD_FEATURES_OFF = Object.freeze({
 })
 
 /** Reuse the official DSH process/turn provider; keep only subscription auth here. */
-export function createSubscriptionSubagent({ ctx, nativeHome, resolveAuth, store, refresh, loadRuntime, maintenance = () => false, defaults, parentSpeed, modelMetadata }) {
+export function createSubscriptionSubagent({ ctx, nativeHome, resolveAuth, store, refresh, loadRuntime, maintenance = () => false, defaults, parentSpeed, reportSpeed, modelMetadata }) {
   // Module imports are cached by Node. Recheck the optional executable before
   // each child so a repair, cancelled update or manual removal cannot reuse
   // stale preparation state.
@@ -92,6 +92,7 @@ export function createSubscriptionSubagent({ ctx, nativeHome, resolveAuth, store
         if (inheritedSpeed !== undefined) {
           const metadata = inheritedSpeed !== 'standard' ? await modelMetadata?.(thread.model, signal) : undefined
           const mode = effectiveCodexSpeedMode(inheritedSpeed, thread.model, metadata)
+          reportSpeed?.(request.parent?.session?.id, inheritedSpeed, mode)
           // Explicit default defeats the Codex CLI's own Fast default, including
           // when the child model cannot use the parent's effective tier.
           thread.serviceTier = mode === 'fast' ? 'priority' : mode === 'ultrafast' ? 'ultrafast' : 'default'

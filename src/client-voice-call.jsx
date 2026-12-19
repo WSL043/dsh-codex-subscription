@@ -183,6 +183,14 @@ export function VoiceCallButton({ sessionId, rpc, preference, t }) {
 
   // While a call runs the dictation button gives its place to the call's own switches.
   const live = state === 'live'
+  const [recovering, setRecovering] = useState(false)
+  const [duration, setDuration] = useState(0)
+  useEffect(() => {
+    if (!live) { setDuration(0); setRecovering(false); return }
+    const start = Date.now()
+    const timer = setInterval(() => setDuration(Math.floor((Date.now() - start) / 1000)), 1000)
+    return () => clearInterval(timer)
+  }, [live, sessionId])
   useEffect(() => {
     const activity = place?.activity
     if (!activity || !live) return undefined
@@ -194,7 +202,7 @@ export function VoiceCallButton({ sessionId, rpc, preference, t }) {
     alive.current = true
     call.current = null; setLiveCall(null); setState('idle')
     return () => { alive.current = false; pendingCall.current?.abort(); void call.current?.stop() }
-  }, [sessionId])
+  }, [sessionId, enabled])
   useEffect(() => { if (!problem || unsupported) return undefined; const timer = setTimeout(() => setProblem(''), 6000); return () => clearTimeout(timer) }, [problem, unsupported])
 
   const start = async () => {
@@ -210,7 +218,9 @@ export function VoiceCallButton({ sessionId, rpc, preference, t }) {
     setState('connecting')
     let attemptEnded = false
     try {
-      const opened = await (nativeAvailable ? openNativeVoiceCall : openVoiceCall)({ rpc, sessionId, captureAllowed: nativeAvailable, signal: controller.signal, onEnd: () => {
+      const opened = await (nativeAvailable ? openNativeVoiceCall : openVoiceCall)({ rpc, sessionId, captureAllowed: nativeAvailable, signal: controller.signal,
+        onRecovering: value => { if (alive.current && pendingCall.current === controller && !controller.signal.aborted) setRecovering(value) },
+        onEnd: () => {
         attemptEnded = true
         if (!alive.current || controller.signal.aborted || pendingCall.current !== controller) return
         call.current = null
@@ -232,7 +242,11 @@ export function VoiceCallButton({ sessionId, rpc, preference, t }) {
   }
   const click = () => {
     if (state === 'live') void call.current?.stop()
-    else if (state === 'idle') void start()
+    else if (state === 'connecting') {
+      pendingCall.current?.abort()
+      setState('idle')
+      setRecovering(false)
+    } else if (state === 'idle') void start()
   }
 
   // While the voice button covers the (disabled) send button, the send button is not drawn at all, so none of its edges can show around the copy.
@@ -260,10 +274,10 @@ export function VoiceCallButton({ sessionId, rpc, preference, t }) {
         aria-label={t('voiceBrowserCall')} title={t('voiceBrowserCall')}
         style={{ left: place.left, top: place.top, width: place.width, height: place.height }}
       ><Bars /></a> : <button
-        ref={button} type="button" className={`${place.className} codexVoiceCall`} data-state={state} onClick={click} disabled={state === 'connecting'}
-        aria-label={t(live ? 'voiceEnd' : 'voiceStart')} title={t(live ? 'voiceEnd' : 'voiceStart')}
+        ref={button} type="button" className={`${place.className} codexVoiceCall`} data-state={state} onClick={click}
+        aria-label={t(live ? 'voiceEnd' : state === 'connecting' ? 'cancel' : 'voiceStart')} title={t(live ? 'voiceEnd' : state === 'connecting' ? 'cancel' : 'voiceStart')}
         style={{ left: place.left, top: place.top, width: place.width, height: place.height }}
-      >{live ? <Cross /> : <Bars />}</button>}
+      >{state !== 'idle' ? <Cross /> : <Bars />}</button>}
       {problem ? <span className="codexVoiceCallNote" role="alert" style={{ right: 0 }}>{t(problem)}
         {browserUrl ? <span className="codexVoiceBrowserActions">
           <a href={browserUrl} target="_blank" rel="noopener noreferrer">{t('voiceBrowserContinue')}</a>
@@ -272,6 +286,9 @@ export function VoiceCallButton({ sessionId, rpc, preference, t }) {
       </span> : null}
     </>, place.host) : null}
     {live && place.activity && liveCall ? createPortal(<span className="codexVoiceTools">
+      <span className="codexVoiceCounter" title={[recovering && t('voiceRecovering'), micOff && t('voiceMutedState'), speakerOff && t('voiceQuietState')].filter(Boolean).join(' · ')}>
+        {recovering ? t('voiceRecovering') : Math.floor(duration/60) + ':' + String(duration%60).padStart(2,'0')}
+      </span>
       <button type="button" className="codexVoiceTool" aria-pressed={speakerOff} aria-label={t(speakerOff ? 'voiceUnmuteSpeaker' : 'voiceMuteSpeaker')} title={t(speakerOff ? 'voiceUnmuteSpeaker' : 'voiceMuteSpeaker')} onClick={() => { liveCall.setOutputMuted(!speakerOff); setSpeakerOff(!speakerOff) }}><Speaker off={speakerOff} /></button>
       <button type="button" className="codexVoiceTool" aria-pressed={micOff} aria-label={t(micOff ? 'voiceUnmute' : 'voiceMute')} title={t(micOff ? 'voiceUnmute' : 'voiceMute')} onClick={() => { liveCall.setMuted(!micOff); setMicOff(!micOff) }}><Mic off={micOff} /></button>
     </span>, place.activity) : null}
@@ -338,6 +355,12 @@ export function VoiceCallCard({ rpc, preference, snapshot, t }) {
     } catch { if (alive.current && sequence === previewSequence.current && !controller.signal.aborted) setSample({ state: 'error', code: voicePreviewProblem(phase === 'playback' ? 'playback' : undefined) }) }
   }
   // The voices ChatGPT lists (with a sample) come first; the rest sit in one submenu so the list stays short.
+  const stopSample = () => {
+    previewSequence.current++
+    previewAbort.current?.abort()
+    audio.current?.pause()
+    setSample({ state: 'idle', note: '' })
+  }
   const listed = VOICE_VOICES.filter(value => offered ? offered.includes(value) : VOICE_VOICES.indexOf(value) < 9)
   const others = VOICE_VOICES.filter(value => !listed.includes(value))
   const voices = [...listed.map(value => ({ id: value, label: value })), ...(others.length === 0 ? [] : [{ type: 'separator', id: 'more-line' }, { id: 'more', label: t('voiceMore'), submenu: others.map(value => ({ id: value, label: value })) }])]
@@ -351,7 +374,7 @@ export function VoiceCallCard({ rpc, preference, snapshot, t }) {
       <div className="codexSubscriptionDivider" />
       <ChoiceRow label={t('voiceVoice')} disabled={!snapshot.writable} selectedId={snapshot.voiceVoice} items={voices}
         onSelect={value => { if (value === 'more') return; void preference.set({ [VOICE_VOICE_FIELD]: value }); void playVoice(value) }}
-        trailing={<button className="codexSubscriptionContextTrigger" type="button" disabled={sample.state === 'loading'} onClick={() => { void playVoice(snapshot.voiceVoice) }}>{sample.state === 'loading' ? t('voiceLoading') : t('voicePlay')}</button>} />
+        trailing={<button className="codexSubscriptionContextTrigger" type="button" onClick={() => { if (['loading','playing'].includes(sample.state)) stopSample(); else void playVoice(snapshot.voiceVoice) }}>{['loading','playing'].includes(sample.state) ? t('cancel') : t('voicePlay')}</button>} />
       {sample.state === 'playing' && sample.note ? <p className="codexSubscriptionHelp" role="status">{sample.note}</p> : null}
       {sample.state === 'error' ? <p className="codexSubscriptionHelp" role="status">{t(sample.code)}</p> : null}
       <ChoiceRow label={t('voiceLanguage')} disabled={!snapshot.writable} selectedId={snapshot.voiceLanguage} items={languages} onSelect={value => { void preference.set({ [VOICE_LANGUAGE_FIELD]: value }); void playVoice(snapshot.voiceVoice, value) }} />

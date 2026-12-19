@@ -1,3 +1,4 @@
+import { LocalCheck } from './client-local-check.jsx'
 import { useId, useState } from 'react'
 import { Hint, SettingsLabel } from './client-hint.jsx'
 import { Radios, SwitchRow } from './client-preferences-shared.jsx'
@@ -122,9 +123,14 @@ function CustomInstructionsPreference({ preference, snapshot, t }) {
     <Hint>{t('customInstructionsHint')}</Hint>
     <textarea id={id} value={value} rows={3} maxLength={CUSTOM_INSTRUCTIONS_LIMIT}
       disabled={snapshot.status !== 'ready' || snapshot.hostReadOnly || snapshot.saving} onChange={event => setDraft(event.target.value)} />
+    <div className="codexInlineStats">
+      <small>{t('charactersLeft')} · {CUSTOM_INSTRUCTIONS_LIMIT - (value?.length ?? 0)}</small>
+      {value && <button type="button" disabled={!ready(snapshot)} onClick={() => setDraft('')}>{t('clearDraftText')}</button>}
+      {draft !== null && <button type="button" disabled={snapshot.saving} onClick={() => setDraft(null)}>↶ {t('imageUndo')}</button>}
+    </div>
     <Button variant="outline" size="sm" disabled={!ready(snapshot) || value === saved}
       onClick={async () => { if (await preference.set({ [CUSTOM_INSTRUCTIONS_FIELD]: value })) setDraft(null) }}>
-      {t('customInstructionsSave')}
+      {t('customInstructionsSave')} · {t('scopeSessions')}
     </Button>
   </div>
 }
@@ -147,7 +153,7 @@ export function ModelsPage({ preference, t, defaultModel, rpc, active, accountKe
         <div className="codexSubscriptionPreference">
           <div className="codexSubscriptionPreferenceCopy">
             <SettingsLabel description={t('legacyModelPickerHint')}>{t('legacyModelPicker')}</SettingsLabel>
-            {loaded ? <Hint>{t(customMenu ? 'composerMenuCustom' : 'composerMenuHost')}</Hint> : null}
+            {loaded ? <Hint>{t(snapshot.pickerIssue === 'occupied' ? 'pickerConflict' : snapshot.pickerIssue === 'missing' ? 'pickerMissing' : customMenu ? 'composerMenuCustom' : 'composerMenuHost')}</Hint> : null}
           </div>
           <Radios snapshot={menuSnapshot} preference={preference} field="composerModelPicker" values={['auto', 'dsh']}
             name="codex-model-picker" label={t('legacyModelPicker')} text={value => t(menuLabels[value])} disabled={!loaded || snapshot.saving} />
@@ -191,7 +197,9 @@ export function ModelsPage({ preference, t, defaultModel, rpc, active, accountKe
         <CompactionPreference preference={preference} t={t} />
         <div className="codexSubscriptionDivider" />
         <div className="codexSubscriptionPreference">
-          <div className="codexSubscriptionPreferenceCopy"><SettingsLabel description={t('reviewModelHint')}>{t('reviewModelTitle')} <small>Beta</small></SettingsLabel></div>
+          <div className="codexSubscriptionPreferenceCopy"><SettingsLabel description={t('reviewModelHint')}>{t('reviewModelTitle')} <small>Beta</small></SettingsLabel>
+            {snapshot.reviewRouting && <Hint>{t('reviewLast')} · {snapshot.reviewRouting.original} → {snapshot.reviewRouting.target} · {t('reviewModel_' + snapshot.reviewRouting.mode)}</Hint>}
+          </div>
           <Radios snapshot={snapshot} preference={preference} field="reviewModel" values={['session', 'official']} name="codex-review-model" label={t('reviewModelTitle')} text={value => t(`reviewModel_${value}`)} />
         </div>
       </div>
@@ -207,18 +215,19 @@ function SubagentDefaultPreferences({ preference, snapshot, t }) {
   const efforts = model === '' ? [...new Set(models.flatMap(candidate => candidate.efforts))] : selected?.efforts ?? []
   const inherit = '__follow_parent__'
   const modelItems = [{ id: inherit, label: t('subagentFollowParent') }, ...models.map(candidate => ({ id: candidate.id, label: candidate.name ?? candidate.id }))]
+  const activeEffort = efforts.includes(effort) ? effort : 'auto'
   const effortText = id => id === 'auto' ? t(model === '' ? 'subagentFollowParent' : 'subagentModelEffort') : t(`defaultReasoningEffort_${id}`)
   const disabled = !ready(snapshot)
   return <>
     <ImageChoice t={t} label={t('subagentDefaultModel')} hint={t('subagentDefaultHint')}
       value={model || inherit} text={model === '' ? t('subagentFollowParent') : selected?.name ?? model}
       items={modelItems} disabled={disabled} onSelect={id => {
-        const target = models.find(candidate => candidate.id === id)
-        void preference.set({ subagentDefaultModel: id === inherit ? '' : id, ...(target && !target.efforts.includes(effort) ? { subagentDefaultEffort: 'auto' } : {}) })
+        void preference.set({ subagentDefaultModel: id === inherit ? '' : id })
       }} />
-    <ImageChoice t={t} label={t('subagentDefaultEffort')} value={effort} text={effortText(effort)}
+    <ImageChoice t={t} label={t('subagentDefaultEffort')} value={activeEffort} text={effortText(activeEffort)}
       items={['auto', ...efforts].map(id => ({ id, label: effortText(id) }))}
-      disabled={disabled} onSelect={id => { void preference.set({ subagentDefaultEffort: id }) }} />
+      disabled={disabled || !efforts.length} onSelect={id => { void preference.set({ subagentDefaultEffort: id }) }} />
+    {activeEffort !== effort && <Hint>{t('effortSaved')} · {effortText(effort)} → {effortText(activeEffort)}</Hint>}
     {model !== '' && !selected ? <Hint>{t('subagentDefaultUnavailable')}</Hint> : null}
   </>
 }
@@ -233,17 +242,25 @@ export function ToolsPage({ preference, rpc, t, active = true, accountSnapshot, 
     <section className="codexSubscriptionCard codexSubscriptionPreferencesCard" aria-label={t('otherModelsTitle')}>
       <SwitchRow loaded={snapshot.status === 'ready'} t={t} title={t('otherModelsTitle')} state="otherModels" checked={others} disabled={!writable}
         onChange={next => { void preference.set({ otherModels: next ? 'on' : 'off' }) }} />
+      <p className="codexSubscriptionPreferenceHint">{t('otherModelsHint')} {snapshot.skydiveAvailable ? ' · Skydive ' + t(others && snapshot.skydive === 'on' ? 'otherModels_on' : 'otherModels_off') : null}</p>
     </section>
     {snapshot.skydiveAvailable === true ? <section className="codexSubscriptionCard codexSubscriptionPreferencesCard" aria-label={t('skydiveTitle')}>
-      <SwitchRow loaded={snapshot.status === 'ready'} t={t} title={t('skydiveTitle')} beta description={t('skydiveHint')} stateText={t('skydiveNotice')}
+      <SwitchRow loaded={snapshot.status === 'ready'} t={t} title={t('skydiveTitle')} beta description={t(snapshot.skydiveWindows ? 'skydiveWindows' : 'skydiveHint')} stateText={t(snapshot.skydiveWindows ? 'skydiveWindows' : 'skydiveNotice')}
         checked={snapshot.skydive === 'on'} disabled={!writable || snapshot.saving}
-        onChange={next => { void preference.set({ skydive: next ? 'on' : 'off' }) }} />
+        onChange={next => { void preference.set({ skydive: next ? 'on' : 'off',
+          ...(snapshot.skydiveWindows && !next ? {skydiveWindowsMode:'status'} : {}) }) }} />
+      {snapshot.skydiveWindows && snapshot.skydive === 'on' ? <div className="codexSubscriptionPreference">
+        <SettingsLabel>{t('skydivePermission')}</SettingsLabel>
+        <Radios snapshot={snapshot} preference={preference} field="skydiveWindowsMode" values={['status','text','frame']}
+          name="codex-skydive-mode" label={t('skydivePermission')} text={value => t('skydiveMode_' + value)} />
+      </div> : null}
     </section> : null}
     <section className="codexSubscriptionCard codexSubscriptionPreferencesCard" aria-label={t('searchSectionTitle')}>
       <SearchProviderPreference preference={preference} t={t} webSettingsContext={webSettingsContext} />
     </section>
     <section className="codexSubscriptionCard codexSubscriptionPreferencesCard" aria-label={t('fetchTitle')}>
       <FetchOrderPreference preference={preference} t={t} webSettingsContext={webSettingsContext} />
+      <LocalCheck rpc={rpc} t={t} active={active} />
     </section>
     <section className="codexSubscriptionCard codexSubscriptionPreferencesCard" aria-label={t('connectors')}>
       <ConnectorsPreference preference={preference} t={t} accountSnapshot={accountSnapshot} retryAccount={retryAccount} active={active} />
@@ -254,6 +271,12 @@ export function ToolsPage({ preference, rpc, t, active = true, accountSnapshot, 
         <Radios snapshot={snapshot} preference={preference} field="subagentBackend" values={['dsh', 'codex']} name="codex-subagent-backend" label={t('subagentBackendTitle')} text={value => t(`subagentBackend_${value}`)}
           disabled={!snapshot.subagentBackendAvailable} disabledValues={codexReady || subagentsOn ? [] : ['codex']} />
       </div>
+      {snapshot.subagentBackendAvailable && <div className="codexInlineStats">
+        <span>CLI · {codexReady ? t('subagentRuntimeInstalled') : t('runtimeUpdateRequired')}</span>
+        <span>{t('browserLogin')} · {accountSnapshot?.account?.authenticated ? '✓' : '—'}</span>
+        {subagentsOn && <span>{t('modelsSectionTitle')} · {snapshot.subagentModels?.length ?? 0}</span>}
+      </div>}
+      <LocalCheck subagent rpc={rpc} t={t} active={active} accountSnapshot={accountSnapshot} retryAccount={retryAccount} openSubagentBundle={openSubagentBundle} />
       {subagentsOn ? <SubagentDefaultPreferences preference={preference} snapshot={snapshot} t={t} /> : null}
       {snapshot.subagentBackendAvailable ? <RuntimeManagement rpc={rpc} preference={preference} t={t} active={active} openSubagentBundle={openSubagentBundle} /> : null}
     </section>

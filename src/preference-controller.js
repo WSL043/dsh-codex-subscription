@@ -1,3 +1,4 @@
+import { hiddenEfforts, modelEfforts } from './effort-visibility.js'
 import { CHANNEL, unwrap } from './rpc-contract.js'
 import { normalizeReasoningCache } from './preference-fields.js'
 import { FETCH_ORDER_FIELD, FETCH_ORDER_RELOAD_REQUIRED } from './fetch-order.js'
@@ -80,7 +81,7 @@ export function createPreferenceController(rpc) {
   let fetchRoutingAvailable = false
   let fetchOrderNeedsReload = false
   let restartRequired = false
-  let composerModelPickerActive = false
+  let composerModelPickerActive = false, pickerIssue
 
   const sameModels = (left, right) => left.length === right.length
     && left.every((model, index) => JSON.stringify(model) === JSON.stringify(right[index]))
@@ -95,13 +96,16 @@ export function createPreferenceController(rpc) {
       autoQuotaRetry: normalizeAutoQuotaRetry(value?.[AUTO_QUOTA_RETRY_FIELD]),
       accountFailover: normalizeAccountFailover(value?.[ACCOUNT_FAILOVER_FIELD]),
       connectionMode: value?.connectionMode === 'websocket' ? 'websocket' : 'sse',
+      ...(value?.reviewRouting ? {reviewRouting:value.reviewRouting} : {}),
       reviewModel: value?.reviewModel === 'official' ? 'official' : 'session',
       remoteControl: value?.remoteControl === 'on' ? 'on' : 'off',
       skydiveAvailable: value?.skydiveAvailable === true,
+      skydiveWindows: value?.skydiveWindows === true,
+      skydiveWindowsMode: ['text','frame'].includes(value?.skydiveWindowsMode) ? value.skydiveWindowsMode : 'status',
       skydive: value?.skydive === 'on' ? 'on' : 'off',
       composerPredictions: value?.composerPredictions === 'on' ? 'on' : 'off',
       composerModelPicker: normalizeComposerModelPicker(value?.composerModelPicker),
-      composerModelPickerActive,
+      composerModelPickerActive, ...(pickerIssue ? { pickerIssue } : {}),
       otherModels: value?.otherModels === 'off' ? 'off' : 'on',
       compactionMode: value?.compactionMode === 'cloud' ? 'cloud' : 'dsh',
       reasoningCache: normalizeReasoningCache(value?.reasoningCache),
@@ -146,6 +150,8 @@ export function createPreferenceController(rpc) {
       },
       contextModels,
       availableModels,
+      hiddenEfforts: hiddenEfforts(value?.hiddenEfforts),
+      modelReasoningEfforts: modelEfforts(value?.modelReasoningEfforts),
       disabledModels: normalizeDisabledModels(value?.[DISABLED_MODELS_FIELD]),
       verbosityModels,
       fastModels,
@@ -193,13 +199,18 @@ export function createPreferenceController(rpc) {
     fallback = {
       status: 'ready',
       value: {
+        hiddenEfforts: hiddenEfforts(value?.hiddenEfforts),
+        modelReasoningEfforts: modelEfforts(value?.modelReasoningEfforts),
         [DISABLED_MODELS_FIELD]: normalizeDisabledModels(value?.[DISABLED_MODELS_FIELD]),
         [AUTO_QUOTA_RETRY_FIELD]: normalizeAutoQuotaRetry(value?.[AUTO_QUOTA_RETRY_FIELD]),
         [ACCOUNT_FAILOVER_FIELD]: normalizeAccountFailover(value?.[ACCOUNT_FAILOVER_FIELD]),
         connectionMode: value?.connectionMode === 'websocket' ? 'websocket' : 'sse',
+        ...(value?.reviewRouting ? {reviewRouting:value.reviewRouting} : {}),
         reviewModel: value?.reviewModel === 'official' ? 'official' : 'session',
         remoteControl: value?.remoteControl === 'on' ? 'on' : 'off',
         skydiveAvailable: value?.skydiveAvailable === true,
+        skydiveWindows: value?.skydiveWindows === true,
+        skydiveWindowsMode: ['text','frame'].includes(value?.skydiveWindowsMode) ? value.skydiveWindowsMode : 'status',
         skydive: value?.skydive === 'on' ? 'on' : 'off',
         composerPredictions: value?.composerPredictions === 'on' ? 'on' : 'off',
         composerModelPicker: normalizeComposerModelPicker(value?.composerModelPicker),
@@ -329,7 +340,7 @@ export function createPreferenceController(rpc) {
       acceptFallback(value)
       // Enabling Codex refreshes its catalog before the host replies. Keep that
       // authoritative child list even if the page already refreshed main models.
-      if (patch.subagentBackend === 'codex' && Array.isArray(value?.subagentModels)) subagentModels = value.subagentModels
+      if ((patch.subagentBackend === 'codex' || patch.hiddenEfforts || patch.disabledModels) && Array.isArray(value?.subagentModels)) subagentModels = value.subagentModels
       // The Host may normalize or reject a requested value; its response wins.
       pendingPatch = undefined
       return true
@@ -356,8 +367,9 @@ export function createPreferenceController(rpc) {
     },
     load,
     set,
-    setComposerModelPickerActive(active) {
-      if (composerModelPickerActive === active) return
+    setComposerModelPickerActive(active, issue) {
+      if (composerModelPickerActive === active && issue === pickerIssue) return
+      pickerIssue = issue
       composerModelPickerActive = active
       publish()
     },

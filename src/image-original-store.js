@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { constants } from 'node:fs'
-import { lstat, mkdir, open, readFile, rename, rm } from 'node:fs/promises'
+import { lstat, mkdir, opendir, open, readFile, rename, rm } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 
@@ -72,6 +72,44 @@ export class OriginalImageStore {
 
   originalPath(assetId) {
     return join(this.directory(assetId), 'original')
+  }
+
+  // Explicit, bounded local inventory. No filenames, session IDs or content
+  // leave the store. Missing metadata is not proof an image is unreferenced.
+  async inventory(signal) {
+    const summary = {count:0, bytes:0, incomplete:0, partial:false}
+    let visited = 0
+    const available = () => {
+      signal?.throwIfAborted()
+      if (++visited > 2500) summary.partial = true
+      return !summary.partial
+    }
+    let root
+    try { root = await lstat(this.root) }
+    catch (error) { if (error.code === 'ENOENT') return summary; throw error }
+    if (!root.isDirectory()) return {...summary,partial:true}
+    for await (const shard of await opendir(this.root)) {
+      if (!available()) break
+      if (!shard.isDirectory() || !/^[a-f0-9]{2}$/.test(shard.name)) continue
+      const assets = await opendir(join(this.root, shard.name))
+      for await (const entry of assets) {
+        if (!available()) break
+        if (!entry.isDirectory() || !ORIGINAL_IMAGE_ID_PATTERN.test(entry.name) || entry.name.slice(4,6) !== shard.name) continue
+        const id = entry.name
+        try {
+          const image = await lstat(this.originalPath(id))
+          if (!image.isFile()) { summary.incomplete++; continue }
+          summary.count++
+          summary.bytes += image.size
+          const path = join(this.directory(id),'metadata.json')
+          const metadata = await lstat(path)
+          if (!metadata.isFile() || metadata.size > 16384) { summary.incomplete++; continue }
+          const ref = parseMetadata(await readFile(path,'utf8'))?.image
+          if (ref?.assetId !== id || ref.bytes !== image.size) summary.incomplete++
+        } catch { summary.incomplete++ }
+      }
+    }
+    return summary
   }
 
   async save(sessionId, data, name = 'codex-generated-original.png', mediaType = 'image/png') {

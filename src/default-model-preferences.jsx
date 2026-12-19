@@ -14,7 +14,7 @@ export function DefaultModelPreference({ preference, defaultModel, t }) {
   const [open, setOpen] = useState(false)
   useEffect(() => { void defaultModel.load() }, [defaultModel])
   const selected = models.find(model => model.id === snapshot.model)
-  const label = snapshot.managed ? selected?.name ?? snapshot.model : t('defaultModelFollow')
+  const label = snapshot.managed ? selected?.name ?? [snapshot.model, models.length && t('modelGone')].filter(Boolean).join(' · ') : t('defaultModelFollow')
   const current = snapshot.provider === undefined
     ? t('defaultModelUnknown')
     : `${snapshot.provider} / ${snapshot.model ?? t('defaultModelUnknown')}`

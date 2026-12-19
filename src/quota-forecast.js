@@ -283,7 +283,22 @@ export function createQuotaForecastReader({ reader, enabled, now = Date.now, sco
       return current === generation ? forecast.usage : usage
     },
     clear: () => clearHistory(),
-    storage: () => stateStore.usage(),
+    async storage() {
+      await load()
+      const usage = await stateStore.usage()
+      const windows = Object.entries(state.windows).flatMap(([key, record]) => {
+        try {
+          const [scope, limitId, duration] = JSON.parse(key)
+          if (!Number.isSafeInteger(duration) || duration <= 0) return []
+          const count = record.samples.filter(sample => sample.at >= record.epochStart).length
+          const last = record.samples.at(-1)
+          const forecast = estimateShortHorizon(state, {windowSeconds:duration, resetsAt:record.resetsAt,
+            remainingPercent:last?.remainingPercent}, now(), {scope,limitId})
+          return [{ duration, count, status:forecast.status }]
+        } catch { return [] }
+      })
+      return windows.length ? { ...usage, cycles: windows.slice(0,32) } : usage
+    },
     clearCache() {
       generation += 1
       reader.clear()

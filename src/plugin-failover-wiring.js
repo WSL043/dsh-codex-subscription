@@ -9,6 +9,7 @@ import {
 } from './settings-contract.js'
 
 export function registerPluginFailoverWiring({
+  tasks,
   ctx,
   settings,
   accountVault,
@@ -21,6 +22,7 @@ export function registerPluginFailoverWiring({
   providerId = 'openai-codex',
   requestAccountBySession = new Map(),
   closeConnections,
+  onAutoSwitch,
   onAccountChanged,
   onCleanupFailure,
   diagnosticLog,
@@ -28,6 +30,7 @@ export function registerPluginFailoverWiring({
   const quotaRetryLifetime = new AbortController()
   const activeQuotaRetries = new Set()
   const quotaRetryHandler = createCodexQuotaRetryHandler({
+    tasks,
     usageReader,
     enabled: () => normalizeAutoQuotaRetry(settings.get()[AUTO_QUOTA_RETRY_FIELD]),
     modelsReady: catalogModelsReady(modelCatalog),
@@ -116,7 +119,11 @@ export function registerPluginFailoverWiring({
       })
     },
     modelsReady: catalogModelsReady(modelCatalog),
-    onSwitched: () => diagnosticLog.info('account-failover', 'the turn continues on another signed-in account'),
+    onRetry: (id, changed, cause) => tasks?.retry(id, changed, cause),
+    onSwitched: (from, to, cause) => {
+      onAutoSwitch?.(from, to, cause)
+      diagnosticLog.info('account-failover', 'the turn continues on another signed-in account')
+    },
     log: { info: (area, message) => diagnosticLog.info(area, message), warn: (area, message, detail) => diagnosticLog.warn(area, message, detail) },
   })
   const disposeRequestSuccess = ctx.on('session/event', (session, event) => {

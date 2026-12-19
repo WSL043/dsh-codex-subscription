@@ -10,14 +10,32 @@ const compact = value => new Intl.NumberFormat(uiLocale(), { notation: 'compact'
 
 // The last half year of daily token use as a calendar grid, one cell per day, darker means busier.
 export function UsageHeatmap({ days, t }) {
-  const cells = heatmapCells(days, { weeks: WEEKS, firstDay: firstWeekday(uiLocale()) })
+  const [weeks, setWeeks] = useState(WEEKS)
+  const [day, setDay] = useState()
+  const cells = heatmapCells(days, { weeks, firstDay: firstWeekday(uiLocale()) })
   const busy = cells.map(cell => cell.tokens).filter(tokens => tokens > 0).sort((a, b) => a - b)
   const level = tokens => (tokens === 0 ? 0 : 1 + [0.25, 0.5, 0.75].filter(point => tokens > busy[Math.floor((busy.length - 1) * point)]).length)
-  return <svg className="codexSubscriptionHeatmap" viewBox={`0 0 ${WEEKS * 14} ${7 * 14}`} role="img" aria-label={t('overviewHeatmap')}>
-    {cells.map(cell => <rect key={cell.date} x={cell.column * 14} y={cell.row * 14} width="11" height="11" rx="2" data-level={level(cell.tokens)}>
-      <title>{`${cell.date}: ${cell.tokens === 0 ? t('overviewNoUse') : fill(t('overviewTokens'), { value: compact(cell.tokens) })}`}</title>
+  const known = new Set(days.map(d => d.date))
+  const position = Math.max(0, day ? cells.findIndex(c => c.date === day) : cells.length - 1)
+  const selected = cells[position]
+  const describe = cell => cell.date + ' · ' + (!known.has(cell.date) ? '—' : cell.tokens === 0 ? t('overviewNoUse') : fill(t('overviewTokens'), {value:cell.tokens.toLocaleString(uiLocale())}))
+  return <>
+    <div className="codexInlineStats">
+      <select aria-label={t('overviewHeatmap')} value={weeks} onChange={e => setWeeks(Number(e.target.value))}>
+        {[4,13,26,52].map(n => <option key={n} value={n}>{n} {t('weeksUnit')}</option>)}
+      </select>
+      <output>{selected && describe(selected)}</output>
+    </div>
+    <svg className="codexSubscriptionHeatmap" viewBox={`0 0 ${weeks * 14} ${7 * 14}`} role="img" aria-label={t('overviewHeatmap')}>
+    {cells.map(cell => <rect key={cell.date} x={cell.column * 14} y={cell.row * 14} width="11" height="11" rx="2" data-level={level(cell.tokens)}
+      opacity={known.has(cell.date) ? 1 : 0.4} stroke={selected === cell ? 'currentColor' : 'none'}
+      onMouseEnter={() => setDay(cell.date)} onClick={() => setDay(cell.date)}>
+      <title>{describe(cell)}</title>
     </rect>)}
   </svg>
+    <input type="range" style={{width:'100%'}} aria-label={t('overviewHeatmap')} aria-valuetext={selected && describe(selected)}
+      min={0} max={Math.max(0,cells.length-1)} value={position} onChange={e => setDay(cells[e.target.value]?.date)} />
+  </>
 }
 
 // Lifetime statistics from the official profile report: totals, streaks and the daily heatmap.
@@ -50,7 +68,7 @@ export function UsageOverview({ rpc, t, signedIn, resetKey }) {
     <summary>{t('overviewTitle')}</summary>
     <div aria-live="polite">
       {state.status === 'loading' ? <p className="codexSubscriptionEmpty" role="status">{t('overviewLoading')}</p> : null}
-      {state.status === 'error' ? <p className="codexSubscriptionError" role="alert">{accessFailureText(state.message, t)}</p> : null}
+      {state.status === 'error' ? <p className="codexSubscriptionError" role="alert">{accessFailureText(state.message, t)} <button type="button" onClick={() => setState({status:'idle'})}>{t('preferenceRetry')}</button></p> : null}
       {state.status === 'ready' && stats.length === 0 ? <p className="codexSubscriptionEmpty" role="status">{t('overviewUnavailable')}</p> : null}
     </div>
     {stats.length === 0 ? null : <>

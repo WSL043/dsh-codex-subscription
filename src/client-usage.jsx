@@ -66,6 +66,7 @@ export function ResetCreditList({ rpc, t, count, nextExpiresAt, initialCredits, 
 export function ResetCreditControl({ rpc, t, credit, hasExhaustedQuota, onConsumed }) {
   const [challenge, setChallenge] = useState()
   const [resetBusy, setResetBusy] = useState(false)
+  const pendingReset = useRef(false)
   const [resetAcknowledged, setResetAcknowledged] = useState(false)
   const [resetCountdown, setResetCountdown] = useState(0)
   const [resetError, setResetError] = useState()
@@ -85,12 +86,13 @@ export function ResetCreditControl({ rpc, t, credit, hasExhaustedQuota, onConsum
   }, [challenge])
 
   const prepareReset = () => {
-    if (resetBusy || typeof credit.ref !== 'string') return
+    if (pendingReset.current || resetBusy || typeof credit.ref !== 'string') return
+    pendingReset.current = true
     setResetBusy(true); setResetError(undefined); setResetResult(undefined)
     void rpc.call(CHANNEL, 'reset-credit/prepare', { creditRef: credit.ref }).then(unwrap)
       .then(next => { setChallenge(next); setResetAcknowledged(false) })
       .catch(error => setResetError(resetCreditErrorText(error, t)))
-      .finally(() => setResetBusy(false))
+      .finally(() => { pendingReset.current = false; setResetBusy(false) })
   }
   const cancelReset = () => {
     if (resetBusy) return
@@ -100,7 +102,8 @@ export function ResetCreditControl({ rpc, t, credit, hasExhaustedQuota, onConsum
     && resetAcknowledged && resetCountdown === 0
   const consumeReset = () => {
     if (resetBusy) return
-    if (!resetReady) return
+    if (!resetReady || pendingReset.current) return
+    pendingReset.current = true
     setResetBusy(true); setResetError(undefined); setResetResult(undefined)
     void rpc.call(CHANNEL, 'reset-credit/consume', {
       challengeId: challenge.challengeId,
@@ -112,7 +115,11 @@ export function ResetCreditControl({ rpc, t, credit, hasExhaustedQuota, onConsum
           : result.code === 'no_credit' ? t('resetNoCredit') : t('resetAlready')
       setResetResult(message)
       onConsumed()
-    }).catch(error => setResetError(resetCreditErrorText(error, t))).finally(() => setResetBusy(false))
+    }).catch(error => {
+      setResetAcknowledged(false)
+      setResetError(resetCreditErrorText(error, t))
+      if (error?.message?.includes('uncertain')) onConsumed()
+    }).finally(() => { pendingReset.current = false; setResetBusy(false) })
   }
 
   return <div className="codexSubscriptionResetCard">
@@ -121,7 +128,9 @@ export function ResetCreditControl({ rpc, t, credit, hasExhaustedQuota, onConsum
     </> : <div className="codexSubscriptionResetFlow" role="group" aria-labelledby="codex-reset-confirm-title">
       <h4 id="codex-reset-confirm-title">{challenge.title ?? t('resetConfirmTitle')}</h4>
       {challenge.description ? <p className="codexSubscriptionResetWarning">{challenge.description}</p> : null}
-      <ResetCreditExpiry expiresAt={challenge.creditExpiresAt} t={t} />
+      <div className="codexInlineStats"><span>{credit.name ?? t('resetCreditDefaultName')} · {t('resetAvailableTab')} × {challenge.availableCount}</span>
+        <ResetCreditExpiry expiresAt={challenge.creditExpiresAt} t={t} />
+      </div>
       <p className="codexSubscriptionResetWarning">{t(hasExhaustedQuota ? 'resetWarning' : 'resetEarlyWarning')}</p>
       <label className="codexSubscriptionResetCheck"><input type="checkbox" checked={resetAcknowledged} disabled={resetBusy} onChange={event => setResetAcknowledged(event.target.checked)} /><span>{t('resetAcknowledge')}</span></label>
       {resetCountdown > 0 ? <p className="codexSubscriptionCreditNote" role="status">{fill(t('resetWait'), { count: resetCountdown })}</p> : null}
@@ -169,6 +178,8 @@ export function UsageCard({ rpc, t, signedIn, resetKey, preference }) {
   const hasUsageDetails = limits.length > 0 || visibleUsage?.chatPass !== undefined || visibleUsage?.credits !== undefined
     || visibleUsage?.individualLimit !== undefined || visibleUsage?.resetCredits?.availableCount > 0
   const fetchedAt = typeof visibleUsage?.fetchedAt === 'number' ? validDate(visibleUsage.fetchedAt) : undefined
+  const exhaustedWindows = limits.flatMap(l => l.windows).filter(w => Number.isFinite(w.remainingPercent) && w.remainingPercent <= 0)
+  const tightest = limits.flatMap(l => l.windows).filter(w => Number.isFinite(w.remainingPercent)).sort((a,b)=>a.remainingPercent-b.remainingPercent)[0]
   const stale = visibleUsage !== undefined && (
     quotaReadingIsStale({ fetchedAt: visibleUsage.fetchedAt, now, refreshError: error !== undefined })
     || limits.some(limit => limit.windows.some(window => quotaReadingIsStale({ resetsAt: window.resetsAt, now })))
@@ -187,10 +198,14 @@ export function UsageCard({ rpc, t, signedIn, resetKey, preference }) {
     {error === undefined ? null : <p className="codexSubscriptionError" role="alert">{usageFailureText(error, t)}</p>}
     {visibleUsage?.spendControlReached === true ? <p className="codexSubscriptionError" role="alert">{t('spendReached')}</p> : null}
     {limits.length === 0 ? null : <div className="codexSubscriptionLimits">{limits.flatMap(limit => limit.windows.map((window, index) => <div className="codexSubscriptionLimit" key={`${limit.id}-${window.windowSeconds}-${index}`}>
-        <div className="codexSubscriptionLimitTop"><span className="codexSubscriptionLimitLabel">{limit.name ?? limit.id}</span><strong>{percent(window.remainingPercent)}%</strong></div>
+        <div className="codexSubscriptionLimitTop"><span className="codexSubscriptionLimitLabel">{limit.name ?? limit.id}{!stale && exhaustedWindows.includes(window) ? ' · ' + t('quotaBlocked') : !stale && tightest === window && (limit.windows.length > 1 || limits.length > 1) ? ' · ' + t('lowestQuota') : ''}</span><strong>{percent(window.remainingPercent)}%</strong></div>
         <progress max="100" value={window.remainingPercent} aria-label={`${limit.name ?? limit.id} ${fill(t('remaining'), { value: percent(window.remainingPercent) })}`} />
         <div className="codexSubscriptionLimitMeta"><span className="codexSubscriptionLimitPeriod"><span>{windowLabel(window.windowSeconds, t)}</span></span><ResetTime resetsAt={window.resetsAt} t={t} /></div>
-        {forecastMode ? <div className="codexSubscriptionForecast" role="status">{formatQuotaForecastLines(window.forecast, t, { ...window, fetchedAt: visibleUsage.fetchedAt, now, refreshError: error !== undefined }).map(({ role, text }) =>
+        {forecastMode ? <div className="codexSubscriptionForecast" role="status">{window.forecast?.sampleCount > 0 && <small>{t('sampleTotal')} · {window.forecast.sampleCount}
+          {window.forecast.observedSpanMs > 0 && <> · {Math.round(window.forecast.observedSpanMs/60000)} min</>}
+          {!stale && window.forecast.status === 'ready' && !window.forecast.provisional && Number.isFinite(window.forecast.runwayMinSeconds) && Number.isFinite(window.forecast.runwayMaxSeconds) &&
+            <> · {t('runwayRange')} {Math.floor(window.forecast.runwayMinSeconds/60).toLocaleString()}–{Math.ceil(window.forecast.runwayMaxSeconds/60).toLocaleString()} min</>}
+        </small>}{formatQuotaForecastLines(window.forecast, t, { ...window, fetchedAt: visibleUsage.fetchedAt, now, refreshError: error !== undefined }).map(({ role, text }) =>
           <p className={role === 'outlook' ? 'codexQuotaOutlook' : undefined} key={role}>{text}</p>)}</div> : null}
       </div>))}</div>}
     {limits.length === 0 ? null : <UsageOverview rpc={rpc} t={t} signedIn={signedIn} resetKey={resetKey} />}

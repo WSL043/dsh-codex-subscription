@@ -1,3 +1,4 @@
+import { createSharedRequests } from './shared-request.js'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { fedrampHeaders } from './account-vault.js'
 import { readSubscriptionCredentials } from './subscription-credentials.js'
@@ -92,7 +93,7 @@ async function readRpc(response) {
 
 export function createConnectorsClient({ getAuth, readCredential, assertCurrent, fetch: fetchRpc = fetch, now = Date.now }) {
   let cache
-  let inFlight
+  const requests = createSharedRequests()
   let nextId = 0
   const rpc = async (method, params, signal, timeoutMs, verifyResult = false) => {
     await assertCurrent?.(signal)
@@ -153,8 +154,14 @@ export function createConnectorsClient({ getAuth, readCredential, assertCurrent,
     async listTools({ signal, force = false } = {}) {
       await assertCurrent?.(signal)
       if (!force && cache !== undefined && now() - cache.at < LIST_TTL_MS) return cache.tools
-      inFlight ??= load(signal).then(value => { cache = value; return value }).finally(() => { inFlight = undefined })
-      const { tools } = await inFlight
+      const { tools } = await requests.run('list', async shared => {
+        const value = await load(shared)
+        shared.throwIfAborted()
+        await assertCurrent?.(shared)
+        shared.throwIfAborted()
+        cache = value
+        return value
+      }, signal)
       await assertCurrent?.(signal)
       return tools
     },

@@ -261,6 +261,7 @@ export function createOfficialModelCatalog(options = {}) {
   const retryDelays = (options.retryDelaysMs ?? []).filter(delay => Number.isFinite(delay) && delay > 0)
   let models, rawCatalog, etag, accountId, initializing, refreshing, retryTimer
   let metadata = new Map(), generation = 0, revision = 0, retries = 0, initialized = false
+  let snapshotAt, lastChanges, expired
   let source = 'unavailable', refreshStatus = 'idle', writeSequence = 0
   const writes = new Set()
   const notify = () => { try { options.onUpdated?.() } catch {} }
@@ -305,24 +306,27 @@ export function createOfficialModelCatalog(options = {}) {
     if (!current(flight)) return false
     if (accountId !== nextAccountId) {
       const hadModels = models !== undefined
+      expired = snapshotAt = lastChanges = undefined
       accountId = nextAccountId
       models = rawCatalog = etag = undefined
       metadata = new Map()
       source = 'unavailable'
       if (hadModels) { revision += 1; notify() }
     }
-    let cached
+    let cached, savedAt, stale
     if (nextAccountId && options.cacheDirectory !== undefined) {
-      try { cached = await loadCache(nextAccountId, { directory: options.cacheDirectory, now: getNow(), parseCatalog: parseOfficialModelCatalog, signal }) }
+      try { cached = await loadCache(nextAccountId, { onExpired: () => { stale = true }, onSavedAt: time => { savedAt = time }, directory: options.cacheDirectory, now: getNow(), parseCatalog: parseOfficialModelCatalog, signal }) }
       catch (error) { if (!current(flight)) throw error; cacheError(error) }
     }
     if (!current(flight) || accountId !== nextAccountId) return false
+    expired = stale
     if (cached !== undefined) {
       const remote = parseOfficialModelCatalog(cached.rawCatalog, getNow())
       const next = remote.map(model => mergeModel(options.baseModels(), model)).filter(Boolean)
       if (next.length) {
         models = next; rawCatalog = cached.rawCatalog; etag = cached.etag
         metadata = new Map(remote.map(model => [model.id, model]))
+        snapshotAt = savedAt
         source = 'cached'; revision += 1; notify()
       }
     }
@@ -400,9 +404,18 @@ export function createOfficialModelCatalog(options = {}) {
       if (!next.length) throw new Error('Codex returned an empty or incompatible model catalog')
       const changed = response.status !== 304 || JSON.stringify(next) !== JSON.stringify(models)
       const previousSource = source
+      if (models) {
+        const before = new Set(models.map(model => model.id))
+        const after = new Set(next.map(model => model.id))
+        const added = [...after].filter(id => !before.has(id))
+        const removed = [...before].filter(id => !after.has(id))
+        lastChanges = added.length || removed.length ? { added, removed } : undefined
+      }
       models = next; rawCatalog = raw
       metadata = new Map(remote.map(model => [model.id, model]))
       etag = nonEmpty(response.headers.get('etag')) ?? etag
+      expired = false
+      snapshotAt = getNow()
       source = 'online'; refreshStatus = 'ok'
       if (changed) revision += 1
       if (changed || previousSource !== 'online') notify()
@@ -428,7 +441,9 @@ export function createOfficialModelCatalog(options = {}) {
     getModels: () => models ?? [], metadata: id => metadata.get(id),
     reviewModel: id => officialReviewModel(rawCatalog, id), revision: () => revision,
     capabilityGaps: () => [...metadata.values()].filter(model => model.unsupported && /^[a-z][a-z0-9._-]{0,79}$/u.test(model.id)).slice(0, 20).map(model => ({ model: model.id, ...structuredClone(model.unsupported) })),
-    status: () => ({ source, refresh: refreshStatus }),
+    changes: () => lastChanges && structuredClone(lastChanges),
+    snapshotTime: () => source === 'unavailable' ? undefined : snapshotAt,
+    status: () => ({ source, refresh: refreshStatus, ...(expired && !models ? { expired: true } : {}) }),
     flushCache: () => Promise.all([...writes].map(flight => flight.promise.catch(() => {}))),
     clear() {
       generation += 1; writeSequence += 1
@@ -436,6 +451,7 @@ export function createOfficialModelCatalog(options = {}) {
       for (const flight of writes) flight.controller.abort(cancelled())
       initializing = refreshing = undefined
       stopRetry(); retries = 0; initialized = false
+      expired = snapshotAt = lastChanges = undefined
       models = rawCatalog = etag = accountId = undefined
       metadata = new Map(); source = 'unavailable'; refreshStatus = 'idle'
       revision += 1; notify()

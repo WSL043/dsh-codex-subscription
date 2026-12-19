@@ -379,7 +379,7 @@ export function createSkydiveCli({
   return { status, stop, submit }
 }
 
-async function importEphemeralFrame(reply, scratchDir, expectedPath, attachments, signal) {
+export async function importEphemeralFrame(reply, scratchDir, expectedPath, attachments, signal) {
   if (reply.path !== expectedPath || (await realpath(scratchDir)) !== scratchDir) {
     throw new Error('Invalid Skydive image path')
   }

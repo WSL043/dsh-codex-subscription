@@ -45,7 +45,7 @@ const loudness = (analyser, buffer) => {
  * plugin's host turns the offer into a call, joins it, and runs what is asked as turns of this conversation.
  * Resolves with a handle once the call is connected; rejects with the reason when it could not start.
  */
-export async function openVoiceCall({ rpc, sessionId, onEnd, signal }) {
+export async function openVoiceCall({ rpc, sessionId, onEnd, onRecovering, signal }) {
   signal?.throwIfAborted()
   const unsupported = voiceCallCapability()
   if (unsupported) throw Object.assign(new Error('Voice is not supported in this environment'), { code: unsupported })
@@ -75,9 +75,10 @@ export async function openVoiceCall({ rpc, sessionId, onEnd, signal }) {
   }
   watch('mic', stream)
   connection.ontrack = event => { sound.srcObject = event.streams[0]; watch('assistant', event.streams[0]) }
-  for (const track of stream.getTracks()) connection.addTrack(track, stream)
-  connection.createDataChannel('oai-events')
-  let ended = false
+  let ended = false, disconnectTimer, ticket, started = false, stopping
+  const stopHost = () => stopping ??= Promise.resolve().then(() =>
+    rpc.call(CHANNEL, 'voice/stop', { sessionId, ...(ticket ? { ticket } : {}) }, AbortSignal.timeout(4000))
+  ).catch(() => {})
   const notePlayback = state => {
     if (!ended) void rpc.call(CHANNEL, 'voice/playback', { sessionId, state }).catch(() => {})
   }
@@ -91,27 +92,46 @@ export async function openVoiceCall({ rpc, sessionId, onEnd, signal }) {
     for (const track of stream.getTracks()) track.stop()
     sound.srcObject = null
     try { connection.close() } catch { /* already closed */ }
-    try { await rpc.call(CHANNEL, 'voice/stop', { sessionId }) } catch { /* the host also notices the closed call */ }
+    clearTimeout(disconnectTimer)
+    if (started) await stopHost()
     setTimeout(() => { void context?.close().catch(() => {}) }, 600)
     onEnd?.()
   }
   const aborted = () => { void end() }
   signal?.addEventListener('abort', aborted, { once: true })
-  connection.addEventListener('connectionstatechange', () => { if (['failed', 'disconnected', 'closed'].includes(connection.connectionState)) void end() })
+  connection.addEventListener('connectionstatechange', () => {
+    clearTimeout(disconnectTimer)
+    if (ended) return
+    onRecovering?.(connection.connectionState === 'disconnected')
+    if (connection.connectionState === 'disconnected') disconnectTimer = setTimeout(() => { void end() }, 5000)
+    else if (['failed', 'closed'].includes(connection.connectionState)) void end()
+  })
   try {
+    for (const track of stream.getTracks()) connection.addTrack(track, stream)
+    connection.createDataChannel('oai-events')
     await context?.resume()
     await connection.setLocalDescription(await connection.createOffer())
     await waitForCandidates(connection)
-    const result = await rpc.call(CHANNEL, 'voice/start', { sessionId, sdp: connection.localDescription.sdp }, signal)
     signal?.throwIfAborted()
+    if (ended) throw new Error('Voice closed')
+    const result = await rpc.call(CHANNEL, 'voice/start', { sessionId, sdp: connection.localDescription.sdp }, signal)
+    started = result.ok
+    ticket = result.value?.ticket
+    signal?.throwIfAborted()
+    if (ended) throw new Error('Voice closed')
     if (!result.ok) throw new Error(result.error?.message ?? 'start failed')
     await connection.setRemoteDescription({ type: 'answer', sdp: result.value.answer })
+    signal?.throwIfAborted()
+    if (ended) throw new Error('Voice closed')
   } catch (error) {
     ended = true
     signal?.removeEventListener('abort', aborted)
     for (const track of stream.getTracks()) track.stop()
     try { connection.close() } catch { /* already closed */ }
+    clearTimeout(disconnectTimer)
+    sound.srcObject = null
     void context?.close().catch(() => {})
+    if (started) await stopHost()
     throw error
   }
   if (context) chime(context, [520, 740])

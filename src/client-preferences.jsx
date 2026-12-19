@@ -1,3 +1,4 @@
+import { previewBudget } from './context-budget.js'
 import { Hint, SettingsLabel } from './client-hint.jsx'
 import { Radios, SwitchRow } from './client-preferences-shared.jsx'
 import { CapabilityPreferences } from './capability-preferences.jsx'
@@ -10,7 +11,7 @@ import { FetchOrderPreference } from './client-fetch-order.jsx'
 export { FetchOrderPreference } from './client-fetch-order.jsx'
 import { useId, useEffect, useRef, useState } from 'react'
 import { Button, IconChevronDownOutline14, Input, Menu, Switch } from './client-primitives.jsx'
-import { ACCOUNT_FAILOVER_FIELD, AUTO_QUOTA_RETRY_FIELD, CONNECTORS_FIELD, CONNECTOR_ACCOUNT_FIELD, CONNECTOR_MODES, REASONING_SUMMARY_FIELD, REASONING_SUMMARIES, RETRY_POLICY_FIELD, RETRY_POLICIES, CONTEXT_MODE_CUSTOM, CONTEXT_MODE_EXTENDED, CONTEXT_MODE_FIELD, CONTEXT_MODE_STANDARD, DISABLED_MODELS_FIELD, clampModelContext, INPUT_IMAGE_DETAIL_FIELD, INPUT_IMAGE_DETAILS, STREAM_IDLE_TIMEOUT_MINUTES_FIELD, STREAM_IDLE_TIMEOUT_MINUTES, MIN_CUSTOM_CONTEXT_WINDOW, formatContextWindow, parseContextWindow, QUICK_QUOTA_MODE_BAR, QUICK_QUOTA_MODE_FORECAST, QUICK_QUOTA_MODE_FIELD, QUICK_QUOTA_MODE_OFF, QUICK_QUOTA_MODE_PERCENT, SEARCH_PROVIDER_AUTO, SEARCH_PROVIDER_CODEX, SEARCH_PROVIDER_DSH, SEARCH_PROVIDER_FIELD } from './settings-contract.js'
+import { effectiveInputImageDetail, ACCOUNT_FAILOVER_FIELD, AUTO_QUOTA_RETRY_FIELD, CONNECTORS_FIELD, CONNECTOR_ACCOUNT_FIELD, CONNECTOR_MODES, REASONING_SUMMARY_FIELD, REASONING_SUMMARIES, RETRY_POLICY_FIELD, RETRY_POLICIES, CONTEXT_MODE_CUSTOM, CONTEXT_MODE_EXTENDED, CONTEXT_MODE_FIELD, CONTEXT_MODE_STANDARD, DISABLED_MODELS_FIELD, clampModelContext, INPUT_IMAGE_DETAIL_FIELD, INPUT_IMAGE_DETAILS, STREAM_IDLE_TIMEOUT_MINUTES_FIELD, STREAM_IDLE_TIMEOUT_MINUTES, MIN_CUSTOM_CONTEXT_WINDOW, formatContextWindow, parseContextWindow, QUICK_QUOTA_MODE_BAR, QUICK_QUOTA_MODE_FORECAST, QUICK_QUOTA_MODE_FIELD, QUICK_QUOTA_MODE_OFF, QUICK_QUOTA_MODE_PERCENT, SEARCH_PROVIDER_AUTO, SEARCH_PROVIDER_CODEX, SEARCH_PROVIDER_DSH, SEARCH_PROVIDER_FIELD } from './settings-contract.js'
 import { reconcileContextDrafts } from './context-draft-state.js'
 import { draftStep, toggleModelId } from './picker-draft.js'
 import { accountStatusErrorText, fill, maskEmail, usePreferenceSnapshot } from './client-shared.js'
@@ -38,7 +39,7 @@ export function AutoQuotaRetryPreference({ preference, t }) {
 export function AccountFailoverPreference({ preference, t }) {
   const snapshot = usePreferenceSnapshot(preference)
   const writable = snapshot.status === 'ready' && snapshot.writable === true
-  return <SwitchRow t={t} title={t('accountFailover')} description={t('accountFailoverHint')} state="accountFailover"
+  return <SwitchRow t={t} title={t('accountFailover')} description={[t('scopeSessions'),t('accountFailoverHint')].join(' · ')} state="accountFailover"
     loaded={snapshot.status === 'ready'} checked={snapshot.accountFailover} disabled={!writable}
     onChange={next => { void preference.set({ [ACCOUNT_FAILOVER_FIELD]: next }) }} />
 }
@@ -69,8 +70,12 @@ export function SearchProviderPreference({ preference, t, webSettingsContext }) 
 export function InputImageDetailPreference({ preference, t }) {
   const snapshot = usePreferenceSnapshot(preference)
   const writable = snapshot.status === 'ready' && snapshot.writable === true
+  const requested = snapshot[INPUT_IMAGE_DETAIL_FIELD]
+  const downgraded = (snapshot.availableModels ?? []).filter(model => model.image && requested && effectiveInputImageDetail(requested, model) !== requested)
   return <div className="codexSubscriptionPreference">
-    <div className="codexSubscriptionPreferenceCopy"><SettingsLabel description={t('inputImageDetailHint')}>{t('inputImageDetail')}</SettingsLabel></div>
+    <div className="codexSubscriptionPreferenceCopy"><SettingsLabel description={t('inputImageDetailHint')}>{t('inputImageDetail')}</SettingsLabel>
+      {downgraded.length > 0 && <Hint>{downgraded.map(m => m.name).join(', ')} · {t('inputImageDetail_' + requested)} → {t('inputImageDetail_' + effectiveInputImageDetail(requested, downgraded[0]))}</Hint>}
+    </div>
     <Radios snapshot={snapshot} preference={preference} field={INPUT_IMAGE_DETAIL_FIELD} values={INPUT_IMAGE_DETAILS}
       name="codex-input-image-detail" label={t('inputImageDetail')} disabled={!writable}
       text={value => t(`inputImageDetail_${value}`)} />
@@ -230,6 +235,9 @@ export function StreamIdleTimeoutPreference({ preference, t }) {
 export function PickerModelsPreference({ preference, t }) {
   const snapshot = usePreferenceSnapshot(preference)
   const ready = snapshot.status === 'ready' && (snapshot.writable === true || snapshot.saving === true)
+  const [query, setQuery] = useState('')
+  const [hiddenOnly, setHiddenOnly] = useState(false)
+  const [inputMode, setInputMode] = useState('')
   const saved = snapshot.disabledModels
   const [draft, setDraft] = useState(saved)
   const [open, setOpen] = useState(false)
@@ -252,12 +260,42 @@ export function PickerModelsPreference({ preference, t }) {
       <button className="codexSubscriptionContextTrigger" type="button" aria-expanded={open} onClick={() => setOpen(value => !value)}><span>{shown} / {snapshot.availableModels.length}</span><IconChevronDownOutline14 /></button>
     </div>
     {open ? <div className="codexSubscriptionPickerModels" role="group" aria-label={t('pickerModelsTitle')}>
-      {snapshot.availableModels.map(model => <div className="codexSubscriptionPickerModel" key={model.id}>
-        <span>{model.name}</span>
+      <div className="codexPickerFilter">
+        <input type="search" value={query} aria-label={t('pickerModelsTitle')} placeholder={t('pickerModelsTitle')} onChange={e => setQuery(e.target.value)} />
+        <select value={inputMode} aria-label={t('modelInput')} onChange={e => setInputMode(e.target.value)}>
+          <option value="">{t('modelInput')}</option>
+          <option value="image">{t('modelImage')}</option>
+          <option value="audio">{t('modelAudio')}</option>
+        </select>
+        <label><input type="checkbox" checked={hiddenOnly} onChange={e => setHiddenOnly(e.target.checked)} />{t('filterHidden')}</label>
+        <button type="button" disabled={!ready || !draft.length} onClick={() => { dirty.current = true; setDraft([]) }}>{t('showAllOptions')}</button>
+      </div>
+      {snapshot.availableModels.filter(m => (!inputMode || m[inputMode]) && (!hiddenOnly || draft.includes(m.id)) && (m.name + ' ' + m.id).toLowerCase().includes(query.trim().toLowerCase())).map(model => <div className="codexSubscriptionPickerModel" key={model.id}>
+        <span>{model.name}{model.id === 'gpt-reserve' ? <small> · Beta<Hint>{t('reserveLimit')}</Hint></small> : null}
+          {draft.includes(model.id) && model.pinned && <small> · {t(model.pinned === 'default' ? 'pinnedDefault' : 'pinnedSession')}</small>}
+          {model.recommended && <small> · {t('defaultReasoningEffort_' + model.recommended)}</small>}
+          {model.image && <small> · {t('modelImage')}</small>}{model.audio && <small> · {t('modelAudio')}</small>}
+        </span>
         <Switch checked={!draft.includes(model.id)} label={model.name} disabled={!ready} onChange={() => toggle(model.id)} />
       </div>)}
     </div> : null}
   </div>
+}
+
+function BudgetPreview({ model, draft, snapshot, t }) {
+  const current = snapshot.customContextWindows[model.key]
+  const window = Math.max(0, Math.min(model.maximum, Number(draft ?? current)))
+  const percent = snapshot.availableModels?.find(item => item.id === model.key)?.contextPercent
+  const budget = previewBudget(window, percent)
+  if (!budget) return null
+  const prior = previewBudget(current, percent)
+  const format = n => n == null ? '—' : n.toLocaleString()
+  const compare = field => (prior && prior[field] !== budget[field] ? format(prior[field]) + ' → ' : '') + format(budget[field])
+  return <span className="codexBudgetPreview">
+    <span>{t('contextEffective')} · {compare('effective')}</span>
+    <span>{t('contextThreshold')} · {compare('threshold')}</span>
+    <SettingsLabel description={t('contextReserveHint')}>{t('contextReserve')} · {format(budget.headroom)}</SettingsLabel>
+  </span>
 }
 
 export function ContextWindowPreference({ preference, t }) {
@@ -307,7 +345,7 @@ export function ContextWindowPreference({ preference, t }) {
       <div className="codexSubscriptionContextCopy"><SettingsLabel description={hint}>{t('contextTitle')}</SettingsLabel>{snapshot.status === 'ready' ? <Hint>{t(`contextState_${snapshot.contextMode}`)}</Hint> : null}</div>
       <Menu open={menuOpen} items={contextModeItems} selectedId={snapshot.contextMode} onSelect={value => { setMenuOpen(false); void preference.set({ [CONTEXT_MODE_FIELD]: value }) }} onClose={() => setMenuOpen(false)} align="end" side="bottom" portal compact anchor={<button className="codexSubscriptionContextTrigger" type="button" aria-label={t('contextTitle')} aria-haspopup="menu" aria-expanded={menuOpen} disabled={!writable} onClick={() => setMenuOpen(value => !value)}><span>{selectedMode}</span><IconChevronDownOutline14 /></button>} />
     </div>
-    {snapshot.contextMode === CONTEXT_MODE_CUSTOM ? <div className="codexSubscriptionContextModels">{modelRows.map(model => <div className="codexSubscriptionContextModel" key={model.key}><span className="codexSubscriptionContextModelCopy"><strong>{model.label}</strong><span>{fill(t('contextMaximum'), { minimum: String(Math.min(MIN_CUSTOM_CONTEXT_WINDOW, model.maximum)), value: String(model.maximum) })}</span></span><Input aria-label={`${model.label} ${t('contextTokens')}`} className="codexSubscriptionContextInput" type="number" inputMode="numeric" min={Math.min(MIN_CUSTOM_CONTEXT_WINDOW, model.maximum)} max={model.maximum} step={1} value={drafts[model.key] ?? ''} disabled={!writable} onChange={event => { const nextValue = event.currentTarget.value; setDrafts(current => ({ ...current, [model.key]: nextValue })) }} onBlur={() => commit(model.key)} onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur() }} /></div>)}{fixedRows.map(model => <div className="codexSubscriptionContextModel" key={model.key}><span className="codexSubscriptionContextModelCopy"><strong>{model.label}</strong><span>{fill(t('contextFixed'), { value: formatContextWindow(model.maximum) })}</span></span><span className="codexSubscriptionContextHint">{formatContextWindow(model.maximum)}</span></div>)}</div> : null}
+    {snapshot.contextMode === CONTEXT_MODE_CUSTOM ? <div className="codexSubscriptionContextModels">{modelRows.map(model => <div className="codexSubscriptionContextModel" key={model.key}><span className="codexSubscriptionContextModelCopy"><strong>{model.label}</strong><progress aria-label={model.label} value={Math.max(0, Math.min(model.maximum, Number(drafts[model.key]) || 0))} max={model.maximum} /><span>{fill(t('contextMaximum'), { minimum: String(Math.min(MIN_CUSTOM_CONTEXT_WINDOW, model.maximum)), value: String(model.maximum) })}</span><BudgetPreview model={model} draft={drafts[model.key]} snapshot={snapshot} t={t} /></span><Input aria-label={`${model.label} ${t('contextTokens')}`} className="codexSubscriptionContextInput" type="number" inputMode="numeric" min={Math.min(MIN_CUSTOM_CONTEXT_WINDOW, model.maximum)} max={model.maximum} step={1} value={drafts[model.key] ?? ''} disabled={!writable} onChange={event => { const nextValue = event.currentTarget.value; setDrafts(current => ({ ...current, [model.key]: nextValue })) }} onBlur={() => commit(model.key)} onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur() }} /></div>)}{fixedRows.map(model => <div className="codexSubscriptionContextModel" key={model.key}><span className="codexSubscriptionContextModelCopy"><strong>{model.label}</strong><span>{fill(t('contextFixed'), { value: formatContextWindow(model.maximum) })}</span></span><span className="codexSubscriptionContextHint">{formatContextWindow(model.maximum)}</span></div>)}</div> : null}
   </div>
 }
 
@@ -320,12 +358,21 @@ export function ModelCatalogStatus({ preference, t, title }) {
   const { refresh: catalogRefresh } = snapshot.catalogStatus ?? {}
   const failed = snapshot.modelError || catalogRefresh === 'failed'
   const loading = snapshot.modelsLoading || catalogRefresh === 'refreshing'
-  const message = loading ? 'catalogLoading' : snapshot.modelError === 'timeout' ? cached || online ? 'catalogCachedTimeout' : 'catalogTimeout' : failed && cached ? 'catalogCachedFailed' : failed && !online ? 'catalogFailed' : online ? 'catalogOnline' : cached ? 'catalogCached' : 'catalogSignedOut'
-  return <div className="codexModelsHead">
+  const message = loading ? 'catalogLoading' : snapshot.catalogStatus?.expired ? 'catalogExpired' : snapshot.modelError === 'timeout' ? cached || online ? 'catalogCachedTimeout' : 'catalogTimeout' : failed && cached ? 'catalogCachedFailed' : failed && !online ? 'catalogFailed' : online ? 'catalogOnline' : cached ? 'catalogCached' : 'catalogSignedOut'
+  const changes = snapshot.catalogStatus?.changes
+  return <><div className="codexModelsHead">
     <h3>{title}</h3>
-    <span className={failed && !online ? 'codexSubscriptionError' : 'codexSubscriptionPreferenceHint'} role={failed && !online ? 'alert' : undefined}>{t(message)}</span>
+    <span className={failed && !online ? 'codexSubscriptionError' : 'codexSubscriptionPreferenceHint'} role={failed && !online ? 'alert' : undefined}><span>{t(message)}</span>
+      {snapshot.catalogStatus?.asOf ? <time> · {new Date(snapshot.catalogStatus.asOf).toLocaleString()}</time> : null}
+    </span>
     {online || cached || catalogRefresh !== 'idle' ? <Button type="button" variant="outline" disabled={snapshot.modelsLoading} aria-busy={snapshot.modelsLoading} onClick={() => { void preference.refreshModels() }}>{t(snapshot.modelsLoading ? 'refreshing' : 'catalogRefresh')}</Button> : null}
   </div>
+    {changes?.removed.includes('gpt-reserve') && !failed && !loading && <Hint>{t('reserveGone')}</Hint>}
+    {changes && !failed && !loading && <div className="codexInlineStats" role="status">
+      {changes.added.length > 0 && <span>{t('catalogAdded')} · {changes.added.join(', ')}</span>}
+      {changes.removed.length > 0 && <span>{t('catalogRemoved')} · {changes.removed.join(', ')}</span>}
+    </div>}
+  </>
 }
 
 export function PreferencesCard({ preference, rpc, t, defaultModel, accountSnapshot, retryAccount, section = "display" }) {

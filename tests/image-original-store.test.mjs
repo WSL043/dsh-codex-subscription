@@ -17,6 +17,16 @@ async function withStore(run) {
   try { return await run(new OriginalImageStore(root)) } finally { await rm(root, { recursive: true, force: true }) }
 }
 
+test('read-only inventory counts unreadable metadata but never returns identifiers',async()=>withStore(async store=>{
+  assert.equal((await store.inventory()).bytes,0)
+  const ref=await store.save('private-session',PNG)
+  assert.deepEqual(await store.inventory(),{count:1,bytes:PNG.length,incomplete:0,partial:false})
+  await writeFile(join(store.directory(ref.assetId),'metadata.json'),'{}')
+  assert.equal((await store.inventory()).incomplete,1)
+  await assert.rejects(store.inventory(AbortSignal.abort()),{name:'AbortError'})
+  assert.deepEqual([...await readFile(store.originalPath(ref.assetId))],[...PNG])
+}))
+
 test('original store preserves exact PNG bytes and isolates them by session', async () => withStore(async store => {
   const ref = await store.save('session-a', PNG)
   assert.deepEqual(pngDimensions(PNG), { width: 1, height: 1 })

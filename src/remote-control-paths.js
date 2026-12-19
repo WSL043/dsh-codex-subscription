@@ -8,6 +8,13 @@ export function localFolder(value) {
   try { return statSync(value).isDirectory() ? value : undefined } catch { return undefined }
 }
 
+/** Cheap key for list filters. Avoid synchronous realpath per conversation. */
+export function folderKey(value, platform = process.platform) {
+  if (typeof value !== 'string' || !value) return undefined
+  if (platform !== 'win32') return value.replace(/(?<=.)\/+$/u, '')
+  return value.replace(/\\/gu, '/').replace(/(?<=.)\/+$/u, '').toLowerCase()
+}
+
 /** Whether two local folders are the same one: real paths compared, separators unified, case ignored on Windows. */
 export function samePath(left, right) {
   if (typeof left !== 'string' || typeof right !== 'string' || left === '' || right === '') return false

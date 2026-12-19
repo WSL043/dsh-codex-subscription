@@ -10,7 +10,7 @@ const DAY_MS = 86_400_000
 
 /** Expiry of the balance: the API's own value when it has one, otherwise the known grant. */
 export function creditExpiry({ planType, balance, apiExpiresAt }, now = Date.now()) {
-  if (Number.isFinite(apiExpiresAt) && apiExpiresAt > now) return { expiresAt: apiExpiresAt, source: 'api' }
+  if (Number.isFinite(apiExpiresAt)) return apiExpiresAt > now ? { expiresAt: apiExpiresAt, source: 'api' } : undefined
   const amount = Number(balance)
   if (['pro', 'prolite', 'promax'].includes(planType) && Number.isFinite(amount) && amount >= PRO_200_COMPENSATION.credits && amount <= ESTIMATE_CEILING && now < PRO_200_COMPENSATION.expiresAt) {
     return { expiresAt: PRO_200_COMPENSATION.expiresAt, source: 'estimate' }

@@ -397,3 +397,26 @@ test('provider failures are bounded and do not leak response bodies or credentia
     },
   )
 })
+
+test('a lost reset response requires fresh quota and credit checks before another POST', async () => {
+  let posts=0, reads=0, details=0
+  const { service, advance } = fixture({ options:{
+    usageReader:{async read({force}){assert.equal(force,true); reads++;return {rateLimits:[{id:'codex'}]}},clear(){}},
+    async fetch(url,init){
+      if (init.method==='GET') {
+        details++
+        return response({available_count:1,credits:[{id:details===1?'first':'different',status:'available',reset_type:'rate_limit'}]})
+      }
+      posts++
+      throw new TypeError('lost response')
+    }
+  }})
+  const prepared = await service.prepare({signal})
+  advance(6000)
+  const submit = () => service.consume({challengeId:prepared.challengeId,acknowledged:true,signal})
+  await assert.rejects(submit(),/uncertain/)
+  await assert.rejects(submit(),/uncertain/)
+  assert.equal(posts,1)
+  assert.equal(reads,1)
+  assert.equal(details,2)
+})

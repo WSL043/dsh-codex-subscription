@@ -215,11 +215,15 @@ export function Menu({ open, anchor, items, selectedId, onSelect, onClose, align
   const rows = (entries, nested = false) => entries.map(item => {
     if (item.type === 'separator') return <div key={item.id} role="separator" className="dcsMenuSeparator" />
     if (item.type === 'label') return <div key={item.id} className="dcsMenuLabel">{item.text}</div>
-    const selected = item.id === selectedId, expanded = submenu === item.id
-    const option = <button type="button" role={item.submenu ? 'menuitem' : 'menuitemradio'} tabIndex={-1}
-        aria-checked={item.submenu ? undefined : selected} aria-haspopup={item.submenu ? 'menu' : undefined}
+    const multiple = item.type === 'checkbox'
+    const action = item.type === 'action'
+    const selected = multiple ? item.checked : !action && item.id === selectedId
+    const expanded = submenu === item.id
+    const option = <button type="button" role={item.submenu || action ? 'menuitem' : multiple ? 'menuitemcheckbox' : 'menuitemradio'} tabIndex={-1}
+        aria-checked={item.submenu || action ? undefined : selected} aria-haspopup={item.submenu ? 'menu' : undefined}
         aria-expanded={item.submenu ? expanded : undefined} data-submenu-item={nested || undefined}
-        disabled={item.disabled} onClick={() => {
+        disabled={item.disabled} title={item.disabled ? item.description : undefined} onClick={() => {
+          if (multiple) { onSelect(item.id); return }
           if (item.submenu) { setSubmenu(expanded ? undefined : item.id); return }
           setSubmenu(undefined)
           trigger.current?.focus()

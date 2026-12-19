@@ -1,6 +1,24 @@
 // Adapted from WSL043/dsh-image-viewer 0.1.0-beta.9, MIT; see THIRD_PARTY_NOTICES.md.
 
 export const SUBSCRIPTION_IMAGE_VIEWER_CSS = String.raw`
+.dcsiv-references{box-sizing:border-box;width:min(420px,94vw);max-height:85dvh;overflow:auto;margin:auto;padding:20px;border:1px solid #ffffff21;border-radius:18px;background:#262628;color:#f4f4f5;font:13px/1.55 system-ui;box-shadow:0 16px 70px #0006}
+.dcsiv-references::backdrop{background:#0007}
+.dcsiv-references strong{font-size:16px}
+.dcsiv-references p{color:#bdbdc5;margin:8px 0 14px}
+.dcsiv-references p[role=alert]{color:#ffb49f}
+.dcsiv-refrow,.dcsiv-references footer{display:flex;align-items:center;gap:6px;margin-block:8px}
+.dcsiv-refrow[draggable=true]{cursor:grab}
+.dcsiv-refrow span{flex:1;min-width:0;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.dcsiv-refrow img{width:40px;height:40px;object-fit:contain;border-radius:7px;background:#0002;margin-right:4px}
+.dcsiv-references button{cursor:pointer;background:#ffffff0f;border:0;color:inherit;border-radius:8px;min-height:30px;min-width:30px;padding:4px 8px;font:inherit}
+.dcsiv-references button:disabled{opacity:.4;cursor:default}
+.dcsiv-references button:enabled:hover{background:#ffffff21}
+.dcsiv-references footer{margin:18px 0 0;justify-content:flex-end}
+.dcsiv-references footer button:last-child{background:#f3f3f4;color:#222;padding-inline:14px}
+.dcsiv-menu .dcsiv-note-link{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;max-width:min(320px,80vw);align-items:center;text-align:left}
+.dcsiv-note-link span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dcsiv-note-link small{opacity:.72;font-variant-numeric:tabular-nums}
+.dcsiv-note-link[data-active=true]{background:rgba(120,155,255,.22)}
 .dcsiv-root{position:fixed;inset:var(--dsh-frame-chrome-top,0px) 0 0;width:auto;height:auto;max-width:none;max-height:none;margin:0;padding:0;border:0;pointer-events:auto;overflow:hidden;overscroll-behavior:none;background:color-mix(in srgb,#101116 94%,var(--dsw-alias-bg-mask-1,#101116));color:var(--dsw-alias-label-primary-inverted,#fff);outline:0}
 .dcsiv-root::backdrop{background:none;touch-action:none}
 .dcsiv-sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}

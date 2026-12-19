@@ -50,7 +50,7 @@ test('concurrent Codex request bodies use their own session preferences and capa
   const a = session('a', 11), b = session('b', 12), c = session('c', 13)
   store.created(a)
   store.created(b)
-  store.update(a, fast)
+  await store.update(a, fast)
   settings({ speedMode: 'fast', outputVerbosity: 'high' })
   store.created(c)
   const sessions = new Map([a, b, c].map(value => [value.id, value]))
@@ -71,7 +71,7 @@ test('a DSH child snapshots its Codex parent’s effective speed, not the global
   const store = boot(10)
   const a = session('parent', 11)
   store.created(a)
-  store.update(a, fast)
+  await store.update(a, fast)
   let model = 'eligible', provider = 'openai-codex'
   a.requestHeader = () => ({ config: { model, provider } })
   agents.set(a.id, { session: a })
@@ -84,7 +84,7 @@ test('a DSH child snapshots its Codex parent’s effective speed, not the global
   store.created(second)
   provider = 'other-provider'
   store.created(other)
-  store.update(a, standard)
+  await store.update(a, standard)
   const run = captureRequests(store, new Map([first, second, other, fork].map(value => [value.id, value])))
   assert.deepEqual(await Promise.all([run(first.id), run(first.id, 'not-eligible'), run(second.id), run(other.id), run(fork.id)]), [
     { tier: 'priority', verbosity: 'medium' }, { tier: undefined, verbosity: 'medium' },
@@ -97,7 +97,7 @@ test('only explicitly following sessions track future profile defaults, includin
   let store = boot(10)
   const following = session('follows', 11), fixed = session('fixed-standard', 11)
   store.created(following); store.created(fixed)
-  store.update(following, { speedMode: 'default', outputVerbosity: 'low' })
+  await store.update(following, { speedMode: 'default', outputVerbosity: 'low' })
   settings({ speedMode: 'fast', outputVerbosity: 'high' })
   assert.equal(store.current(following).speedMode, 'default')
   assert.equal(store.forRequest(following).speedMode, 'fast')
@@ -126,8 +126,24 @@ test('profile sidecars do not collide, and a temporary tier never replaces a sav
   assert.deepEqual(store.forRequest(a), { ...standard, speedMode: 'fast' })
   assert.deepEqual(store.forRequest(b), standard)
   assert.deepEqual(store.current(a), standard)
-  store.update(a, { speedMode: 'ultrafast', outputVerbosity: 'high' })
+  await store.update(a, { speedMode: 'ultrafast', outputVerbosity: 'high' })
   release()
   assert.deepEqual(store.forRequest(a), { speedMode: 'ultrafast', outputVerbosity: 'high' })
   assert.deepEqual(otherProfile.forRequest(a), standard)
+})
+
+test('cold session writes preserve order, cancel safely and survive reopening', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'dsh-prefs-race-'))
+  t.after(() => rm(directory,{recursive:true,force:true,maxRetries:5}))
+  const boot = () => createSessionPreferences({directory, defaults:()=>standard, now:()=>1})
+  const owner = boot(), cold = boot()
+  for (let index=0;index<64;index++) {
+    const target = session('cold-' + index,2)
+    owner.created(target)
+    const first = cold.update(target, {speedMode:'fast'})
+    const second = cold.update(target, {outputVerbosity:'low'})
+    const aborted = cold.update(target, standard, AbortSignal.abort())
+    await Promise.all([first,second,assert.rejects(aborted,{name:'AbortError'})])
+    assert.deepEqual(boot().current(target),fast)
+  }
 })

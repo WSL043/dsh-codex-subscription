@@ -23,3 +23,14 @@ export function compactionThreshold(window, maxTokens, configured) {
   if (limit < 1000) throw new Error('Codex context budget is too small for the requested output reservation and compaction headroom')
   return limit
 }
+
+// The output reserve is supplied at dispatch. For a draft, show the upper
+// threshold and the amount of output that leaves it unchanged.
+export function previewBudget(window, percent, reserve = 0) {
+  const effective = effectiveContextWindow(window, percent)
+  if (!Number.isSafeInteger(effective) || effective <= 0) return undefined
+  try {
+    const threshold = compactionThreshold(effective, reserve)
+    return { effective, threshold, reserve, headroom: Math.max(0, effective - threshold - 65536) }
+  } catch { return { effective, threshold: null, headroom: 0 } }
+}

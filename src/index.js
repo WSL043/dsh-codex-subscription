@@ -1,3 +1,6 @@
+import { createImageRecovery } from './image-save-recovery.js'
+import { createTaskMonitor } from './task-monitor.js'
+import { hiddenEfforts, preferredEffort } from './effort-visibility.js'
 import { createRequire } from 'node:module'
 import { hostname } from 'node:os'
 import { dirname, isAbsolute, join } from 'node:path'
@@ -80,6 +83,7 @@ import { hostDshVersion, inspectSubagentRuntime } from './subagent-runtime.js'
 import { createCompactionBridge } from './subscription-compaction.js'
 import { createSubscriptionConnection } from './subscription-connection.js'
 import { readSubscriptionCredentials } from './subscription-credentials.js'
+import { createResponseScopes } from './response-scopes.js'
 import { createSubscriptionPreferencesTool } from './subscription-preferences-tool.js'
 import { createReasoningBridge } from './subscription-reasoning.js'
 import { createSubscriptionRpcHandler } from './subscription-rpc.js'
@@ -116,6 +120,8 @@ const settingsFields = {
   webSearchFallbackProvider: z.string(),
   webFetchFallbackProvider: z.string(),
   [FETCH_ORDER_FIELD]: z.transform(z.array(z.string()).min(1).max(100), validateFetchOrder),
+  modelReasoningEfforts: z.dict(z.string()).default({}),
+  hiddenEfforts: z.array(z.string()).max(32).default([]),
   [DISABLED_MODELS_FIELD]: z.transform(z.array(z.string()).max(100), normalizeDisabledModels).default([]),
   [AUTO_QUOTA_RETRY_FIELD]: z.boolean().default(DEFAULT_AUTO_QUOTA_RETRY),
   [ACCOUNT_FAILOVER_FIELD]: z.boolean().default(DEFAULT_ACCOUNT_FAILOVER),
@@ -153,6 +159,7 @@ export function apply(ctx, config = {}) {
   ctx.effect(() => ctx.on?.('tools/result', (exec, result) => diagnosticOperations.tool(exec, result)), 'codex-subscription: operation evidence')
 
   const originalImages = new OriginalImageStore()
+  const recoveryImages = createImageRecovery({ store:originalImages })
   const accountVault = new DshOAuthAccountVault(ctx.credentials, { key: ACCOUNT_VAULT_KEY, legacyRef: CREDENTIAL_REF, legacyRefs: [LEGACY_CREDENTIAL_REF] })
   const store = new DshOAuthCredentialStore(ctx.credentials, CREDENTIAL_REF, [LEGACY_CREDENTIAL_REF], { expirySkewMs: OAUTH_EXPIRY_SKEW_MS, vault: accountVault })
   const baseProvider = openaiCodexProvider()
@@ -191,12 +198,17 @@ export function apply(ctx, config = {}) {
     projections: () => ctx.get?.('sessionProjections'),
   })
   const resolveAgent = () => ctx.get?.('agents')?.currentInitiator?.()
+  const tasks = createTaskMonitor()
   const persistent = createPersistentPreset({ catalog: modelCatalog, resolveAgent })
   const ultra = createUltraExecutionPreset({
+    tasks,
     catalog: modelCatalog,
     resolveAgent,
     prepareRequest: persistent.prepareRequest,
-    defaultEffort: () => settings.get()[DEFAULT_REASONING_EFFORT_FIELD],
+    defaultEffort: id => {
+      const config = settings.get()
+      return hiddenEfforts(config.hiddenEfforts).includes('ultra') ? 'auto' : preferredEffort(config, id)
+    },
   })
   ctx.inject(['systemPrompt'], scope => scope.effect(() => {
     const dispose = ultra.install(scope)
@@ -206,6 +218,8 @@ export function apply(ctx, config = {}) {
   }, 'codex-subscription: execution presets'))
 
   const connection = createSubscriptionConnection({ resolveMode: () => settings.get().connectionMode })
+  ctx.on('subagent/start', event => tasks.child(event, true))
+  ctx.on('subagent/end', event => tasks.child(event, false))
   const requestAccountBySession = new Map()
   // The settings surface edits DSH's own default model instead of keeping a
   // second copy, so every new conversation opens on what the user selected.
@@ -219,7 +233,7 @@ export function apply(ctx, config = {}) {
     const credential = await store.read(PROVIDER)
     return credential?.type === 'oauth' ? credential.accountId : undefined
   }
-  const compaction = createCompactionBridge({ enabled: () => settings.get().compactionMode === 'cloud', accountScope })
+  const compaction = createCompactionBridge({ tasks, enabled: () => settings.get().compactionMode === 'cloud', accountScope })
   const reasoning = createReasoningBridge({
     enabled: () => normalizeReasoningCache(settings.get().reasoningCache) === 'on',
     supportsModel: id => modelCatalog.metadata(id)?.supportsReasoningEffortUpdates === true,
@@ -243,8 +257,9 @@ export function apply(ctx, config = {}) {
     defaults: settings.get,
     parentSpeed: id => parentSpeed(ctx.get?.('agents')?.get?.(id)),
   })
+  const responseScopes = createResponseScopes({ live:liveSession, preferences:sessionPrefs, defaults:settings.get })
   const sessionRequestPreferences = session => {
-    try { return sessionPrefs.forRequest(session) }
+    try { return responseScopes.apply(session,sessionPrefs.forRequest(session)) }
     catch (error) { sessionPreferenceError(error); return safeSessionPreferences }
   }
   const parentSpeed = parent => inheritedCodexSpeed(parent, sessionRequestPreferences, id => modelCatalog.metadata(id))
@@ -254,6 +269,9 @@ export function apply(ctx, config = {}) {
     try { sessionPrefs.created(session) } catch (error) { sessionPreferenceError(error) }
   })
   ctx.on('session/disposed', session => {
+    responseScopes.dispose(session)
+    tasks.remove(session.id)
+    recoveryImages.discard(session.id)
     reasoning.sessionDisposed(session)
     sessionPrefs.disposed(session)
   })
@@ -271,10 +289,14 @@ export function apply(ctx, config = {}) {
     const header = stored?.header ?? stored?.meta
     if (header?.id === id) return liveSession(id) ?? { id, header }
   }
-  ctx.on('session/event', (session, event) => reasoning.sessionEvent(session, event))
+  ctx.on('session/event', (session, event) => {
+    responseScopes.event(session,event)
+    reasoning.sessionEvent(session, event)
+  })
   ctx.effect(() => () => connection.dispose())
 
   const provider = openaiCodexSubscriptionProvider({
+    tasks,
     ultra,
     persistent,
     connection,
@@ -367,7 +389,20 @@ export function apply(ctx, config = {}) {
     providerId: PROVIDER,
     diagnosticLog,
   })
+  const modelPins = () => {
+    const pins = new Map()
+    try {
+      for (const session of ctx.get?.('sessions')?.list?.() ?? []) {
+        const route = session.requestContext?.()
+        if (route?.provider === PROVIDER && typeof route.model === 'string') pins.set(route.model, 'session')
+      }
+    } catch {}
+    const selection = defaultModel.status()
+    if (selection.managed) pins.set(selection.model, 'default')
+    return pins
+  }
   const preferences = createPluginPreferencesService({
+    modelPins, persistent,
     ctx,
     settings,
     modelCatalog,
@@ -397,6 +432,7 @@ export function apply(ctx, config = {}) {
       maintenance: runtimeManagement.blocked,
       defaults: subagentDefaults,
       parentSpeed,
+      reportSpeed: (id, parent, child) => tasks.speeds(id, settings.get().speedMode ?? 'standard', parent, child),
       modelMetadata: async (id, signal) => {
         if (!subagentCatalog.metadata(id)) await subagentCatalog.refresh({ signal }).catch(() => signal.throwIfAborted())
         return subagentCatalog.metadata(id)
@@ -416,7 +452,11 @@ export function apply(ctx, config = {}) {
       requested = mode
       try { await switcher.select(mode, options) } catch (error) { requested = settings.get().subagentBackend ?? 'dsh'; throw error }
     }
-    subagentBackend = { select, activeCount: instance.activeCount }
+    subagentBackend = {
+      select, activeCount: instance.activeCount,
+      canSpawn: typeof scoped.subprocess?.spawn === 'function',
+      policy: typeof scoped.sandboxPolicy?.resolve === 'function',
+    }
     const sync = value => {
       const mode = value.subagentBackend ?? 'dsh'
       if (mode !== requested) void select(mode, { validate: false }).catch(() => scoped.logger.warn('Could not switch the subscription subagent backend'))
@@ -437,6 +477,7 @@ export function apply(ctx, config = {}) {
     authContext: Object.freeze({ env: async () => undefined, fileExists: async () => false }),
   })
   ctx.effect(() => watchImageTool(settings, () => ctx.tools.register(createCodexImageTool({
+    recoveryImages, tasks,
     getFeatures: () => settings.get(),
     allowed: sessionId => settings.get().otherModels !== 'off'
       || ctx.get?.('sessions')?.get?.(sessionId)?.requestContext?.()?.provider === PROVIDER,
@@ -521,31 +562,22 @@ export function apply(ctx, config = {}) {
   const hiddenDirectory = createHiddenModelDirectory({
     provider: PROVIDER,
     disabled: () => normalizeDisabledModels(settings.get()[DISABLED_MODELS_FIELD]),
-    pinned: () => {
-      const keep = []
-      try {
-        for (const session of ctx.get?.('sessions')?.list?.() ?? []) {
-          const route = session.requestContext?.()
-          if (route?.provider === PROVIDER && typeof route.model === 'string') keep.push(route.model)
-        }
-      } catch {}
-      const selection = defaultModel.status()
-      if (selection.managed) keep.push(selection.model)
-      return keep
-    },
+    pinned: () => [...modelPins().keys()],
     fallback: () => { const selection = defaultModel.status(); return selection.managed ? selection.model : undefined },
     emit: () => ctx.llm.emitAdaptersUpdated?.(),
   })
   ctx.effect(() => settings.watch((value, previous) => hiddenDirectory.settingsChanged(normalizeDisabledModels(value[DISABLED_MODELS_FIELD]), normalizeDisabledModels(previous[DISABLED_MODELS_FIELD]))), 'codex-subscription: hidden model directory')
   ctx.effect(() => ctx.on?.('session/event', (_session, event) => { if (event?.type === 'request/context') hiddenDirectory.dependenciesChanged() }), 'codex-subscription: hidden model dependencies')
   ctx.effect(() => settings.watch((value, previous) => {
-    if (normalizeDefaultReasoningEffort(value[DEFAULT_REASONING_EFFORT_FIELD]) !== normalizeDefaultReasoningEffort(previous[DEFAULT_REASONING_EFFORT_FIELD])) ctx.llm.emitAdaptersUpdated?.()
+    if (JSON.stringify(value.modelReasoningEfforts) !== JSON.stringify(previous.modelReasoningEfforts)
+      || hiddenEfforts(value.hiddenEfforts).join() !== hiddenEfforts(previous.hiddenEfforts).join() || normalizeDefaultReasoningEffort(value[DEFAULT_REASONING_EFFORT_FIELD]) !== normalizeDefaultReasoningEffort(previous[DEFAULT_REASONING_EFFORT_FIELD])) ctx.llm.emitAdaptersUpdated?.()
   }), 'codex-subscription: default reasoning effort')
   ctx.effect(() => {
     const lifetime = new AbortController()
     const observed = observeAdapter(reasoning.wrapAdapter(compaction.wrapAdapter(provider.wrapRetryAdapter(adapter))), provider)
     const defaults = withDefaultReasoningEffort(persistent.wrapAdapter(ultra.wrapAdapter(observed)), {
-      preference: () => settings.get()[DEFAULT_REASONING_EFFORT_FIELD],
+      hidden: () => hiddenEfforts(settings.get().hiddenEfforts),
+      preference: id => preferredEffort(settings.get(), id),
       modelDefault: id => modelCatalog.metadata(id)?.defaultReasoningEffort,
     })
     const readyAdapter = withModelCatalogReady(hiddenDirectory.wrap(defaults), modelCatalog, { signal: lifetime.signal })
@@ -712,10 +744,16 @@ export function apply(ctx, config = {}) {
   ctx.effect(() => () => composerPredictions.clear())
   ctx.effect(() => settings.watch(value => { if (value.composerPredictions !== 'on') composerPredictions.clear() }))
 
+  let previousAccount
   const clearAccountCaches = () => {
+    previousAccount = undefined
+    tasks.clear()
+    recoveryImages.clear()
     remoteBridge.clearUploads(); subagentCatalog.clear(); usageProfileReader.clear(); voicePreview.clear(); composerPredictions.clear()
   }
   const { accountFailover, quotaRetryHandler } = registerPluginFailoverWiring({
+    onAutoSwitch: (from, to, cause) => { previousAccount = { from, to, cause, time: Date.now() } },
+    tasks,
     ctx,
     settings,
     accountVault,
@@ -737,6 +775,19 @@ export function apply(ctx, config = {}) {
   })
 
   const subscriptionHandler = createSubscriptionRpcHandler({
+    previousAccount: () => previousAccount,
+    recoveryImages, liveSession,
+    sleepMonitor: persistent.monitor,
+    tasks,
+    inspectSubagent: () => {
+      const runtime = inspectSubagentRuntime(undefined, subagentCli)
+      return {
+        adapter: !!runtime.adapterInstalled, present: !!runtime.present,
+        installed: !!runtime.installed, version: /^\d+\.\d+\.\d+[\w.-]{0,60}$/.test(runtime.version) ? runtime.version : undefined,
+        spawn: !!subagentBackend?.canSpawn, policy: !!subagentBackend?.policy,
+        models: subagentDefaults.list().length,
+      }
+    },
     authHandler: createCodexRpcHandler(coordinator, { openExternal: openCodexAuthUrl }),
     usageReader,
     accountUsageReader,
@@ -767,7 +818,7 @@ export function apply(ctx, config = {}) {
   })
   const handler = diagnosticOperations.wrap((endpoint, payload, signal) => endpoint.startsWith('sketch/') ? sketchBridge.rpc(endpoint, payload) : subscriptionHandler(endpoint, payload, signal))
 
-  ctx.effect(() => ctx.tools.register(createSubscriptionPreferencesTool(handler, () => ctx.get?.('approval'))), 'codex-subscription: response preferences tool')
+  ctx.effect(() => ctx.tools.register(createSubscriptionPreferencesTool(handler, () => ctx.get?.('approval'), responseScopes)), 'codex-subscription: response preferences tool')
   ctx.inject(['connection'], connectionContext => connectionContext.effect(
     () => registerSubscriptionTransport(connectionContext.connection, handler),
     'codex-subscription: DSH-trusted account RPC',

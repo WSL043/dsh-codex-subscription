@@ -7,6 +7,8 @@ import {
   importSketchImage
 } from './sketch-drafts.js'
 import { decodeSketchDocument } from './sketch-formats.js'
+import { applySketchCommands } from './sketch-commands.js'
+import { MAX_SVG_CHARACTERS } from './sketch-svg.js'
 import { randomUuid } from './browser-uuid.js'
 
 // Document ownership is independent of the dialog and its render cycle.
@@ -23,6 +25,7 @@ export function createSketchDocumentLifecycle(
     setRecovered,
     store = sketchDrafts,
     decodeImages = decodeSketchImages,
+    approveImport = () => true,
     readImage = importSketchImage
   }
 ) {
@@ -107,10 +110,11 @@ export function createSketchDocumentLifecycle(
     await decodeImages(row.doc, decoded)
     replace(row.doc, decoded, { id: row.id, name: row.name })
   }
-  const importImage = async (file, { visible = true } = {}) => {
+  const importImage = async (file, { visible = true, maxSide = 1024 } = {}) => {
     if (file.name?.toLowerCase().endsWith('.dsh-sketch.json')) {
       if (file.size > 32 * 1024 * 1024) throw Error('File exceeds 32 MB')
       const next = decodeSketchDocument(await file.text())
+      if (!approveImport(file, next, next)) return
       const decoded = new Map()
       await decodeImages(next, decoded)
       await saveChanges()
@@ -120,7 +124,24 @@ export function createSketchDocumentLifecycle(
     }
     if (doc.current.layers.length >= MAX_SKETCH_LAYERS)
       throw Error('Layer limit')
-    const image = await readImage(file),
+    if (file.name?.toLowerCase().endsWith('.svg')) {
+      if (file.size > MAX_SVG_CHARACTERS * 4) throw Error('SVG too large')
+      // Convert vector data only. Never mount raw SVG or load external resources.
+      const report = {}
+      const svg = await file.text()
+      const id = doc.current.nextId
+      const next = applySketchCommands(doc.current, [
+        { op:'layer', action:'add', id, value:file.name },
+        { op:'svg', layer:id, svg }
+      ], report)
+      if (!approveImport(file, next, next, report)) return
+      checkpoint()
+      doc.current = next
+      schedule()
+      return
+    }
+    const baseline = doc.current
+    const image = await readImage(file, {maxSide}),
       w = doc.current.width ?? SKETCH_SIZE,
       h = doc.current.height ?? SKETCH_SIZE
     const scale = Math.min(w / image.width, h / image.height),
@@ -139,7 +160,11 @@ export function createSketchDocumentLifecycle(
         height
       }
     }
-    await decodeImages({ layers: [layer] }, images.current)
+    if (visible && !approveImport(file, {layers:[...doc.current.layers,layer]}, image)) return
+    const decoded = new Map()
+    await decodeImages({ layers: [layer] }, decoded)
+    if (doc.current !== baseline) throw Error("Board changed during import")
+    for (const [src,image] of decoded) images.current.set(src,image)
     checkpoint()
     doc.current = {
       ...doc.current,

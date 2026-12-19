@@ -25,6 +25,14 @@ Connectez-vous avec ChatGPT Plus / Pro pour utiliser GPT-6 et d’autres modèle
 > [!NOTE]
 > **Fréquence de maintenance** : L'auteur utilisant moins GPT / Codex au quotidien, la maintenance courante et les nouvelles fonctionnalités seront moins fréquentes (les correctifs critiques et de compatibilité restent suivis selon les besoins). Les PR sont les bienvenus.
 
+## Nouveautés · v3.5.0
+
+- Définissez le niveau de raisonnement par défaut de chaque modèle et choisissez les niveaux visibles dans la zone de saisie. Cochez plusieurs options puis appuyez sur Échap. Le choix manuel de la conversation reste prioritaire.
+- Le panneau d’activité indique la connexion, les attentes de quota, les sous-tâches et la compression dans le cloud. Réorganisez les références dans le menu Plus de la visionneuse. Sur le canevas, utilisez Maj pour aligner plusieurs objets ou reprenez une version antérieure.
+- Skydive pour Windows est désactivé par défaut. Vérifiez d’abord son état. L’envoi de tâches et la capture de fenêtre demandent une autorisation explicite. Les tâches peuvent contrôler tout le bureau et consommer le quota ChatGPT.
+
+[Journal des modifications](CHANGELOG.md#v350-fr) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.5.0)
+
 <a id="highlights"></a>
 
 ## Points forts
@@ -68,7 +76,7 @@ Consultez le [guide officiel de DSH](https://github.com/deepseek-ai/deepseek-har
 2. Collez ce nom de package, avec sa version, dans le champ **Nom ou adresse du package** :
 
    ```text
-   dsh-codex-subscription@3.4.0
+   dsh-codex-subscription@3.5.0
    ```
 
 3. Cliquez sur **Installer** et attendez la fin de l’installation. Suivez les instructions de la page ; enregistrez votre travail avant de redémarrer si cela vous est demandé.
@@ -85,7 +93,7 @@ Pourquoi inclure la version : la page des plugins de DSH n’installe que des ve
 <summary>Installation dans le terminal (avec une commande dsh déjà installée)</summary>
 
 ```sh
-dsh plugin --profile web add dsh-codex-subscription@3.4.0
+dsh plugin --profile web add dsh-codex-subscription@3.5.0
 ```
 
 Suivez les instructions de redémarrage, puis connectez-vous dans **Paramètres → Codex**. La page Plugins et le terminal utilisent tous deux le système de gestion des installations de DSH.
@@ -98,7 +106,7 @@ Suivez les instructions de redémarrage, puis connectez-vous dans **Paramètres 
 Après vous être connecté et avoir sélectionné un modèle Codex dans Web, installez le même plugin dans le profil Headless :
 
 ```sh
-dsh plugin --profile headless add dsh-codex-subscription@3.4.0
+dsh plugin --profile headless add dsh-codex-subscription@3.5.0
 dsh --profile headless "Reply with only the word: ok"
 ```
 
@@ -135,7 +143,7 @@ Une fois connecté, réglez le modèle et le niveau de raisonnement par défaut 
 | --- | --- |
 | **Démarrage** | Connexion et comptes, interrupteur pour chaque fonctionnalité, quota de l’abonnement, affichage du quota et alertes |
 | **Modèles** | Modèle par défaut, intensité de raisonnement par défaut et liste des modèles, style des réponses, instructions personnalisées et résumé du raisonnement ; le groupe Avancé replié contient la longueur du contexte, les nouvelles tentatives, le mode de connexion, la compaction dans le cloud et le modèle de révision |
-| **Web et outils** | Interrupteur général pour les autres modèles, source de recherche, lecture ordonnée des pages Web, connecteurs ChatGPT, Skydive sur Mac, sous-tâches officielles Codex |
+| **Web et outils** | Interrupteur général pour les autres modèles, source de recherche, lecture ordonnée des pages Web, connecteurs ChatGPT, Skydive sur Mac et Windows, sous-tâches officielles Codex |
 | **Créer** | Génération et retouche d’images, @image dans la zone de rédaction, visionneuse d’images, canevas de croquis et dessin par l’agent |
 | **Téléphone et plus** | Contrôle à distance par téléphone, appels vocaux expérimentaux, cache local, diagnostics d’assistance |
 
@@ -308,6 +316,7 @@ Le contrôle à distance relie l’app ChatGPT au DSH en cours d’exécution. U
 | **Contrôle à distance par téléphone** | Contrôler le DSH sur votre ordinateur depuis la section Codex de l’application mobile ChatGPT : démarrer, poursuivre et archiver des conversations, changer de modèle et d’autorisations, répondre aux demandes d’approbation et aux questions ; DeepSeek et tout autre modèle DSH fonctionnent | Bêta ; désactivé par défaut ; Paramètres → Codex → Téléphone et plus → Contrôle à distance depuis le téléphone, associez l’appareil par QR code ou code manuel |
 | **Conversation vocale (Bêta)** | Lancez un appel vocal depuis la zone de saisie avec interruption naturelle et raccrochage à la voix ; prend en charge les appels natifs directs sur bureau Linux via GStreamer WebRTC ou la reprise dans un navigateur si WebRTC est indisponible. | Désactivée par défaut dans Téléphone et plus. Autorisez l’accès au microphone si demandé. |
 | **Skydive sur Mac (Bêta)** | Pilotez Skydive dans ChatGPT pour Mac sur le Mac hôte via un assistant Swift intégré compilé localement (vérifiant le Team ID `2DC432GLL2` d’OpenAI), renvoyant du texte OCR ou des captures PNG bornées avec propagation automatique d’Arrêter en cas d’annulation ou d’expiration. | macOS 26+ uniquement (nécessite les Xcode Command Line Tools et une instance ouverte de ChatGPT Skydive) ; désactivé par défaut sous Web et outils, avec approbation DSH unique par tâche. |
+| **Windows Skydive (Beta)** | Un outil .NET compilé localement vérifie l’application et le champ vide. Il renvoie du texte ou une fenêtre en PNG. | Désactivé par défaut. Revenez à Skydive dans les 12 s après chaque accord. Accès au bureau et quota ChatGPT requis. Vérifiez les résultats incertains. |
 | **Sous-tâches Codex indépendantes** | Utilisez l’abonnement pour les sous-tâches Codex et choisissez leur modèle et leur niveau de raisonnement. | Installez le sous-agent Codex dans les extensions DSH. Dans Web et outils → Sous-tâches indépendantes, préparez la CLI si demandé et sélectionnez Codex (abonnement). |
 | **Compaction du contexte dans le cloud** | Poursuivre les longues conversations à l’aide de la compaction Codex tout en conservant l’historique DSH et la compaction native | Bêta / expérimental ; désactivé par défaut, les requêtes activées utilisent SSE |
 | **Transport WebSocket** | Réutiliser expérimentalement les connexions et les transferts de contexte, avec un basculement vers SSE en cas d’échec de connexion | SSE par défaut. Les requêtes qui dépassent la limite WebSocket annoncée par le serveur passent à SSE avant l’envoi. |
@@ -344,7 +353,7 @@ Trouvez ce plugin sur la page **Plugins** de DSH et utilisez l’action de mise 
 <summary>Commandes de terminal</summary>
 
 ```sh
-dsh plugin --profile web update dsh-codex-subscription@3.4.0
+dsh plugin --profile web update dsh-codex-subscription@3.5.0
 ```
 
 À exécuter uniquement si vous souhaitez désinstaller :

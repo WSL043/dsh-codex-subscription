@@ -1,10 +1,12 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { closeSync, fsyncSync, linkSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { closeSync, constants, copyFileSync, fsyncSync, linkSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { setTimeout as delay } from 'node:timers/promises'
 import { dirname, join } from 'node:path'
-import { effectiveCodexSpeedMode, normalizeOutputVerbosity, normalizeSpeedMode, normalizeSessionSpeedMode, resolveSessionSpeedMode } from './settings-contract.js'
+import { normalizeReasoningSummary, effectiveCodexSpeedMode, normalizeOutputVerbosity, normalizeSpeedMode, normalizeSessionSpeedMode, resolveSessionSpeedMode } from './settings-contract.js'
 
 const standard = Object.freeze({ speedMode: 'standard', outputVerbosity: 'default' })
-const choices = value => Object.freeze({
+const choices = (value, allowOverride = false) => Object.freeze({
+  ...(allowOverride && value?.reasoningSummary !== undefined ? {reasoningSummary:normalizeReasoningSummary(value.reasoningSummary)} : {}),
   speedMode: normalizeSessionSpeedMode(value?.speedMode),
   outputVerbosity: normalizeOutputVerbosity(value?.outputVerbosity),
 })
@@ -16,8 +18,8 @@ function read(file) {
   try { text = readFileSync(file, 'utf8') }
   catch (error) { if (error.code === 'ENOENT') return undefined; throw error }
   const value = JSON.parse(text)
-  const normalized = choices(value)
-  if (value?.version !== 1 || normalized.speedMode !== value.speedMode || normalized.outputVerbosity !== value.outputVerbosity) {
+  const normalized = choices(value,true)
+  if (value?.version !== 1 || normalized.reasoningSummary !== value.reasoningSummary || normalized.speedMode !== value.speedMode || normalized.outputVerbosity !== value.outputVerbosity) {
     throw new Error('Invalid Codex session preferences on disk')
   }
   return normalized
@@ -25,27 +27,31 @@ function read(file) {
 
 // New records must not replace another opener's snapshot. Updates publish the
 // full pair atomically; read/modify/write does not yield within the Host.
-function publish(file, value, { create = false } = {}) {
-  if (!file) return value
+function stage(file, value) {
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
-  const temporary = `${file}.${randomUUID()}.tmp`
+  const temporary = file + '.' + randomUUID() + '.tmp'
   const fd = openSync(temporary, 'wx', 0o600)
   try {
     try { writeFileSync(fd, JSON.stringify({ version: 1, ...value }) + '\n'); fsyncSync(fd) }
     finally { closeSync(fd) }
-    if (!create) {
-      for (let attempt = 0; ; attempt += 1) {
-        try { renameSync(temporary, file); break }
-        catch (error) {
-          if (process.platform === 'win32' && (error.code === 'EPERM' || error.code === 'EBUSY') && attempt < 4) continue
-          throw error
-        }
-      }
-    } else {
-      try { linkSync(temporary, file) }
-      catch (error) { if (error.code !== 'EEXIST') throw error; return read(file) }
-    }
-  } finally { rmSync(temporary, { force: true }) }
+  } catch (error) {
+    rmSync(temporary, { force:true })
+    throw error
+  }
+  return temporary
+}
+
+function publish(file, value) {
+  if (!file) return value
+  const temporary = stage(file, value)
+  try {
+    // On Windows, removing the staging hard link can prevent replacement of
+    // the remaining name. Exclusive copy preserves first-writer ownership.
+    if (process.platform === 'win32') copyFileSync(temporary, file, constants.COPYFILE_EXCL)
+    else linkSync(temporary, file)
+  }
+  catch (error) { if (error.code !== 'EEXIST') throw error; return read(file) }
+  finally { rmSync(temporary, { force:true }) }
   return value
 }
 
@@ -59,8 +65,9 @@ export function createSessionPreferences({ directory, defaults, parentSpeed = ()
   const legacyFile = directory && join(directory, 'legacy-defaults.json')
   const live = new Map()
   const overrides = new Map()
+  const writes = new Map()
   let legacy
-  const legacyDefaults = () => legacy ??= read(legacyFile) ?? publish(legacyFile, startup, { create: true })
+  const legacyDefaults = () => legacy ??= read(legacyFile) ?? publish(legacyFile, startup)
   const fileOf = session => directory && join(directory, 'sessions',
     createHash('sha256').update(JSON.stringify([session.id, headerOf(session)?.createdAt])).digest('hex') + '.json')
   const load = session => read(fileOf(session)) ?? legacyDefaults()
@@ -82,7 +89,7 @@ export function createSessionPreferences({ directory, defaults, parentSpeed = ()
           const inherited = parentSpeed(header.parentSession)
           if (inherited !== undefined) value = choices({ ...value, speedMode: inherited })
         }
-        if (fresh) value = publish(file, value, { create: true })
+        if (fresh) value = publish(file, value)
       }
       live.set(session.id, { value })
     },
@@ -93,12 +100,34 @@ export function createSessionPreferences({ directory, defaults, parentSpeed = ()
       const override = overrides.get(session.id)
       return { ...value, speedMode: override?.mode ?? resolveSessionSpeedMode(value.speedMode, defaults()?.speedMode) }
     },
-    update(session, patch) {
+    async update(session, patch, signal) {
       if (!directory) throw new Error('Codex session preference storage is unavailable')
       const file = fileOf(session)
-      const value = publish(file, choices({ ...current(session), ...patch }))
-      if (live.has(session.id)) live.set(session.id, { value })
-      return value
+      const previous = writes.get(file)
+      const write = async () => {
+        // Do not block other sessions or the event loop while a Windows scanner
+        // holds the destination. A later edit must not overtake this rename.
+        if (previous) await previous.catch(() => {})
+        signal?.throwIfAborted()
+        const value = choices({ ...current(session), ...patch },true)
+        const temporary = stage(file, value)
+        try {
+          for (let attempt = 0; ; attempt++) {
+            signal?.throwIfAborted()
+            try { renameSync(temporary, file); break }
+            catch (error) {
+              if (process.platform !== 'win32' || !['EPERM','EBUSY','EACCES'].includes(error.code) || attempt >= 10) throw error
+              await delay(Math.min(250, 4 * 2 ** attempt), undefined, { signal })
+            }
+          }
+        } finally { rmSync(temporary, { force:true }) }
+        if (live.has(session.id)) live.set(session.id, { value })
+        return value
+      }
+      const pending = write()
+      writes.set(file, pending)
+      try { return await pending }
+      finally { if (writes.get(file) === pending) writes.delete(file) }
     },
     temporary(mode, session) {
       const id = session.id

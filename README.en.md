@@ -25,6 +25,14 @@ Sign in with ChatGPT Plus / Pro to use GPT-6 and other Codex models, quota, web 
 > [!NOTE]
 > **Maintenance cadence**: The maintainer has largely moved away from GPT / Codex in daily use, so routine maintenance and new feature updates will be less frequent (critical compatibility and bug fixes will still be handled as needed). Pull requests are welcome.
 
+## What’s new · v3.5.0
+
+- Set a default reasoning level for each model and choose which levels appear in the composer. Tick multiple levels without closing the menu. Press Esc to close it. A manual choice in a conversation takes priority.
+- Open the activity panel beside the composer to check connections, quota waits, subtasks and cloud compaction. Use More in the image viewer to arrange references. Shift-select objects to align them on the sketch board or resume from a snapshot.
+- Windows Skydive is off by default. Start with a status check. Sending tasks and capturing a window require explicit permission. Live tasks can control the entire desktop and use ChatGPT quota.
+
+[Changelog](CHANGELOG.md#v350-en) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.5.0)
+
 <a id="highlights"></a>
 
 ## Highlights
@@ -68,7 +76,7 @@ See the [official DSH run guide](https://github.com/deepseek-ai/deepseek-harness
 2. Paste this package name, with its version, into the **Package name or address** field:
 
    ```text
-   dsh-codex-subscription@3.4.0
+   dsh-codex-subscription@3.5.0
    ```
 
 3. Click **Install** and wait for completion. Follow the page instructions; save your work before restarting if requested.
@@ -85,7 +93,7 @@ Why the version is included: DSH's plugin page only installs versions that are a
 <summary>Terminal installation (with an existing dsh command)</summary>
 
 ```sh
-dsh plugin --profile web add dsh-codex-subscription@3.4.0
+dsh plugin --profile web add dsh-codex-subscription@3.5.0
 ```
 
 Follow the restart instructions, then sign in under **Settings → Codex**. Both the Plugins page and the terminal use DSH's installation management.
@@ -98,7 +106,7 @@ Follow the restart instructions, then sign in under **Settings → Codex**. Both
 After signing in and selecting a Codex model in Web, install the same plugin in the Headless profile:
 
 ```sh
-dsh plugin --profile headless add dsh-codex-subscription@3.4.0
+dsh plugin --profile headless add dsh-codex-subscription@3.5.0
 dsh --profile headless "Reply with only the word: ok"
 ```
 
@@ -135,7 +143,7 @@ After signing in, set the default model and reasoning effort under **Settings �
 | --- | --- |
 | **Start** | Sign-in and accounts, a switch for every feature, subscription quota, quota display and alerts |
 | **Models** | Default model, default reasoning effort and model list, answer style, custom instructions and reasoning summary; the folded Advanced group has context length, retry, connection mode, cloud compaction and the review model |
-| **Web & tools** | The master switch for other models, search source, ordered webpage reading, ChatGPT connectors, Skydive on Mac, official Codex subtasks |
+| **Web & tools** | The master switch for other models, search source, ordered webpage reading, ChatGPT connectors, Skydive on Mac and Windows, official Codex subtasks |
 | **Create** | Image generation, editing, @image in the composer, image viewer, sketch board and agent drawing |
 | **Phone & more** | Phone remote control, experimental voice calls, local cache, support diagnostics |
 
@@ -308,6 +316,7 @@ Use phone control to reach a running DSH from the ChatGPT mobile app. Use a voic
 | **Phone remote control** | Drive the DSH on your computer from the Codex section of the ChatGPT mobile app: start, continue and archive conversations, switch model and permissions, answer approvals and questions; DeepSeek and any other DSH model work | Beta; off by default; Settings → Codex → Phone & more → Phone remote control, pair by QR or manual code |
 | **Voice conversation (Beta)** | Start a spoken conversation from the composer with barge-in and natural spoken hang-up; supports direct native Linux desktop calls via GStreamer WebRTC or browser handoff when WebRTC is unavailable. | Off by default under Phone & more. Grant microphone access when prompted. |
 | **Skydive on Mac (Beta)** | Drive Skydive in ChatGPT for Mac on the host Mac through a bundled locally compiled Swift helper (verifying OpenAI Team ID `2DC432GLL2`), returning OCR text or bounded window PNGs with automatic Stop propagation on cancel/timeout. | macOS 26+ only (requires Xcode Command Line Tools and an open ChatGPT Skydive instance); off by default under Web & tools, requiring one-time DSH approval per task. |
+| **Windows Skydive (Beta)** | Locally compiled .NET helper checks app identity and an empty foreground composer. Returns accessible text or a single target window PNG. | Off by default. Focus Skydive within 12 s of each approval. Tasks can control the desktop and use ChatGPT quota. Verify uncertain results manually. |
 | **Codex independent subtasks** | Use your subscription for Codex subtasks, and choose their model and reasoning level. | Install Codex Subagent in DSH Plugins. Under Web & tools → Independent subtasks, prepare the CLI if prompted and select Codex (subscription). |
 | **Cloud context compaction** | Continue long conversations using Codex compaction while retaining DSH history and native compaction | Beta / experimental; off by default, enabled requests use SSE |
 | **WebSocket transport** | Experimentally reuse connections and context transfers, with SSE fallback on connection failure | SSE by default. Requests above the server’s advertised WebSocket limit switch to SSE before sending. |
@@ -344,7 +353,7 @@ Find this plugin on the DSH **Plugins** page and use its update or uninstall act
 <summary>Terminal commands</summary>
 
 ```sh
-dsh plugin --profile web update dsh-codex-subscription@3.4.0
+dsh plugin --profile web update dsh-codex-subscription@3.5.0
 ```
 
 Run only when you want to uninstall:

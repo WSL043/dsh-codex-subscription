@@ -7,6 +7,7 @@ import {
   IconCheckOutline16, IconChevronLeftOutline14, IconChevronRightOutline14, IconCloseOutline16,
   IconCopyOutline16, IconDownloadOutline16, IconEditOutline16,
 } from './client-primitives.jsx'
+import { ReferenceQueue } from './client-reference-queue.jsx'
 import { SUBSCRIPTION_IMAGE_VIEWER_CSS } from './subscription-image-viewer-styles.js'
 import { useImageTransform } from './subscription-image-transform.js'
 import { paintEraseMask, paintEraseStrokes } from './image-official-tools.js'
@@ -164,6 +165,7 @@ export function SubscriptionImageViewerOverlay({ service, t }) {
   draftRef.current = draft
   const [focusNote, setFocusNote] = useState()
   const [copied, setCopied] = useState(false)
+  const [ordering, setOrdering] = useState()
   const [erasing, setErasing] = useState()
   const [strokes, setStrokes] = useState([])
   const [brush, setBrush] = useState(0.05)
@@ -424,7 +426,8 @@ export function SubscriptionImageViewerOverlay({ service, t }) {
   const secondaryActions = actions.filter(action => action.kind === 'tool' || action.kind === 'mask' || action.kind === 'choice' || action.id === 'sketch')
   const primaryActions = actions.filter(action => !secondaryActions.includes(action))
   const hasNotes = Boolean(draft?.note.trim()) || annotations.some(annotation => annotation.note.trim() !== '')
-  const showMore = (compact && imageSource.usable) || secondaryActions.length > 0 || hasNotes
+  const referenceAction = !erasing && !draft && !annotations.length && actions.find(a=>a.references)
+  const showMore = !!referenceAction || (compact && imageSource.usable) || secondaryActions.length > 0 || hasNotes
   const renderAction = (action, inMenu = false, closeMenu) => <ViewerAction action={action} finishDraft={finishDraft} item={resolvedItem} service={service} revision={request.revision} onStartMask={action => { closeMenu?.(); startMask(action) }} inMenu={inMenu} key={`${request.revision}:${index}:${action.id}`} />
   const zoomLabel = t(transform.zoom === 1 ? 'imageActual' : 'imageFit')
   const zoomControl = closeMenu => <button type="button" role={closeMenu ? 'menuitem' : undefined} className="dcsiv-button dcsiv-zoom" title={zoomLabel} aria-label={zoomLabel} aria-description={t('imageZoomHint')} onClick={() => { closeMenu?.(); if (transform.zoom === 1) actual(); else fit() }}>{Math.round(transform.zoom * pixelScale * 100)}%{closeMenu ? <span>{zoomLabel}</span> : null}</button>
@@ -451,6 +454,8 @@ export function SubscriptionImageViewerOverlay({ service, t }) {
     }
   }
   return <dialog ref={rootRef} className="dcsiv-root" role="dialog" aria-modal="true" aria-label={t('imagePreview')} onKeyDown={onKeyDown} onCancel={dismiss}>
+    {referenceAction && ordering === item && <ReferenceQueue item={resolvedItem} action={referenceAction} service={service}
+      revision={request.revision} t={t} close={()=>setOrdering(undefined)} />}
     <div className="dcsiv-title dcsiv-sr-only"><strong>{item.name}</strong>{meta !== '' ? <small>{meta}</small> : null}</div>
     <header className="dcsiv-topbar" role="toolbar" aria-label={t('imagePreview')}>
       <div className="dcsiv-actions">
@@ -465,9 +470,26 @@ export function SubscriptionImageViewerOverlay({ service, t }) {
           : <ViewerDownload key={item.id} download={item.download} item={resolvedItem} t={t} />}
         {imageSource.usable && (request.annotations || actions.length > 0) ? <span className="dcsiv-divider" aria-hidden="true" /> : null}
         {request.annotations && imageSource.usable ? <button type="button" className="dcsiv-button dcsiv-icon-button" data-active={annotating} title={annotating ? t('imageAnnotateCancel') : t('imageAnnotate')} aria-label={annotating ? t('imageAnnotateCancel') : t('imageAnnotate')} aria-description={t('imageAnnotateHint')} aria-pressed={annotating} onClick={() => { resetGesture(); finishDraft(); setSelected(undefined); setAnnotating(value => !value) }}><ToolIcon id="annotate" /></button> : null}
+        {request.annotations && imageSource.usable && !erasing && annotations.length > 0
+          ? <ViewerMenu key={item.id + '-notes'} label={t('imageAnnotations')} icon={<strong>#{annotations.length}</strong>}>
+            {close => annotations.map((note, order) => <button key={note.id} type="button" role="menuitem"
+              className="dcsiv-note-link" data-active={selected === note.id} title={note.note}
+              onClick={() => {
+                close()
+                finishDraft()
+                fit()
+                setSelected(note.id)
+                setFocusNote(note.id)
+              }}>
+              <strong>#{order+1}</strong>
+              <span>{note.note || t('imageAnnotationPlaceholder')}</span>
+              <small>{Math.round(note.x*100)}%, {Math.round(note.y*100)}%</small>
+            </button>)}
+          </ViewerMenu> : null}
         {primaryActions.map(action => renderAction(action))}
         {showMore ? <ViewerMenu key={`${request.revision}:${index}:more`} label={t('imageMore')} icon={<EllipsisHorizontalIcon className="dcsiv-tool-icon" aria-hidden="true" />}>{close => <>
           {compact && imageSource.usable ? zoomControl(close) : null}
+          {referenceAction && <button type="button" role="menuitem" onClick={()=>{ close();setOrdering(item) }}>{t('referenceOrder')}</button>}
           {secondaryActions.map(action => renderAction(action, true, close))}
           {hasNotes ? <button type="button" role="menuitem" onClick={() => { void copyNotes() }}><IconCopyOutline16 />{t(copied ? 'imageCopied' : 'imageCopyNotes')}</button> : null}
         </>}</ViewerMenu> : null}
@@ -483,9 +505,30 @@ export function SubscriptionImageViewerOverlay({ service, t }) {
           {erasing ? <canvas ref={maskRef} className="dcsiv-mask" width={imageRef.current?.naturalWidth || 1} height={imageRef.current?.naturalHeight || 1} aria-label={t('imageEraseHint')} {...maskHandlers} /> : null}
         </div>
         {(draft ? [...annotations, draft] : annotations).map((annotation, position) => <div className="dcsiv-annotation" style={annotationPosition(annotation)} key={annotation.id}>
-          <button type="button" className="dcsiv-pin" data-active={draft === annotation || selected === annotation.id} aria-label={fill(t('imageAnnotation'), { value: position + 1 })} onClick={() => { if (draft === annotation) { setFocusNote(annotation.id); return } const opening = selected !== annotation.id; finishDraft(); setSelected(opening ? annotation.id : undefined); if (opening) setFocusNote(annotation.id) }}>{position + 1}</button>
+          <button type="button" className="dcsiv-pin" title={t('moveMarker')} aria-description={t('moveMarker')} aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Alt+ArrowUp Alt+ArrowDown"
+            onKeyDown={event => {
+              if (event.nativeEvent.isComposing || !['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)) return
+              consumeKey(event)
+              const dx = Number(event.key === 'ArrowRight') - Number(event.key === 'ArrowLeft')
+              const dy = Number(event.key === 'ArrowDown') - Number(event.key === 'ArrowUp')
+              if (event.altKey) {
+                if (draft === annotation || !dy || !annotations[position+dy]) return
+                setAnnotations(current => {
+                  const next = current.slice()
+                  next.splice(position+dy, 0, ...next.splice(position,1))
+                  return next
+                })
+                return
+              }
+              const image = imageRef.current
+              const step = event.shiftKey ? 10 : 1
+              const moved = { ...annotation, x: clamp(annotation.x + dx * step/(image?.naturalWidth || 1000), 0, 1),
+                y: clamp(annotation.y + dy * step/(image?.naturalHeight || 1000), 0, 1) }
+              if (draft === annotation) { draftRef.current = moved; setDraft(moved) }
+              else { setSelected(annotation.id); setAnnotations(current => current.map(a => a.id === annotation.id ? moved : a)) }
+            }} data-active={draft === annotation || selected === annotation.id} aria-label={fill(t('imageAnnotation'), { value: position + 1 })} onClick={() => { if (draft === annotation) { setFocusNote(annotation.id); return } const opening = selected !== annotation.id; finishDraft(); setSelected(opening ? annotation.id : undefined); if (opening) setFocusNote(annotation.id) }}>{position + 1}</button>
           {draft === annotation || selected === annotation.id ? <div className="dcsiv-inline-note" data-note-id={annotation.id} data-draft={draft === annotation} onClick={event => event.stopPropagation()}>
-            <span className="dcsiv-inline-index">{position + 1}</span>
+            <span className="dcsiv-inline-index" title={Math.round(annotation.x * 100) + '%, ' + Math.round(annotation.y * 100) + '%'}>{position + 1}</span>
             <textarea value={annotation.note} rows={1} aria-label={fill(t('imageAnnotation'), { value: position + 1 })} placeholder={t('imageAnnotationPlaceholder')} onChange={event => {
               const note = event.target.value
               if (draft === annotation) setDraft({ ...draft, note })

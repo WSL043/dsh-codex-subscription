@@ -35,6 +35,34 @@ async function restoreAnchor(session, turn, interval, signal) {
 export function createPersistentPreset({ catalog, resolveAgent, now = Date.now }) {
   const scope = new AsyncLocalStorage()
   let installed = false, turns = new WeakMap()
+  const sleeping = new Map()
+  let sequence = 0
+  const monitor = {
+    begin(agent, seconds, wake) {
+      const id = agent.session?.id ?? agent.id
+      if (!id) return
+      const turn = turns.get(agent.session)
+      const start = Date.now()
+      const entry = { waitId: ++sequence, wake, start, deadline: start + seconds * 1000, elapsed: turn?.waited ?? 0 }
+      sleeping.set(id, entry)
+      return () => {
+        if (sleeping.get(id) === entry) sleeping.delete(id)
+        if (turn) turn.waited = entry.elapsed + Math.max(0, Date.now() - start)
+      }
+    },
+    read(id, wake, waitId) {
+      const entry = sleeping.get(id)
+      if (!entry) return null
+      if (wake) {
+        if (entry.waitId !== waitId) return false
+        sleeping.delete(id)
+        entry.wake()
+        return true
+      }
+      const { start, deadline, elapsed } = entry
+      return { start, deadline, elapsed, waitId: entry.waitId }
+    },
+  }
   const metadata = model => installed ? catalog.metadata(model)?.persistent : undefined
   const active = (agent, executing) => {
     if (!installed || !root(agent)) return false
@@ -95,6 +123,8 @@ export function createPersistentPreset({ catalog, resolveAgent, now = Date.now }
   }
   return {
     prepareRequest,
+    monitor,
+    supported: id => !!metadata(id),
     install(ctx) {
       const prompt = ctx.get?.('systemPrompt')
       if (typeof prompt?.context !== 'function' || typeof prompt.refreshContext !== 'function') return () => {}
@@ -104,9 +134,10 @@ export function createPersistentPreset({ catalog, resolveAgent, now = Date.now }
         if (event.type === 'turn/end') turns.delete(session)
       })
       installed = true
-      const disposeSleep = installPersistentSleep(ctx, active)
+      const disposeSleep = installPersistentSleep(ctx, active, monitor)
       return () => {
         installed = false; turns = new WeakMap()
+        sleeping.clear()
         disposeSleep(); disposeEvents(); disposePrompt()
       }
     },

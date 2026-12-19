@@ -1,8 +1,14 @@
 export const objectId = (stroke, index) => stroke.id ?? `legacy-${index}`
 export const identifyObjects = doc => ({...doc,layers:doc.layers.map(layer=>({...layer,strokes:layer.strokes.map((s,i)=>s.id?s:{...s,id:objectId(s,i)})}))})
 export function objectBounds(stroke) {
-  const xs=stroke.points.map(p=>p.x),ys=stroke.points.map(p=>p.y)
-  return {x:Math.min(...xs),y:Math.min(...ys),width:Math.max(...xs)-Math.min(...xs),height:Math.max(...ys)-Math.min(...ys)}
+  let x = Infinity, y = Infinity, right = -Infinity, bottom = -Infinity
+  for (const point of stroke.points) {
+    x = Math.min(x, point.x)
+    y = Math.min(y, point.y)
+    right = Math.max(right, point.x)
+    bottom = Math.max(bottom, point.y)
+  }
+  return { x, y, width: right - x, height: bottom - y }
 }
 export function transformObject(stroke, {dx=0,dy=0,scaleX=1,scaleY=1}) {
   if(![dx,dy,scaleX,scaleY].every(Number.isFinite)||scaleX<=0||scaleY<=0)throw Error('Invalid object transform')
@@ -15,4 +21,19 @@ export function transformObject(stroke, {dx=0,dy=0,scaleX=1,scaleY=1}) {
 }
 export function sketchObjectSummary(doc) {
   return doc.layers.flatMap(layer=>layer.strokes.map((stroke,i)=>({layer:layer.id,id:objectId(stroke,i),shape:stroke.shape,color:stroke.color,bounds:objectBounds(stroke),...(stroke.text?{text:stroke.text}:{})})))
+}
+
+// Alignment uses the outer bounds of the whole selection. All edits are
+// returned as one command batch so one undo restores the original objects.
+export function alignmentCommands(layer, strokes, axis, anchor) {
+  if (!['x','y'].includes(axis) || ![0,0.5,1].includes(anchor) || strokes.length < 2) return []
+  const size = axis === 'x' ? 'width' : 'height'
+  const boxes = strokes.map(objectBounds)
+  const min = Math.min(...boxes.map(b=>b[axis]))
+  const max = Math.max(...boxes.map(b=>b[axis]+b[size]))
+  return strokes.map((stroke,index) => {
+    const b = boxes[index]
+    const delta = min + anchor * (max-min-b[size]) - b[axis]
+    return {op:'object', layer, id:stroke.id, action:'update', transform:{[axis === 'x' ? 'dx':'dy']: delta}}
+  })
 }

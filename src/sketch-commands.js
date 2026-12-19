@@ -35,65 +35,72 @@ export function applySketchCommands(source, commands, report) {
   let doc = identifyObjects(source)
   commands = expandSvgCommands(commands, doc, report)
   const strokesInOrder = []
-  for (let command of commands) {
-    if (!command || typeof command !== 'object') throw Error('Invalid command')
-    if (command.op === 'stroke') command = expandSketchPreset(command)
-    if (command.op === 'resize') { doc = resizeSketch(doc, command.ratio); continue }
-    if (command.op === 'layer') {
-      if (!['add','select','rename','visible','duplicate','up','down','delete','clear','blend'].includes(command.action)) throw Error('Unknown layer action')
-      if(command.action==='add') {
-        const id=command.id??doc.nextId,after=command.after??doc.active
-        if(!Number.isSafeInteger(id)||id<1||id===Number.MAX_SAFE_INTEGER||doc.layers.some(l=>l.id===id))throw Error('New layer id must be a unique positive integer; omit id to allocate automatically')
-        const next=changeSketchLayer(doc,'add',after)
-        if(next===doc)throw Error(doc.layers.length>=8?'Cannot add layer: the board already has 8 layers, the most it holds. Draw on an existing layer, or delete or merge one first.':'Cannot add layer: after must be the id of an existing layer')
-        doc={...next,active:id,nextId:Math.max(next.nextId,id+1),layers:next.layers.map(l=>l.id===next.active?{...l,id,name:String(command.value??'').trim().slice(0,40)}:l)}
-        continue
+  let index = -1
+  try {
+    for (let command of commands) {
+      index++
+      if (!command || typeof command !== 'object') throw Error('Invalid command')
+      if (command.op === 'stroke') command = expandSketchPreset(command)
+      if (command.op === 'resize') { doc = resizeSketch(doc, command.ratio); continue }
+      if (command.op === 'layer') {
+        if (!['add','select','rename','visible','duplicate','up','down','delete','clear','blend'].includes(command.action)) throw Error('Unknown layer action')
+        if(command.action==='add') {
+          const id=command.id??doc.nextId,after=command.after??doc.active
+          if(!Number.isSafeInteger(id)||id<1||id===Number.MAX_SAFE_INTEGER||doc.layers.some(l=>l.id===id))throw Error('New layer id must be a unique positive integer; omit id to allocate automatically')
+          const next=changeSketchLayer(doc,'add',after)
+          if(next===doc)throw Error(doc.layers.length>=8?'Cannot add layer: the board already has 8 layers, the most it holds. Draw on an existing layer, or delete or merge one first.':'Cannot add layer: after must be the id of an existing layer')
+          doc={...next,active:id,nextId:Math.max(next.nextId,id+1),layers:next.layers.map(l=>l.id===next.active?{...l,id,name:String(command.value??'').trim().slice(0,40)}:l)}
+          continue
+        }
+        const next = changeSketchLayer(doc, command.action, command.id ?? doc.active, command.value)
+        if (next === doc) throw Error('Layer action unavailable; inspect the document first')
+        doc = next; continue
       }
-      const next = changeSketchLayer(doc, command.action, command.id ?? doc.active, command.value)
-      if (next === doc) throw Error('Layer action unavailable; inspect the document first')
-      doc = next; continue
+      if (command.op === 'object') {
+        const layer=doc.layers.find(l=>l.id===(command.layer??doc.active)), index=layer?.strokes.findIndex(s=>s.id===command.id)
+        if(!layer?.visible || index<0 || index===undefined)throw Error('Object missing or hidden; inspect again')
+        const strokes=layer.strokes.slice(), original=strokes[index]
+        if(command.action==='delete')strokes.splice(index,1)
+        else if(command.action==='duplicate'){strokes.splice(index+1,0,{...original,id:randomUuid(),points:original.points.map(p=>({...p}))})}
+        else if(command.action==='update'){
+          const patch=command.patch??{}
+          if(Object.keys(patch).some(k=>!['color','width','opacity','fill','text','points','gradient','blur','blend','clip'].includes(k)))throw Error('Unsupported object property')
+          const changed=command.transform?transformObject({...original,...patch},command.transform):{...original,...patch}
+          const validated=applySketchCommands({...doc,layers:[{...layer,strokes:[]}]},[{...changed,op:'stroke',layer:layer.id}])
+          strokes[index]={...validated.layers[0].strokes[0],brush:original.brush??'pen',...(original.pressure!==undefined?{pressure:original.pressure}:{}),...(original.brushVersion===2?{brushVersion:2}:{})}
+          if(patch.gradient===undefined&&original.gradient&&!strokes[index].gradient&&original.fill)strokes[index].gradient=original.gradient
+        }else throw Error('Unknown object action')
+        doc={...doc,layers:doc.layers.map(l=>l===layer?{...l,strokes}:l)};continue
+      }
+      if (command.op !== 'stroke') throw Error('Unknown command')
+      const shape=command.shape==='ellipse'?'circle':command.shape??'pen'
+      const { color, width = shape==='text'?24:2, opacity = 1, fill = false } = command
+      let points=command.points
+      if(command.start!==undefined || command.segments!==undefined) {
+        if(shape!=='bezier'||points!==undefined||!command.start||!Array.isArray(command.segments)||!command.segments.length||command.segments.length>64)throw Error('Bezier requires start and 1–64 segments, without points')
+        points=[command.start,...command.segments.flatMap(s=>[s?.control1,s?.control2,s?.end])]
+      }
+      if (!['pen','line','rectangle','circle','polygon','bezier','arrow','text','eraser'].includes(shape) || !/^#[0-9a-f]{6}$/i.test(color ?? '') ||
+        !finite(width, 1, 256) || !finite(opacity, 0, 1) || typeof fill !== 'boolean' ||
+        !Array.isArray(points) || !points.length || points.length > MAX_STROKE_POINTS ||
+        points.some(p => !p || !finite(p.x,0,1) || !finite(p.y,0,1))) throw Error('Invalid stroke')
+      if ((['line','arrow','text','rectangle','circle'].includes(shape) && points.length !== 2) || (shape === 'polygon' && points.length < 3)) throw Error('Invalid shape points')
+      if (shape==='bezier' && (points.length<4 || points.length>193 || (points.length-1)%3!==0)) throw Error(`commands[${commands.indexOf(command)}]: Bezier has ${points.length} points; expected 4, 7, 10, ... 193 (start + control1/control2/end per segment). No commands in this batch were applied.`)
+      if (fill && !['rectangle','circle','polygon','bezier'].includes(shape)) throw Error('Fill requires a closed shape')
+      const layer = doc.layers.find(layer => layer.id === (command.layer ?? doc.active))
+      if (!layer?.visible) throw Error('Target layer is missing or hidden')
+      if(shape==='text' && (typeof command.text!=='string'||!command.text.trim()||command.text.length>500||points[0].x===points[1].x||points[0].y===points[1].y))throw Error('Text requires 1–500 characters and a non-empty bounding box')
+      const id=command.id??randomUuid()
+      if(typeof id!=='string'||!id.length||id.length>100||layer.strokes.some(s=>s.id===id))throw Error('Invalid or duplicate object id')
+      const gradient=normalizeGradient(command.gradient),blur=normalizeBlur(command.blur),blend=normalizeBlend(command.blend),clip=normalizeClip(command.clip)
+      if(gradient&&!gradientFits(shape,fill))throw Error('A gradient needs fill:true on a rectangle, circle, polygon or bezier shape')
+      const stroke = { id, ...(shape==='text'?{text:command.text}:{}), shape, color, width, opacity, fill, ...(gradient?{gradient}:{}), ...(blur?{blur}:{}), ...(blend?{blend}:{}), ...(clip?{clip}:{}), brush:'pen', points:points.map(p=>({x:p.x,y:p.y})) }
+      strokesInOrder.push({ layer: layer.id, stroke })
+      doc = {...doc,layers:doc.layers.map(item=>item===layer?{...item,strokes:[...item.strokes,stroke]}:item)}
     }
-    if (command.op === 'object') {
-      const layer=doc.layers.find(l=>l.id===(command.layer??doc.active)), index=layer?.strokes.findIndex(s=>s.id===command.id)
-      if(!layer?.visible || index<0 || index===undefined)throw Error('Object missing or hidden; inspect again')
-      const strokes=layer.strokes.slice(), original=strokes[index]
-      if(command.action==='delete')strokes.splice(index,1)
-      else if(command.action==='duplicate'){strokes.splice(index+1,0,{...original,id:randomUuid(),points:original.points.map(p=>({...p}))})}
-      else if(command.action==='update'){
-        const patch=command.patch??{}
-        if(Object.keys(patch).some(k=>!['color','width','opacity','fill','text','points','gradient','blur','blend','clip'].includes(k)))throw Error('Unsupported object property')
-        const changed=command.transform?transformObject({...original,...patch},command.transform):{...original,...patch}
-        const validated=applySketchCommands({...doc,layers:[{...layer,strokes:[]}]},[{...changed,op:'stroke',layer:layer.id}])
-        strokes[index]={...validated.layers[0].strokes[0],brush:original.brush??'pen',...(original.pressure!==undefined?{pressure:original.pressure}:{}),...(original.brushVersion===2?{brushVersion:2}:{})}
-        if(patch.gradient===undefined&&original.gradient&&!strokes[index].gradient&&original.fill)strokes[index].gradient=original.gradient
-      }else throw Error('Unknown object action')
-      doc={...doc,layers:doc.layers.map(l=>l===layer?{...l,strokes}:l)};continue
-    }
-    if (command.op !== 'stroke') throw Error('Unknown command')
-    const shape=command.shape==='ellipse'?'circle':command.shape??'pen'
-    const { color, width = shape==='text'?24:2, opacity = 1, fill = false } = command
-    let points=command.points
-    if(command.start!==undefined || command.segments!==undefined) {
-      if(shape!=='bezier'||points!==undefined||!command.start||!Array.isArray(command.segments)||!command.segments.length||command.segments.length>64)throw Error('Bezier requires start and 1–64 segments, without points')
-      points=[command.start,...command.segments.flatMap(s=>[s?.control1,s?.control2,s?.end])]
-    }
-    if (!['pen','line','rectangle','circle','polygon','bezier','arrow','text','eraser'].includes(shape) || !/^#[0-9a-f]{6}$/i.test(color ?? '') ||
-      !finite(width, 1, 256) || !finite(opacity, 0, 1) || typeof fill !== 'boolean' ||
-      !Array.isArray(points) || !points.length || points.length > MAX_STROKE_POINTS ||
-      points.some(p => !p || !finite(p.x,0,1) || !finite(p.y,0,1))) throw Error('Invalid stroke')
-    if ((['line','arrow','text','rectangle','circle'].includes(shape) && points.length !== 2) || (shape === 'polygon' && points.length < 3)) throw Error('Invalid shape points')
-    if (shape==='bezier' && (points.length<4 || points.length>193 || (points.length-1)%3!==0)) throw Error(`commands[${commands.indexOf(command)}]: Bezier has ${points.length} points; expected 4, 7, 10, ... 193 (start + control1/control2/end per segment). No commands in this batch were applied.`)
-    if (fill && !['rectangle','circle','polygon','bezier'].includes(shape)) throw Error('Fill requires a closed shape')
-    const layer = doc.layers.find(layer => layer.id === (command.layer ?? doc.active))
-    if (!layer?.visible) throw Error('Target layer is missing or hidden')
-    if(shape==='text' && (typeof command.text!=='string'||!command.text.trim()||command.text.length>500||points[0].x===points[1].x||points[0].y===points[1].y))throw Error('Text requires 1–500 characters and a non-empty bounding box')
-    const id=command.id??randomUuid()
-    if(typeof id!=='string'||!id.length||id.length>100||layer.strokes.some(s=>s.id===id))throw Error('Invalid or duplicate object id')
-    const gradient=normalizeGradient(command.gradient),blur=normalizeBlur(command.blur),blend=normalizeBlend(command.blend),clip=normalizeClip(command.clip)
-    if(gradient&&!gradientFits(shape,fill))throw Error('A gradient needs fill:true on a rectangle, circle, polygon or bezier shape')
-    const stroke = { id, ...(shape==='text'?{text:command.text}:{}), shape, color, width, opacity, fill, ...(gradient?{gradient}:{}), ...(blur?{blur}:{}), ...(blend?{blend}:{}), ...(clip?{clip}:{}), brush:'pen', points:points.map(p=>({x:p.x,y:p.y})) }
-    strokesInOrder.push({ layer: layer.id, stroke })
-    doc = {...doc,layers:doc.layers.map(item=>item===layer?{...item,strokes:[...item.strokes,stroke]}:item)}
+  } catch (error) {
+    if (error instanceof Error) error.message += ' (commands[' + index + '])'
+    throw error
   }
   const strokes = strokeCount(doc), points = doc.layers.reduce((n,l)=>n+l.strokes.reduce((m,s)=>m+s.points.length,0),0)
   if (strokes > MAX_SKETCH_STROKES) throw Error(`Sketch would hold ${strokes} strokes; the limit is ${MAX_SKETCH_STROKES}. Merge shapes or drop small details, then send this batch again`)
@@ -126,9 +133,21 @@ export function createSketchCommandSession(adapter) {
       return {x:value.x,y:value.y,width:value.width,height:value.height}
     }
     if (request.action === 'preview') {
+      let previewDoc, projection
+      if (request.commands !== undefined) {
+        if (request.revision !== current.revision) throw stale('Inspect the current revision before previewing a batch')
+        const report = {}
+        try { previewDoc = applySketchCommands(adapter.document(),request.commands,report) }
+        catch (cause) { throw Object.assign(new Error(cause.message,{cause}),{code:'SKETCH_INVALID_BATCH'}) }
+        projection = { layers:previewDoc.layers.length, strokes:strokeCount(previewDoc),
+          points:previewDoc.layers.reduce((sum,l)=>sum+l.strokes.reduce((n,s)=>n+s.points.length,0),0), applied:false }
+      }
       for (const key of ['compare','grid']) if (request[key] !== undefined && typeof request[key] !== 'boolean') throw Error(`${key} must be true or false`)
       if (request.mode !== undefined && !['side','diff'].includes(request.mode)) throw Error('mode must be side or diff')
-      return {...current, png:await adapter.preview({compare:request.compare===true,grid:request.grid===true,...(request.mode?{mode:request.mode}:{}),...(request.box?{box:boxOf(request.box)}:{})}), ...(request.grid?{gridStep:100}:{})}
+      const png = await adapter.preview({compare:request.compare===true,grid:request.grid===true,...(request.mode?{mode:request.mode}:{}),...(request.box?{box:boxOf(request.box)}:{})},previewDoc)
+      const latest = adapter.snapshot()
+      if (!adapter.available() || current.documentId !== latest.documentId || current.revision !== latest.revision) throw stale('Sketch changed while rendering; inspect again')
+      return {...current, ...(projection ? {projection} : {}), png, ...(request.grid?{gridStep:100}:{})}
     }
     if (request.action === 'measure') {
       const grid = (name, fallback) => { const value = request[name] ?? fallback; if (!Number.isInteger(value) || value < 1 || value > 16) throw Error(`${name} must be an integer from 1 to 16`); return value }
@@ -169,6 +188,8 @@ export function createSketchCommandSession(adapter) {
       let next
       try { next=applySketchCommands(before,request.commands,report) }
       catch(cause) { const error=new Error(`${cause.message} Correct the batch and retry with the same runId and revision; nothing was applied.`,{cause});error.code='SKETCH_INVALID_BATCH';throw error }
+      const latest = adapter.snapshot()
+      if (current.documentId !== latest.documentId || current.revision !== latest.revision || adapter.busy()) throw stale('Sketch changed while validating the batch; inspect again')
       adapter.commit(next)
       const previous=new Map(before.layers.flatMap(l=>l.strokes.map(s=>[`${l.id}:${s.id}`,s])))
       changedObjects=next.layers.flatMap(l=>l.strokes.filter(s=>previous.get(`${l.id}:${s.id}`)!==s).map(s=>({layer:l.id,id:s.id})))

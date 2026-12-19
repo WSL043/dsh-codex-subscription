@@ -49,8 +49,8 @@ function Rows({ dimension, rows, total, t }) {
   const top = Math.max(total ?? 0, ...rows.map(row => row.percent))
   return <div className="codexSubscriptionHistoryGroup">
     <h4>{t(`historyBy_${dimension}`)}</h4>
-    {rows.toSorted((a, b) => b.percent - a.percent).map(row => <div className="codexSubscriptionHistoryRow" key={row.key}>
-      <span className="codexSubscriptionHistoryKey">{labelOf(dimension, row.key, t)}</span>
+    {rows.toSorted((a, b) => b.percent - a.percent).map(row => <div className="codexSubscriptionHistoryRow" key={row.folded ? 'folded:' + row.key : 'item:' + row.key}>
+      <span className="codexSubscriptionHistoryKey">{row.folded ? t('historyOther') + ' (' + row.folded + ')' : labelOf(dimension, row.key, t)}</span>
       <progress max={top} value={row.percent} aria-label={`${labelOf(dimension, row.key, t)} ${amount(row.percent)}%`} />
       <strong>{amount(row.percent)}%</strong>
     </div>)}
@@ -83,12 +83,19 @@ export function UsageHistory({ rpc, t, signedIn, resetKey, refreshKey, forceRefr
   if (!signedIn) return null
   const value = state.resetKey === resetKey ? state.value : undefined
   const allPeriods = value?.available === false ? [] : reportedHistoryPeriods(value?.periods)
-  const weeklyPeriods = allPeriods.filter(item => item.windowMinutes === undefined || item.windowMinutes >= 1440)
-  const shortPeriods = allPeriods.filter(item => item.windowMinutes !== undefined && item.windowMinutes < 1440)
-  const hasBothBuckets = weeklyPeriods.length > 0 && shortPeriods.length > 0
-  const periods = hasBothBuckets ? (bucket === 'short' ? shortPeriods : weeklyPeriods) : allPeriods
+  const windows = [...new Set(allPeriods.map(item => item.windowMinutes ?? 10080))].sort((a,b) => b-a)
+  const activeWindow = windows.includes(bucket) ? bucket : windows.includes(10080) ? 10080 : windows[0]
+  const periods = allPeriods.filter(item => (item.windowMinutes ?? 10080) === activeWindow)
   const period = selectHistoryPeriod(periods, selected)
-  if (period === undefined) return null
+  if (period === undefined) {
+    if (!signedIn || value?.available === false || state.status === 'idle') return null
+    return <div className="codexSubscriptionHistory">
+      <strong>{t('historyTitle')}</strong>
+      <p role={state.status === 'error' ? 'alert' : 'status'}>{state.status === 'error' ? accessFailureText(state.message, t)
+        : t(state.status === 'loading' ? 'historyLoading' : 'emptyResults')}</p>
+      <button type="button" disabled={state.status === 'loading'} onClick={() => load(true)}>{t('historyRefresh')}</button>
+    </div>
+  }
   const currentIndex = Math.max(0, periods.indexOf(period))
   const selectedKey = historyPeriodKey(period)
   const present = DIMENSIONS.filter(dimension => period?.breakdowns?.[dimension]?.length > 0)
@@ -99,11 +106,10 @@ export function UsageHistory({ rpc, t, signedIn, resetKey, refreshKey, forceRefr
   return <details className="codexSubscriptionHistory" onToggle={event => { if (!event.currentTarget.open) setMenuOpen(false) }}>
     <summary>{t('historyTitle')}</summary>
     <div className="codexSubscriptionHistoryToolbar">
-      {hasBothBuckets ? <div className="codexSubscriptionQuotaModes codexSubscriptionHistoryBuckets" role="group">
-        <button type="button" className="codexSubscriptionQuotaMode" data-active={bucket !== 'short' || undefined} aria-pressed={bucket !== 'short'}
-          onClick={() => { setBucket('weekly'); setSelected(undefined); setMenuOpen(false) }}>{windowLabel(604_800, t)}</button>
-        <button type="button" className="codexSubscriptionQuotaMode" data-active={bucket === 'short' || undefined} aria-pressed={bucket === 'short'}
-          onClick={() => { setBucket('short'); setSelected(undefined); setMenuOpen(false) }}>{windowLabel((shortPeriods[0]?.windowMinutes ?? 300) * 60, t)}</button>
+      {windows.length > 1 ? <div className="codexSubscriptionQuotaModes codexSubscriptionHistoryBuckets" role="group">
+        {windows.map(minutes => <button key={minutes} type="button" className="codexSubscriptionQuotaMode"
+          data-active={activeWindow === minutes || undefined} aria-pressed={activeWindow === minutes}
+          onClick={() => { setBucket(minutes); setSelected(undefined); setMenuOpen(false) }}>{windowLabel(minutes * 60, t)}</button>)}
       </div> : null}
       <button className="codexSubscriptionHistoryRefresh" type="button" disabled={state.status === 'loading'} onClick={() => load(true)}>{t('historyRefresh')}</button>
     </div>

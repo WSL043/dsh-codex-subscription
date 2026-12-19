@@ -1,3 +1,5 @@
+import { safeReviewRoute } from './review-route.js'
+import { countActivity } from './activity-summary.js'
 // Keep every dependency on pi-ai's Codex-specific public surface in one place.
 // Supported peer cohorts are audited here so upstream updates do not silently
 // change authentication, replay or cache semantics.
@@ -160,11 +162,12 @@ export function openaiCodexSubscriptionProvider({
   runNetwork = (_area, operation) => operation(),
   runOAuthRefresh = operation => operation(),
   beginModelAttempt = createModelAttempt,
+  tasks,
   onRequestAccount,
   providerFactory = createOpenAICodexProvider,
 } = {}) {
   const provider = providerFactory()
-  const streamHealth = createModelStreamHealth({ log: (level, message) => diagnosticLog.log(level, 'model-stream', message) })
+  const streamHealth = createModelStreamHealth({ tasks, log: (level, message) => diagnosticLog.log(level, 'model-stream', message) })
   const retryBridge = createModelRetryBridge()
   const requestToken = Object.freeze({
     name: 'DSH-managed Codex OAuth request token',
@@ -193,8 +196,9 @@ export function openaiCodexSubscriptionProvider({
       : speedMode === SPEED_MODE_FAST
         ? FAST_SERVICE_TIER
         : undefined
-    const inputImageDetail = effectiveInputImageDetail(resolveInputImageDetail(), metadata)
-    const reasoningSummary = normalizeReasoningSummary(resolveReasoningSummary())
+    const requestedDetail = resolveInputImageDetail()
+    const inputImageDetail = effectiveInputImageDetail(requestedDetail, metadata)
+    const reasoningSummary = normalizeReasoningSummary(preferences?.reasoningSummary ?? resolveReasoningSummary())
     // The ChatGPT Codex backend rejects `temperature` (DSH's auto-review sets it).
     const { temperature: _temperature, onPayload, ...rest } = options
     return {
@@ -204,6 +208,7 @@ export function openaiCodexSubscriptionProvider({
       ...(serviceTier === undefined ? {} : { serviceTier }),
       async onPayload(payload, requestModel, requestSignal) {
         const withAudio = await withNativeAudioAttachments(payload, {
+          reportAudio: stats => tasks?.audio(options.sessionId,stats),
           metadata,
           sessionMessages: typeof options.sessionId === 'string' ? resolveSessionMessages(options.sessionId) : undefined,
           attachments: resolveAttachments(),
@@ -217,6 +222,10 @@ export function openaiCodexSubscriptionProvider({
         }
         const managed = compaction?.preparePayload(preferred, model?.contextWindow, options.maxTokens) ?? preferred
         const next = await onPayload?.(managed, requestModel)
+        if (managed?.input?.some?.(item => Array.isArray(item?.content) && item.content.some(part => part?.type === 'input_image'))) {
+          countActivity(({low:'imageLow',high:'imageHigh',original:'imageOriginal'})[inputImageDetail] ?? 'imageAuto')
+          if (requestedDetail && requestedDetail !== inputImageDetail) countActivity('imageFallback')
+        }
         const detailed = inputImageDetail === 'auto'
           ? next ?? managed
           : withInputImageDetail(next ?? managed, inputImageDetail)
@@ -246,6 +255,7 @@ export function openaiCodexSubscriptionProvider({
     // runtimes distinguish an omitted field from an explicitly invalid one.
     return window === undefined ? model : { ...model, contextWindow: effectiveContextWindow(window, modelMetadata(model)?.effectiveContextWindowPercent) }
   })
+  let lastReviewRoute
   const review = { requests: 0, routed: 0, sessionModel: 0, retries: 0 }
   // pi-ai turns an exception raised while it builds or sends a request into an
   // error event that carries only the message. Keep how many requests failed and
@@ -349,7 +359,7 @@ export function openaiCodexSubscriptionProvider({
       if (status === 'ok' && transport.websocketFailure) {
         diagnosticLog.warn('model-stream', `WebSocket fallback recovered: failure=${transport.websocketFailure} phase=${transport.websocketFailurePhase ?? 'unknown'}${transport.websocketHttpStatus ? ` http=${transport.websocketHttpStatus}` : ''}${transport.websocketCloseCode ? ` close=${transport.websocketCloseCode}` : ''}`)
       }
-      health?.finish(status === 'ok' ? 'completed' : status === 'abandoned' ? 'cancelled' : status, healthError)
+      health?.finish(status === 'ok' ? 'completed' : status === 'abandoned' ? 'cancelled' : status, healthError, transport)
       if (status === 'failed') {
         if (isContextOverflow({ stopReason: 'error', errorMessage: healthError?.errorMessage ?? error?.message ?? '' })) {
           attempt.configure({ failure: 'context-overflow' })
@@ -373,7 +383,7 @@ export function openaiCodexSubscriptionProvider({
       attempt.configure({ preference: request.diagnostic?.preference ?? request.options?.transport ?? 'auto', requestedTransport: next.transport ?? 'auto', model: source?.model?.id,
         selectionReason: request.diagnostic?.selectionReason })
       effectiveSource = { ...source, options: next }
-      health = streamHealth.begin({ sessionId: direct ? undefined : options?.sessionId, configured: request.diagnostic?.preference ?? request.options?.transport, selected: next.transport })
+      health = streamHealth.begin({ reason: request.diagnostic?.selectionReason, sessionId: direct ? undefined : options?.sessionId, configured: request.diagnostic?.preference ?? request.options?.transport, selected: next.transport })
       const scopedNetwork = direct ? request.network : overrides ?? request.network
       stage = 'request'
       return { next, network: {
@@ -462,6 +472,10 @@ export function openaiCodexSubscriptionProvider({
     const context = understandsSystemMessages(runtimeVersions().piAi) ? transcript : hoistLeadingSystem(transcript)
     const reviewRequest = isDshAutoReview(context)
     const route = reviewRoute(model, context)
+    if (reviewRequest) lastReviewRoute = safeReviewRoute({
+      original:model?.id, target:route?.id ?? model?.id,
+      mode:route ? 'official' : resolveReviewModel() === REVIEW_MODEL_OFFICIAL ? 'fallback' : 'session',
+    })
     // Older DSH/pi-ai combinations drop the auxiliary purpose before dispatching the provider.
     const purpose = options?.purpose ?? retryBridge.currentPurpose()
     const instructions = !reviewRequest && purpose === undefined ? resolveCustomInstructions()?.trim() : ''
@@ -486,6 +500,7 @@ export function openaiCodexSubscriptionProvider({
     getModels,
     stream: (model, context, options) => routed('stream', model, context, options),
     streamSimple: (model, context, options) => routed('streamSimple', model, context, options),
+    reviewRouting: () => safeReviewRoute(lastReviewRoute),
     reviewCounters: () => ({ ...review }),
     streamFailure: () => ({ ...streamFailure }),
     streamHealth: streamHealth.snapshot,

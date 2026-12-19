@@ -35,6 +35,7 @@ test('agent and settings UI share response preferences, and only an approved saf
     { outputVerbosity: 'low', reasoningSummary: 'concise', writable: true })
   assert.deepEqual(writes, [{ outputVerbosity: 'low' }, { reasoningSummary: 'concise' }])
   assert.equal(approvals[1].callId, exec.callId)
+  assert.match(approvals[1].reason, /reasoningSummary · auto → concise/)
   assert.equal((await handler('preferences/status', {}, exec.signal)).value.reasoningSummary, 'concise')
 })
 

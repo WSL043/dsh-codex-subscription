@@ -60,6 +60,7 @@ export function FetchOrderPreference({ preference, t, webSettingsContext }) {
   const writable = snapshot.status === 'ready' && snapshot.writable === true && !snapshot.fetchOrderNeedsReload && snapshot.fetchOrderAvailable === true && !snapshot.saving
   const rows = order.length ? [...order] : catalog.size ? [undefined] : []
   if (order.length && fetchOrderOptions(order, order.length, providerIds).some(id => id !== FETCH_STOP)) rows.push(FETCH_STOP)
+  const repaired = order.filter(id => id === FETCH_STOP || catalog.get(id)?.available)
   const title = id => id === 'codex-subscription-fetch' ? 'Codex'
     : catalog.get(id)?.title && catalog.get(id).title !== id ? catalog.get(id).title : webProviderTitle(id, t)
   const describe = (id, index) => {
@@ -95,6 +96,10 @@ export function FetchOrderPreference({ preference, t, webSettingsContext }) {
   return <div className="codexSubscriptionSearch" aria-busy={snapshot.saving || undefined} data-saving={snapshot.saving || undefined}>
     <SettingsLabel as="h3" className="" description={t('fetchOrderEditHint')}>{t('fetchTitle')}</SettingsLabel>
     <Hint>{t('fetchOrderHint')}</Hint>
+    {order.length > 0 && <output className="codexInlineStats">{order.map(id => title(id)).join(' → ')}
+      {repaired.length > 0 && repaired.length < order.length && <Button type="button" variant="outline" disabled={!writable}
+        onClick={() => void preference.set({ [FETCH_ORDER_FIELD]:repaired })}>{t('repairOrder')}</Button>}
+    </output>}
     {snapshot.status !== 'ready' ? <Hint>{t(snapshot.status === 'unavailable' ? 'fetchOrderLoadFailed' : 'fetchOrderLoading')}</Hint> : !snapshot.fetchOrderAvailable ? <Hint>{t('fetchOrderUnsupported')}</Hint> : null}
     {snapshot.status === 'ready' && !catalog.size ? <Hint>{t('fetchOrderEmpty')}</Hint> : null}
     {snapshot.status === 'ready' && !snapshot.writable && !snapshot.fetchOrderNeedsReload ? <Hint>{t('settingsReadonly')}</Hint> : null}

@@ -132,6 +132,18 @@ This optional first-party bridge uses [Skydive in ChatGPT for Mac](https://help.
 
 Check the actual result: OCR can be wrong and a screenshot may show another window of the app. Cancelling the DSH call, disabling the switch, timing out, or calling `chatgpt_skydive` with `action: "stop"` automatically asks Skydive to stop via its Session menu, and you can always click **Stop** directly in Skydive. Inspect the desktop before trying again.
 
+### Skydive on Windows (Beta)
+
+1. Open Skydive in ChatGPT on the Windows computer running DSH and complete desktop setup. The plugin compiles its bundled helper with local .NET tools. Enable Skydive under **Settings → Codex → Web & tools** and start in status-only mode to check the app and window.
+2. Choose text tasks or window capture only when needed. Review each request. Within 12 seconds of approval, bring the empty Skydive input to the foreground. Capture requires a single matching window. This limits the screenshot area only. The task can operate the entire desktop and consume the desktop ChatGPT account’s quota.
+3. Text replies depend on Windows accessibility information. When delivery is unclear, check Skydive before retrying. If cancellation is unconfirmed, stop the task manually on the desktop. Turning off the switch resets access to status-only for the next use.
+
+### Working with v3.5.0
+
+- Under **Models**, set a default reasoning level separately from the choices visible in the composer. Open the activity panel for subtask status, quota waits and interruptions. If output already arrived, check completed actions before retrying.
+- In the image viewer, open **More** and choose the reference order. The base stays first. Drag the other images or use the arrow buttons. Add the batch to the composer and review the instructions before sending. Resolve existing attachments or mentions first.
+- [All changes and fixes](../CHANGELOG.md#v350-en)
+
 ### Usage overview
 
 Under the quota card, "Usage overview" shows the official usage statistics: lifetime tokens, busiest day, current and longest streak, conversations, most used reasoning level, fast mode share, longest turn, and a half-year heatmap of daily token use (darker is busier, hover for the day's number). Only the numbers are read, never the profile picture or user name; it loads when expanded and is cached for 30 minutes.

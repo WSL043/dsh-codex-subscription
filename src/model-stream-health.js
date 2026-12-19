@@ -6,17 +6,18 @@ const failureCode = error => {
 }
 
 /** Bounded request-level facts; no prompts, response bodies, credentials or public session ids. */
-export function createModelStreamHealth({ now = Date.now, log = () => {} } = {}) {
+export function createModelStreamHealth({ tasks, now = Date.now, log = () => {} } = {}) {
   const recent = [], streaks = new Map()
   return {
     snapshot: () => recent.map(value => ({ ...value })),
-    begin({ sessionId, configured, selected }) {
+    begin({ sessionId, configured, selected, reason }) {
+      const monitor = tasks?.stream(sessionId, reason)
       const start = now(), configuredTransport = transportOf(configured), selectedTransport = transportOf(selected)
       let done = false, providerEvents = false, lastEvent, firstEvent, count = 0, output = false, httpStatus
       let effectiveTransport = 'unknown'
-      const event = () => { const at = now(); firstEvent ??= at; lastEvent = at; count++ }
+      const event = () => { monitor?.event(); const at = now(); firstEvent ??= at; lastEvent = at; count++ }
       return {
-        response(info) { effectiveTransport = 'sse'; if (Number.isInteger(info?.status)) httpStatus = info.status },
+        response(info) { monitor?.headers(); effectiveTransport = 'sse'; if (Number.isInteger(info?.status)) httpStatus = info.status },
         providerEvent() { providerEvents = true; event(); if (effectiveTransport === 'unknown' && selectedTransport === 'websocket') effectiveTransport = 'websocket' },
         observe(value) {
           if (value?.type?.endsWith('_delta')) output = true
@@ -25,9 +26,10 @@ export function createModelStreamHealth({ now = Date.now, log = () => {} } = {})
             if (effectiveTransport === 'unknown' && selectedTransport === 'websocket') effectiveTransport = 'websocket'
           }
         },
-        finish(status, error) {
+        finish(status, error, transport) {
           if (done) return
           done = true
+        monitor?.finish(status, output, transport)
           const end = now(), code = status === 'failed' ? failureCode(error) : undefined
           const previous = typeof sessionId === 'string' ? streaks.get(sessionId) : undefined
           const signature = `${effectiveTransport}:${code}`

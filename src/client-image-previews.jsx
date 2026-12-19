@@ -1,3 +1,4 @@
+import { MediaIntake } from './client-media-intake.jsx'
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
 import { useImageSource } from './use-image-source.js'
 import { buildImageEditDraft } from './image-edit.js'
@@ -13,7 +14,10 @@ function openPreview(props, item, opener, sourceInDraft = false, group = [item])
     return { ...item, actions: settings.imageEditing && !isGif ? [{
       id: 'edit', label: t('imageEdit'), pendingLabel: t('imageEditPreparing'),
       errorLabel: t('imageEditFailed'), closeOnSuccess: true,
-      onInvoke: ({ annotations, src, signal }) => attachForEdit(src, item.name,
+      references: !sourceInDraft,
+      onInvoke: ({ annotations, src, signal, references, prompt }) => references
+        ? attachForEdit(src, item.name, prompt, [], undefined, false, references, {signal,ordered:true})
+        : attachForEdit(src, item.name,
         buildImageEditDraft({ annotations, translate: t, sourceName: item.name, referenceName }),
         annotations, referenceName, sourceInDraft, undefined, { signal, sourceId: sourceInDraft ? item.id : undefined }),
     }, ...officialImageTools({ name: item.name, t, attachForEdit, sourceInDraft }), ...(settings.imageSketch && props.openSketchImage ? [{id:'sketch',label:t('imageToSketch'),pendingLabel:t('imageEditPreparing'),errorLabel:t('imageEditFailed'),onInvoke:({ src })=>props.openSketchImage(src,item.name)}] : [])] : [] }
@@ -37,6 +41,7 @@ export function ComposerImagePreviews(props) {
   // bridge, which would otherwise take the click first. It only acts on this composer's own draft thumbnails.
   useEffect(() => {
     const onWindowClick = event => {
+      if (!latest.current.sessionId) return
       const target = event.target
       if (!(target instanceof Element)) return
       const button = target.closest('button'), image = button?.querySelector(':scope > img')
@@ -52,7 +57,8 @@ export function ComposerImagePreviews(props) {
   }, [])
   if (!entry) return null
   const NativeAttachments = entry.component
-  return <div ref={root} style={{display:'contents'}}><NativeAttachments {...nativeComposerProps(entry, props, nativeTranslate)}/></div>
+  return <div ref={root} style={{display:'contents'}}><NativeAttachments {...nativeComposerProps(entry, props, nativeTranslate)}/>
+    {props.directory && attachments.length > 0 && <MediaIntake {...props} />}</div>
 }
 
 function MessageImagePreview({ image, onOpen, ...props }) {

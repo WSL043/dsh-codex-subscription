@@ -1,3 +1,10 @@
+export function domainAllowed(url, domains) {
+  try {
+    const parsed = new URL(url)
+    const hostname = parsed.hostname.toLowerCase().replace(/[.]$/, '')
+    return ['http:', 'https:'].includes(parsed.protocol) && (!domains.length || domains.some(d => hostname === d || hostname.endsWith('.' + d)))
+  } catch { return false }
+}
 import { readImageFeatures, readImageDefaults, imageFeaturePatch } from './image-features.js'
 export const CUSTOM_CONTEXT_OVERRIDES_FIELD = 'customContextModels'
 export const SEARCH_MODE_FIELD = 'searchMode'
@@ -24,7 +31,7 @@ export function normalizeSearchDomains(value) {
   if (!Array.isArray(value) || value.length > 20) throw new Error('Invalid search domains')
   return [...new Set(value.map(item => {
     if (typeof item !== 'string' || item.length > 253 || !/^[\p{L}\p{N}.-]+$/u.test(item)) throw new Error('Invalid search domain')
-    const hostname = new URL(`https://${item}`).hostname.toLowerCase()
+    const hostname = new URL(`https://${item}`).hostname.toLowerCase().replace(/[.]$/, '')
     if (!hostname.includes('.') || hostname.split('.').some(part => !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/u.test(part))) throw new Error('Invalid search domain')
     return hostname
   }))]

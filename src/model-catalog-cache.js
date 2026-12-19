@@ -27,13 +27,15 @@ export async function loadModelCatalogCache(accountId, options) {
   const now = options.now ?? Date.now()
   if (!Number.isSafeInteger(now) || now <= 0 || !isRecord(entry) || entry.schemaVersion !== SCHEMA_VERSION || entry.accountKey !== accountKey
     || !Number.isSafeInteger(entry.savedAt) || entry.savedAt <= 0 || entry.savedAt > now
-    || now - entry.savedAt > MAX_AGE_MS || (entry.etag !== undefined && typeof entry.etag !== 'string')) return undefined
+    || (entry.etag !== undefined && typeof entry.etag !== 'string')) return undefined
   try {
+    if (now - entry.savedAt > MAX_AGE_MS) { options.onExpired?.(); return undefined }
     const parsed = options.parseCatalog(entry.rawCatalog, now)
     if (!Array.isArray(parsed) || parsed.length === 0) return undefined
   } catch {
     return undefined
   }
+  options.onSavedAt?.(entry.savedAt)
   return { rawCatalog: entry.rawCatalog, ...(entry.etag === undefined ? {} : { etag: entry.etag }) }
 }
 

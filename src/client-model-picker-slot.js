@@ -40,21 +40,25 @@ export function registerModelPickerExtensions(slots, preference, props, optionsC
           && owner.children?.[nativeLabel]?.kind === 'single' && otherLabels.length === 0) {
           disposeLabel ??= slots.register({ name: nativeLabel, priority: 100, inject: props }, labelComponent)
         } else { disposeLabel?.(); disposeLabel = undefined }
-        preference.setComposerModelPickerActive(Boolean(disposeOptions))
+        preference.setComposerModelPickerActive(Boolean(disposeOptions),
+          nativeOptionsEnabled && !disposeOptions ? nativeOptionsOccupied ? 'occupied' : 'missing' : undefined)
       } catch (error) {
         // A queued slot notification can run while Cordis is tearing down its owner,
         // or another plugin can race to claim an optional sub-slot at the same priority.
         if (error?.code !== 'INACTIVE_EFFECT' && !isSlotConflictError(error)) throw error
+        if (isSlotConflictError(error)) preference.setComposerModelPickerActive(Boolean(disposeOptions), disposeOptions ? undefined : 'occupied')
       } finally { syncing = false }
     }
     const unwatch = preference.subscribe(sync)
     const unwatchSlot = slots.subscribe(slot, sync)
+    const unwatchOptions = slots.subscribe(nativeOptions, sync)
     const unwatchLabel = slots.subscribe(nativeLabel, sync)
     sync()
     return () => {
       disposed = true
       unwatch()
       unwatchSlot()
+      unwatchOptions?.()
       unwatchLabel()
       disposeOptions?.()
       disposeLabel?.()

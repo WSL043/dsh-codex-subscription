@@ -261,6 +261,30 @@ export function createCodexResetCreditService(options) {
           retryable = false
           throw new Error('The signed-in ChatGPT account changed')
         }
+        if (challenge.uncertain) {
+          // A lost response may mean the credit was already spent. Never replace
+          // the original redemption id or retry without both authoritative reads.
+          let usage, details
+          try {
+            usage = await usageReader.read({ force:true, signal })
+            details = (await readDetails(signal, { access, accountId })).details
+          } catch {
+            signal?.throwIfAborted()
+            throw new Error(UNCERTAIN_RESET_RESULT)
+          }
+          signal?.throwIfAborted()
+          if (!Array.isArray(usage?.rateLimits) || !usage.rateLimits.length ||
+              !details.credits.some(credit => credit.creditId === challenge.creditId) ||
+              (Number.isInteger(usage.resetCredits?.availableCount) && usage.resetCredits.availableCount < 1)) {
+            throw new Error(UNCERTAIN_RESET_RESULT)
+          }
+          if (challenges.get(challengeId) !== challenge || now() > challenge.expiresAt ||
+              (await resolveCredentials(signal)).accountId !== accountId) {
+            retryable = false
+            throw new Error('This quota reset confirmation is no longer valid')
+          }
+          signal?.throwIfAborted()
+        }
         let response
         try {
           response = await fetchReset(CODEX_RESET_CONSUME_URL, {

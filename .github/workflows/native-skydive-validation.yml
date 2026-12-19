@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
     paths:
+      - native/windows-skydive-helper.cs
+      - src/windows-skydive.js
+      - tests/v350.test.mjs
       - native/macos-skydive-helper.swift
       - src/skydive-cli.js
       - src/skydive-tool.js
@@ -12,6 +15,9 @@ on:
       - .github/workflows/native-skydive-validation.yml
   pull_request:
     paths:
+      - native/windows-skydive-helper.cs
+      - src/windows-skydive.js
+      - tests/v350.test.mjs
       - native/macos-skydive-helper.swift
       - src/skydive-cli.js
       - src/skydive-tool.js
@@ -28,6 +34,24 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  windows-skydive:
+    name: Compile Windows UI Automation helper and exercise offline fixtures
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v5
+        with:
+          version: 11.26.0
+          run_install: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: node --test tests/skydive.test.mjs tests/v350.test.mjs
   macos-skydive:
     name: Compile Swift helper, fuzz/kernel test, and verify real DSH host on macOS
     runs-on: macos-latest

@@ -438,9 +438,10 @@ test('property-based fuzzing across 250 Unicode, bidi, surrogate, control, lengt
   assert.equal(invalidRejected, 125)
 })
 
-test('only Mac hosts advertise the tool; disabling and unloading invalidate retained calls', async t => {
+test('only Mac and Windows hosts advertise the tool; disabling and unloading invalidate retained calls', async t => {
   const home = await makeTempDir(t)
-  assert.equal(harness({ platform: 'win32', home }).tools.size, 0)
+  assert.equal(harness({ platform: 'linux', home }).tools.size, 0)
+  assert.equal(harness({ platform: 'win32', home }).tools.size, 1)
   const h = harness({ home })
   assert.equal(h.tool.name, 'chatgpt_skydive')
   h.set({ otherModels: 'off' })

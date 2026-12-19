@@ -1,3 +1,4 @@
+import { recordActivity } from './activity-summary.js'
 /**
  * Account-pool failover: when the signed-in account can no longer serve the
  * turn, move the turn to another signed-in account of the same subscription
@@ -244,6 +245,7 @@ export function createAccountFailover({
   switchAccount,
   modelsReady = async () => true,
   onSwitched = () => {},
+  onRetry,
   provider = 'openai-codex',
   streaks = createCapacityStreaks(),
   now = Date.now,
@@ -289,8 +291,9 @@ export function createAccountFailover({
       try { log.warn?.('account-failover', 'could not switch the Codex account') } catch {}
       return undefined
     }
-    try { onSwitched() } catch {}
+    try { onSwitched(failingId, target.id, classifyFailoverFailure(failure)) } catch {}
     try { log.info?.('account-failover', `retrying the turn on another of the ${accountIds.length} signed-in accounts`) } catch {}
+    recordActivity('accountSwitch')
     return { switchedTo: target.id }
   }
 
@@ -323,6 +326,7 @@ export function createAccountFailover({
     slot.retries++
     const scheduled = publishAccountRetry({ agent, turn, step, provider: requestProvider, failure, family, inPlace: true, retry: slot.retries })
     if (scheduled === false) return undefined
+    try { onRetry?.(sessionId, false, family) } catch {}
     return { kind: 'retry' }
   }
 
@@ -411,6 +415,7 @@ export function createAccountFailover({
 
     const scheduled = publishAccountRetry({ agent, turn, step, provider: requestProvider, failure, family, retry: slot.retries })
     if (scheduled === false) return undefined
+    try { onRetry?.(sessionId, true, family) } catch {}
     return { kind: 'retry' }
   }
 

@@ -1,3 +1,4 @@
+import { countActivity, recordActivity } from './activity-summary.js'
 import { WebError } from '@deepseek-ai/dsh-web'
 import { FETCH_CHAIN_PROVIDER_ID, validateFetchOrder } from './fetch-order.js'
 
@@ -89,62 +90,75 @@ export function createFetchChainProvider({ order, resolveProvider, allowed = () 
     async fetch(request, signal) {
       assertActive(signal)
       const ids = validateFetchOrder(order())
+      const started = Date.now()
       const failures = []
+      let hop = started
+      const source = id => ['http','deepseek-fetch-api','codex-subscription-fetch'].includes(id) ? id : 'other'
       const fail = attempt => {
+        recordActivity('fetchFailed', Date.now() - hop, source(attempt.id))
         failures.push(attempt)
         report({ ...attempt })
       }
       for (const id of ids) {
-        if (!await authorizeFetch(id, signal, request?.llmProvider)) {
+        hop = Date.now()
+        try {
+          if (!await authorizeFetch(id, signal, request?.llmProvider)) {
+            assertActive(signal)
+            fail({ id, outcome: 'unavailable', code: 'WEB_PROVIDER_UNAVAILABLE' })
+            continue
+          }
           assertActive(signal)
-          fail({ id, outcome: 'unavailable', code: 'WEB_PROVIDER_UNAVAILABLE' })
-          continue
-        }
-        assertActive(signal)
-        const provider = resolveProvider(id)
-        assertActive(signal)
-        if (!provider) {
-          fail({ id, outcome: 'missing', code: 'WEB_PROVIDER_CONFIGURED_MISSING' })
-          continue
-        }
-        const available = provider.available()
-        assertActive(signal)
-        if (!available) {
-          fail({ id, outcome: 'unavailable', code: 'WEB_PROVIDER_CONFIGURED_UNAVAILABLE' })
-          continue
-        }
-        if (!await authorizeFetch(id, signal, request?.llmProvider)) {
+          const provider = resolveProvider(id)
           assertActive(signal)
-          fail({ id, outcome: 'unavailable', code: 'WEB_PROVIDER_UNAVAILABLE' })
-          continue
-        }
-        assertActive(signal)
-        let result
-        try { result = await provider.fetch(request, signal) }
-        catch (error) {
+          if (!provider) {
+            fail({ id, outcome: 'missing', code: 'WEB_PROVIDER_CONFIGURED_MISSING' })
+            continue
+          }
+          const available = provider.available()
           assertActive(signal)
-          if (!canFallbackFetch(error)) throw error
-          fail({ id, outcome: 'failed', code: error.code })
-          continue
+          if (!available) {
+            fail({ id, outcome: 'unavailable', code: 'WEB_PROVIDER_CONFIGURED_UNAVAILABLE' })
+            continue
+          }
+          if (!await authorizeFetch(id, signal, request?.llmProvider)) {
+            assertActive(signal)
+            fail({ id, outcome: 'unavailable', code: 'WEB_PROVIDER_UNAVAILABLE' })
+            continue
+          }
+          assertActive(signal)
+          let result
+          try { result = await provider.fetch(request, signal) }
+          catch (error) {
+            assertActive(signal)
+            if (!canFallbackFetch(error)) throw error
+            fail({ id, outcome: 'failed', code: error.code })
+            continue
+          }
+          assertActive(signal)
+          if (!Number.isInteger(result.statusCode)) throw new TypeError('Webpage provider returned an invalid HTTP status')
+          if (result.statusCode < 200 || result.statusCode >= 300) {
+            fail({ id, outcome: 'failed', statusCode: result.statusCode })
+            continue
+          }
+          if (!result.body.content.trim()) {
+            fail({ id, outcome: 'failed', code: 'WEB_FETCH_EMPTY_BODY' })
+            continue
+          }
+          recordActivity('fetchSuccess',Date.now()-hop,source(id))
+          countActivity('fetchDurationMs', Date.now() - started)
+          if (failures.length) countActivity('fetchFallback')
+          report({ id, outcome: 'success', statusCode: result.statusCode })
+          assertActive(signal)
+          if (failures.length === 0) return result
+          const notice = `[Reader fallback: ${summarize(failures)}; used provider ${id}.]`
+          const content = result.body.kind === 'html'
+            ? `<p>${escapeHtml(notice)}</p>\n${result.body.content}`
+            : `${notice}\n\n${result.body.content}`
+          return { ...result, body: { ...result.body, content } }
+        } catch (error) {
+          recordActivity(signal?.aborted ? 'fetchCancelled' : 'fetchStopped', Date.now()-hop, source(id))
+          throw error
         }
-        assertActive(signal)
-        if (!Number.isInteger(result.statusCode)) throw new TypeError('Webpage provider returned an invalid HTTP status')
-        if (result.statusCode < 200 || result.statusCode >= 300) {
-          fail({ id, outcome: 'failed', statusCode: result.statusCode })
-          continue
-        }
-        if (!result.body.content.trim()) {
-          fail({ id, outcome: 'failed', code: 'WEB_FETCH_EMPTY_BODY' })
-          continue
-        }
-        report({ id, outcome: 'success', statusCode: result.statusCode })
-        assertActive(signal)
-        if (failures.length === 0) return result
-        const notice = `[Reader fallback: ${summarize(failures)}; used provider ${id}.]`
-        const content = result.body.kind === 'html'
-          ? `<p>${escapeHtml(notice)}</p>\n${result.body.content}`
-          : `${notice}\n\n${result.body.content}`
-        return { ...result, body: { ...result.body, content } }
       }
       assertActive(signal)
       throw new WebError(`Webpage reading order failed: ${summarize(failures)}`, 'WEB_FETCH_CHAIN_FAILED')
