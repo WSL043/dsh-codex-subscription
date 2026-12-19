@@ -1,4 +1,5 @@
 import { LocalCheck } from './client-local-check.jsx'
+import { WindowsSkydiveGuide } from './client-skydive-guide.jsx'
 import { useId, useState } from 'react'
 import { Hint, SettingsLabel } from './client-hint.jsx'
 import { Radios, SwitchRow } from './client-preferences-shared.jsx'
@@ -245,15 +246,12 @@ export function ToolsPage({ preference, rpc, t, active = true, accountSnapshot, 
       <p className="codexSubscriptionPreferenceHint">{t('otherModelsHint')} {snapshot.skydiveAvailable ? ' · Skydive ' + t(others && snapshot.skydive === 'on' ? 'otherModels_on' : 'otherModels_off') : null}</p>
     </section>
     {snapshot.skydiveAvailable === true ? <section className="codexSubscriptionCard codexSubscriptionPreferencesCard" aria-label={t('skydiveTitle')}>
-      <SwitchRow loaded={snapshot.status === 'ready'} t={t} title={t('skydiveTitle')} beta description={t(snapshot.skydiveWindows ? 'skydiveWindows' : 'skydiveHint')} stateText={t(snapshot.skydiveWindows ? 'skydiveWindows' : 'skydiveNotice')}
+      <SwitchRow loaded={snapshot.status === 'ready'} t={t} title={t('skydiveTitle')} beta description={snapshot.skydiveWindows ? undefined : t('skydiveHint')} stateText={t(snapshot.skydiveWindows ? 'skydiveWindows' : 'skydiveNotice')}
         checked={snapshot.skydive === 'on'} disabled={!writable || snapshot.saving}
         onChange={next => { void preference.set({ skydive: next ? 'on' : 'off',
           ...(snapshot.skydiveWindows && !next ? {skydiveWindowsMode:'status'} : {}) }) }} />
-      {snapshot.skydiveWindows && snapshot.skydive === 'on' ? <div className="codexSubscriptionPreference">
-        <SettingsLabel>{t('skydivePermission')}</SettingsLabel>
-        <Radios snapshot={snapshot} preference={preference} field="skydiveWindowsMode" values={['status','text','frame']}
-          name="codex-skydive-mode" label={t('skydivePermission')} text={value => t('skydiveMode_' + value)} />
-      </div> : null}
+      {snapshot.skydiveWindows && snapshot.skydive === 'on' &&
+        <WindowsSkydiveGuide {...{snapshot, preference, rpc, t, active}} />}
     </section> : null}
     <section className="codexSubscriptionCard codexSubscriptionPreferencesCard" aria-label={t('searchSectionTitle')}>
       <SearchProviderPreference preference={preference} t={t} webSettingsContext={webSettingsContext} />

@@ -76,6 +76,7 @@ import {
 import { createSketchAgentBridge } from './sketch-agent-bridge.js'
 import { createSketchAgentTool } from './sketch-agent-tool.js'
 import { watchSkydive } from './skydive-tool.js'
+import { createSkydiveProbe } from './windows-skydive.js'
 import { createSubagentBackendSwitcher, createSubscriptionSubagent, loadSubagentRuntime, presetEntries, subagentConfigListener } from './subagent-backend.js'
 import { createSubagentCli } from './subagent-cli.js'
 import { createSubagentDefaults, normalizeSubagentModel } from './subagent-defaults.js'
@@ -779,6 +780,7 @@ export function apply(ctx, config = {}) {
     recoveryImages, liveSession,
     sleepMonitor: persistent.monitor,
     tasks,
+    checkSkydive: process.platform === 'win32' ? createSkydiveProbe(settings) : undefined,
     inspectSubagent: () => {
       const runtime = inspectSubagentRuntime(undefined, subagentCli)
       return {

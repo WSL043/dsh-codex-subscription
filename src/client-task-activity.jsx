@@ -1,7 +1,7 @@
 import { readOriginalImage } from './original-image-download.js'
 import { useState, useRef, useEffect, useId, useSyncExternalStore } from 'react'
-import { CHANNEL } from './rpc-contract.js'
-import { useAnchoredPosition, useDismissOnOutsidePointer, usePopover } from './client-primitives.jsx'
+import { CHANNEL, unwrap } from './rpc-contract.js'
+import { IconCloseOutline16, useAnchoredPosition, useDismissOnOutsidePointer, usePopover } from './client-primitives.jsx'
 
 const time = ms => new Date(ms).toLocaleTimeString()
 const secs = ms => Math.max(0, Math.round(ms / 1000)) + 's'
@@ -36,7 +36,7 @@ function ActivityPanel({ sessionId, rpc, busy, t }) {
       if (pending || controller.signal.aborted || document.hidden) return
       pending = true
       let value
-      try { value = (await rpc.call(CHANNEL, 'activity/status', {sessionId}, controller.signal))?.value }
+      try { value = unwrap(await rpc.call(CHANNEL, 'activity/status', {sessionId}, controller.signal)) }
       catch { if (!controller.signal.aborted) setResult({sessionId,error:true}) }
       pending = false
       if (controller.signal.aborted) return
@@ -60,7 +60,7 @@ function ActivityPanel({ sessionId, rpc, busy, t }) {
     document.addEventListener('keydown',key,true)
     return () => document.removeEventListener('keydown',key,true)
   }, [open])
-  const phase = data?.wait ? t('event_quotaWait') : data?.live ? t('task_' + data.live.phase) : t('activityTimeline')
+  const phase = data?.wait ? t('event_quotaWait') : data?.live ? t('task_' + data.live.phase) : busy ? t('task_running') : t('sessionActivity')
   const label = status => ['quotaWait','quotaResume','quotaCancel','accountWake','accountSwitch','sameRetry'].includes(status) ? t('event_' + status) : t('task_' + status)
   const speedName = id => !id ? '—' : t(id === 'fast' ? 'speedFast' : id === 'ultrafast' ? 'speedUltrafast' : 'speedStandard')
   const budget = data?.budget
@@ -80,6 +80,9 @@ function ActivityPanel({ sessionId, rpc, busy, t }) {
     } catch { setSaveError(true) }
     finally { refresh(v=>v+1); setSaving(false) }
   }
+  const hasContent = !!(data?.live || data?.wait || data?.history?.length || data?.started ||
+    data?.audio?.length || data?.image || data?.recovery || data?.speeds || data?.ultra || budget || savedImage?.id === sessionId)
+  if (!open && !busy && !hasContent) return null
   return <>
     <button type="button" ref={trigger} className="codexActivityButton" aria-label={phase} title={phase} aria-expanded={open}
       aria-haspopup="dialog" aria-controls={open ? id : undefined} onClick={() => setOpen(v=>!v)}>
@@ -87,10 +90,12 @@ function ActivityPanel({ sessionId, rpc, busy, t }) {
       {(data?.wait || data?.live) && <span>{data.wait ? secs(data.wait.until-Date.now()) : phase}</span>}
     </button>
     {open && <section className="codexQuotaPopover codexTaskPanel" id={id} ref={panel} popover="manual" role="dialog" tabIndex={-1}
-      aria-label={t('activityTimeline')} style={{...position,visibility:position?'visible':'hidden'}}>
-      <strong>{t('activityTimeline')} · {t('activeOnly')}</strong>
+      aria-label={t('sessionActivity')} style={{...position,visibility:position?'visible':'hidden'}}>
+      <header><strong>{t('sessionActivity')}</strong>
+        <button type="button" aria-label={t('close')} onClick={() => { close(); trigger.current?.focus() }}><IconCloseOutline16 /></button>
+      </header>
       {result?.error && <button onClick={()=>refresh(v=>v+1)}>{t('accountRetry')}</button>}
-      {result && !result.error && !data && <span>{t('emptyResults')}</span>}
+      {!result?.error && !hasContent && <div role="status">{busy ? t('task_running') : t('emptyResults')}</div>}
       {data?.live && <div>{phase} · {secs(Date.now()-data.live.start)} {data.live.last && ' · ' + time(data.live.last)}</div>}
       {data?.wait && <div className="codexInlineStats">{time(data.wait.until)}
         <button type="button" onClick={async () => {

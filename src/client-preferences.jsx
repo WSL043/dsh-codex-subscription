@@ -1,4 +1,5 @@
 import { previewBudget } from './context-budget.js'
+import { MagnifyingGlassIcon, PhotoIcon, SpeakerWaveIcon } from '@heroicons/react/24/outline'
 import { Hint, SettingsLabel } from './client-hint.jsx'
 import { Radios, SwitchRow } from './client-preferences-shared.jsx'
 import { CapabilityPreferences } from './capability-preferences.jsx'
@@ -238,6 +239,8 @@ export function PickerModelsPreference({ preference, t }) {
   const [query, setQuery] = useState('')
   const [hiddenOnly, setHiddenOnly] = useState(false)
   const [inputMode, setInputMode] = useState('')
+  const trigger = useRef(null)
+  const listId = useId()
   const saved = snapshot.disabledModels
   const [draft, setDraft] = useState(saved)
   const [open, setOpen] = useState(false)
@@ -254,27 +257,51 @@ export function PickerModelsPreference({ preference, t }) {
   }
   const shown = snapshot.availableModels.filter(model => !draft.includes(model.id)).length
   if (snapshot.availableModels.length === 0) return null
-  return <div className="codexSubscriptionPickerSetting">
+  const resetFilters = () => { setInputMode(''); setHiddenOnly(false); setQuery('') }
+  const needle = query.trim().toLowerCase()
+  const matches = snapshot.availableModels.filter(m => (!inputMode || m[inputMode]) &&
+    (!hiddenOnly || draft.includes(m.id)) && (m.name + ' ' + m.id).toLowerCase().includes(needle))
+  return <div className="codexSubscriptionPickerSetting" onKeyDown={event => {
+    if (!open || event.key !== 'Escape' || event.nativeEvent.isComposing) return
+    event.preventDefault()
+    event.stopPropagation()
+    if (query) setQuery('')
+    else { setOpen(false); trigger.current?.focus() }
+  }}>
     <div className="codexSubscriptionPreference">
-      <div className="codexSubscriptionPreferenceCopy"><SettingsLabel description={t('pickerModelsHint')}>{t('pickerModelsTitle')}</SettingsLabel></div>
-      <button className="codexSubscriptionContextTrigger" type="button" aria-expanded={open} onClick={() => setOpen(value => !value)}><span>{shown} / {snapshot.availableModels.length}</span><IconChevronDownOutline14 /></button>
+      <div className="codexSubscriptionPreferenceCopy"><SettingsLabel description={open ? undefined : t('pickerModelsHint')}>{t('pickerModelsTitle')}</SettingsLabel></div>
+      <button ref={trigger} className="codexSubscriptionContextTrigger" type="button" aria-expanded={open}
+        aria-label={t('pickerModelsTitle') + ' ' + shown + ' / ' + snapshot.availableModels.length}
+        aria-controls={open ? listId : undefined} onClick={() => setOpen(value => !value)}><span>{shown} / {snapshot.availableModels.length}</span><IconChevronDownOutline14 /></button>
     </div>
-    {open ? <div className="codexSubscriptionPickerModels" role="group" aria-label={t('pickerModelsTitle')}>
-      <div className="codexPickerFilter">
-        <input type="search" value={query} aria-label={t('pickerModelsTitle')} placeholder={t('pickerModelsTitle')} onChange={e => setQuery(e.target.value)} />
-        <select value={inputMode} aria-label={t('modelInput')} onChange={e => setInputMode(e.target.value)}>
-          <option value="">{t('modelInput')}</option>
-          <option value="image">{t('modelImage')}</option>
-          <option value="audio">{t('modelAudio')}</option>
-        </select>
-        <label><input type="checkbox" checked={hiddenOnly} onChange={e => setHiddenOnly(e.target.checked)} />{t('filterHidden')}</label>
-        <button type="button" disabled={!ready || !draft.length} onClick={() => { dirty.current = true; setDraft([]) }}>{t('showAllOptions')}</button>
+    {open ? <div id={listId} className="codexSubscriptionPickerModels" role="group" aria-label={t('pickerModelsTitle')}>
+      <div className="codexModelTools">
+        <label className="dcsInput"><MagnifyingGlassIcon width={16} height={16} aria-hidden="true"/>
+          <input type="search" value={query} aria-label={t('modelSearch')} placeholder={t('modelSearch')} onChange={e => setQuery(e.target.value)} />
+        </label>
+        <Button size="sm" disabled={!ready || !draft.length} onClick={() => {
+          dirty.current = true; setDraft([]); resetFilters()
+        }}>{t('showAllOptions')}</Button>
       </div>
-      {snapshot.availableModels.filter(m => (!inputMode || m[inputMode]) && (!hiddenOnly || draft.includes(m.id)) && (m.name + ' ' + m.id).toLowerCase().includes(query.trim().toLowerCase())).map(model => <div className="codexSubscriptionPickerModel" key={model.id}>
-        <span>{model.name}{model.id === 'gpt-reserve' ? <small> · Beta<Hint>{t('reserveLimit')}</Hint></small> : null}
-          {draft.includes(model.id) && model.pinned && <small> · {t(model.pinned === 'default' ? 'pinnedDefault' : 'pinnedSession')}</small>}
-          {model.recommended && <small> · {t('defaultReasoningEffort_' + model.recommended)}</small>}
-          {model.image && <small> · {t('modelImage')}</small>}{model.audio && <small> · {t('modelAudio')}</small>}
+      <div className="codexModelTools">
+        <Radios snapshot={{writable:true, inputMode}} field="inputMode" values={['','image','audio']}
+          name="codex-model-input" label={t('modelInput')} text={value => t(value === 'image' ? 'modelImage' : value === 'audio' ? 'modelAudio' : 'modelInput')}
+          onSelect={setInputMode} />
+        <div className="codexModelHidden">{t('filterHidden')}
+          <Switch label={t('filterHidden')} checked={hiddenOnly} onChange={setHiddenOnly} />
+        </div>
+      </div>
+      {!matches.length && <div className="codexModelEmpty" role="status">{t('emptyResults')}
+        <Button size="sm" onClick={resetFilters}>{t('clearFilters')}</Button></div>}
+      {matches.map(model => <div className="codexSubscriptionPickerModel" key={model.id}>
+        <span className="codexModelName">{model.name}
+          {model.id === 'gpt-reserve' && <Hint>Beta · {t('reserveLimit')}</Hint>}
+          {draft.includes(model.id) && model.pinned && <Hint>{t(model.pinned === 'default' ? 'pinnedDefault' : 'pinnedSession')}</Hint>}
+        </span>
+        <span className="codexModelCapabilities">
+          {model.image && <PhotoIcon width={15} height={15} title={t('modelImage')} aria-hidden={false} />}
+          {model.audio && <SpeakerWaveIcon width={15} height={15} title={t('modelAudio')} aria-hidden={false} />}
+          {model.recommended && <small title={t('defaultReasoningEffort_auto')}>{t('defaultReasoningEffort_' + model.recommended)}</small>}
         </span>
         <Switch checked={!draft.includes(model.id)} label={model.name} disabled={!ready} onChange={() => toggle(model.id)} />
       </div>)}

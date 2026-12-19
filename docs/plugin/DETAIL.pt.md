@@ -17,4 +17,4 @@ Entre no ChatGPT em **Início** e escolha um modelo Codex no campo de conversa. 
 
 [Guia de uso](https://github.com/WSL043/dsh-codex-subscription/blob/main/README.pt.md) · [Relatar um problema](https://github.com/WSL043/dsh-codex-subscription/issues)
 
-[Histórico de alterações · v3.5.0](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v350-pt)
+[Histórico de alterações · v3.5.1](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v351-pt)

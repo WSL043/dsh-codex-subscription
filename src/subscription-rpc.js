@@ -180,7 +180,7 @@ function buildPreferencePatch(payload) {
 }
 
 export function createSubscriptionRpcHandler({
-  tasks, inspectSubagent,
+  tasks, inspectSubagent, checkSkydive,
   recoveryImages, liveSession,
   previousAccount,
   sleepMonitor,
@@ -428,6 +428,8 @@ export function createSubscriptionRpcHandler({
 
     'activity/web': () => ok(safeTimeline().filter(e => /^(fetch|search)/.test(e.event))),
     'subagent/check': () => ok(inspectSubagent?.() ?? null),
+    'skydive/check': (_payload, signal) => rpcAction(signal, async () => ok(await checkSkydive?.(signal) ?? 'unknown'),
+      () => ok('unknown')),
     'activity/status': payload => {
       const id = payload?.sessionId
       const task = tasks?.read(id)

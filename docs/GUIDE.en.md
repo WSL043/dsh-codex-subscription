@@ -138,11 +138,15 @@ Check the actual result: OCR can be wrong and a screenshot may show another wind
 2. Choose text tasks or window capture only when needed. Review each request. Within 12 seconds of approval, bring the empty Skydive input to the foreground. Capture requires a single matching window. This limits the screenshot area only. The task can operate the entire desktop and consume the desktop ChatGPT account’s quota.
 3. Text replies depend on Windows accessibility information. When delivery is unclear, check Skydive before retrying. If cancellation is unconfirmed, stop the task manually on the desktop. Turning off the switch resets access to status-only for the next use.
 
-### Working with v3.5.0
+### Working with v3.5.1
 
+- The composer menu no longer repeats speed and verbosity. The activity button stays hidden in idle sessions with no activity to show.
+- Search models by name or ID and filter by image support, audio support or hidden status. Clear filters preserves visibility preferences. Show all restores every model.
+- On Windows, open Skydive from Start with one empty input box. Choose Check locally under Web & tools to check readiness without sending a task or using quota.
+- Status checks are the default. To run a task, choose Tasks and text, explicitly ask DSH to use Skydive, approve once and switch back within 12 seconds. Tasks can control the whole desktop and use ChatGPT quota. Choose Stop to interrupt.
 - Under **Models**, set a default reasoning level separately from the choices visible in the composer. Open the activity panel for subtask status, quota waits and interruptions. If output already arrived, check completed actions before retrying.
 - In the image viewer, open **More** and choose the reference order. The base stays first. Drag the other images or use the arrow buttons. Add the batch to the composer and review the instructions before sending. Resolve existing attachments or mentions first.
-- [All changes and fixes](../CHANGELOG.md#v350-en)
+- [All changes and fixes](../CHANGELOG.md#v351-en)
 
 ### Usage overview
 

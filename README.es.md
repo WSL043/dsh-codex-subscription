@@ -25,13 +25,14 @@ Inicia sesión con ChatGPT Plus / Pro para usar GPT-6 y otros modelos de Codex, 
 > [!NOTE]
 > **Frecuencia de mantenimiento**: El autor usa cada vez menos GPT / Codex en el día a día, por lo que las actualizaciones rutinarias y nuevas funciones serán menos frecuentes (las correcciones críticas y de compatibilidad seguirán atendiéndose según sea necesario). Se agradecen los PR.
 
-## Novedades · v3.5.0
+## Novedades · v3.5.1
 
-- Configura el nivel de razonamiento predeterminado de cada modelo y elige qué niveles aparecen en el cuadro de texto. Puedes marcar varios sin cerrar el menú y salir con Esc. La selección manual de la conversación tiene prioridad.
-- Consulta la conexión, las esperas de cuota, las subtareas y la compactación en la nube junto al cuadro de texto. Ordena las referencias desde Más en el visor de imágenes. En el lienzo, selecciona con Mayús para alinear objetos o retoma una versión anterior.
-- Skydive para Windows está desactivado de forma predeterminada. Comprueba primero el estado. Enviar tareas y capturar una ventana requieren permiso expreso. Las tareas pueden controlar todo el escritorio y consumir cuota de ChatGPT.
+- El menú ya no repite la velocidad ni el nivel de detalle. El botón de actividad se oculta cuando no hay tareas ni historial.
+- Busca modelos por nombre o ID y filtra por imagen, audio o modelos ocultos. Quitar filtros conserva las preferencias. Mostrar todos vuelve a mostrar todos los modelos.
+- En Windows, abre Skydive desde Inicio con un solo campo vacío. En las herramientas web, usa Comprobar localmente para verificar el estado sin enviar tareas ni consumir cuota.
+- Al principio solo se permite consultar el estado. Elige Tareas y texto, pide a DSH que use Skydive, autoriza una vez y vuelve en 12 segundos. La tarea puede controlar todo el escritorio y consume cuota de ChatGPT. Pulsa Stop para detenerla.
 
-[Registro de cambios](CHANGELOG.md#v350-es) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.5.0)
+[Registro de cambios](CHANGELOG.md#v351-es) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.5.1)
 
 <a id="highlights"></a>
 
@@ -76,7 +77,7 @@ Consulta la [guía oficial de DSH](https://github.com/deepseek-ai/deepseek-harne
 2. Pega el nombre de este paquete, incluida su versión, en el campo **Nombre o dirección del paquete**:
 
    ```text
-   dsh-codex-subscription@3.5.0
+   dsh-codex-subscription@3.5.1
    ```
 
 3. Haz clic en **Instalar** y espera a que termine. Sigue las instrucciones de la página; guarda tu trabajo antes de reiniciar si se te solicita.
@@ -93,7 +94,7 @@ Por qué se incluye la versión: la página de complementos de DSH solo instala 
 <summary>Instalación desde la terminal (con un comando dsh existente)</summary>
 
 ```sh
-dsh plugin --profile web add dsh-codex-subscription@3.5.0
+dsh plugin --profile web add dsh-codex-subscription@3.5.1
 ```
 
 Sigue las instrucciones para reiniciar y luego inicia sesión en **Configuración → Codex**. Tanto la página Complementos como la terminal usan la administración de instalaciones de DSH.
@@ -106,7 +107,7 @@ Sigue las instrucciones para reiniciar y luego inicia sesión en **Configuració
 Después de iniciar sesión y seleccionar un modelo de Codex en Web, instala el mismo complemento en el perfil Headless:
 
 ```sh
-dsh plugin --profile headless add dsh-codex-subscription@3.5.0
+dsh plugin --profile headless add dsh-codex-subscription@3.5.1
 dsh --profile headless "Reply with only the word: ok"
 ```
 
@@ -353,7 +354,7 @@ Busca este plugin en la página **Complementos** de DSH y usa la opción de actu
 <summary>Comandos de terminal</summary>
 
 ```sh
-dsh plugin --profile web update dsh-codex-subscription@3.5.0
+dsh plugin --profile web update dsh-codex-subscription@3.5.1
 ```
 
 Ejecuta solo si quieres desinstalarlo:

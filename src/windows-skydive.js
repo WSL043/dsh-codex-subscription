@@ -61,6 +61,22 @@ export function runWindowsHelper(binary, args, task, signal) {
   })
 }
 
+// The settings page can only ask for readiness. Never wait for focus, activate
+// a window, return window contents or forward RPC arguments to the helper.
+export function createSkydiveProbe(settings, cli = createWindowsSkydive()) {
+  let checking = false
+  return async signal => {
+    if (checking || settings.get().skydive !== 'on') return 'unknown'
+    checking = true
+    try {
+      const result = await cli.status(signal)
+      if (settings.get().skydive !== 'on') return 'unknown'
+      return ['not_running','multiple_instances','working','ready','composer_unavailable','focus_required'].includes(result?.reason)
+        ? result.reason : 'unknown'
+    } finally { checking = false }
+  }
+}
+
 export function createWindowsSkydive({ helper = withWindowsHelper, run = runWindowsHelper } = {}) {
   let active
   return {

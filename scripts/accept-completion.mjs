@@ -54,7 +54,7 @@ const bundle = await rolldown({
 const { output } = await bundle.generate({ format: 'iife' })
 await bundle.close()
 function html() {
-  return `<!doctype html><meta charset="utf-8"><title>长任务和图片编辑 · v3.5.0 本地交互预览</title><meta name="viewport" content="width=device-width"><style>
+  return `<!doctype html><meta charset="utf-8"><title>长任务和图片编辑 · v3.5.1 本地交互预览</title><meta name="viewport" content="width=device-width"><style>
     :root{color-scheme:dark}
     body{margin:28px auto;padding:0 18px;max-width:564px;font:14px/1.55 system-ui;background:#2b2b2d;color:#eeeeef;
       --dsw-alias-label-secondary:#b0b3b9;--dsw-alias-label-tertiary:#979ba3;--dsw-alias-label-dimmed:#808288;--dsw-alias-label-primary:#f0f0f2;
@@ -64,7 +64,7 @@ function html() {
     p{margin:16px 2px;color:#aeb2b9;font-size:13px}
     @media(max-width:430px){body{padding:0 12px}}
     h3{font-size:15px}h3 small{font-weight:400;color:#b0b3b9;margin-inline-start:12px}
-    </style><main class="codexSubscription codexFlat"><h3>任务面板<small>本地模拟数据 · v3.5.0</small></h3><section id="root" class="codexSubscriptionCard codexSubscriptionPreferencesCard"></section><p>仅供体验。使用模拟模型，刷新即可重置，不连接账号。</p></main><script>` + output[0].code.replaceAll('</script', '<\\/script') + '</script>'
+    </style><main class="codexSubscription codexFlat"><h3>任务面板<small>本地模拟数据 · v3.5.1</small></h3><section id="root" class="codexSubscriptionCard codexSubscriptionPreferencesCard"></section><p>仅供体验。使用模拟模型，刷新即可重置，不连接账号。</p></main><script>` + output[0].code.replaceAll('</script', '<\\/script') + '</script>'
 }
 if (process.argv[3]) writeFileSync(process.argv[3],html())
 const server = createServer((req,res) => {
