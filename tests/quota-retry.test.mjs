@@ -232,9 +232,9 @@ test('unrelated exhausted feature quotas do not park a model turn', async () => 
   assert.equal(waited, false)
 })
 
-test('weekly quota is never parked even when its reset happens within six hours', async () => {
+test('weekly quota reset within the wait cap is parked until it resets', async () => {
   const nowMs = 1_000_000
-  let waited = false
+  const waits = []
   let delegated = 0
   const handler = createHandler({
     now: () => nowMs,
@@ -254,10 +254,7 @@ test('weekly quota is never parked even when its reset happens within six hours'
       },
       clear() {},
     },
-    wait: async () => {
-      waited = true
-      return true
-    },
+    wait: async delayMs => { waits.push(delayMs); return true },
   })
 
   const result = await handler(payload(), async () => {
@@ -265,9 +262,9 @@ test('weekly quota is never parked even when its reset happens within six hours'
     return { kind: 'downstream' }
   })
 
-  assert.deepEqual(result, { kind: 'downstream' })
-  assert.equal(waited, false)
-  assert.equal(delegated, 1)
+  assert.deepEqual(result, { kind: 'retry' })
+  assert.deepEqual(waits, [70_000])
+  assert.equal(delegated, 0)
 })
 
 const exhaustedShortWindowWithReason = (nowMs, rateLimitReachedType) => ({
@@ -346,9 +343,9 @@ test('depleted workspace credits without an exhausted short window do not park a
   assert.equal(await handler(payload(), async () => sentinel), sentinel)
 })
 
-test('mixed exhausted short and weekly windows delegate instead of retrying too early', async () => {
+test('mixed exhausted short and weekly windows wait for the later reset', async () => {
   const nowMs = 1_000_000
-  let waited = false
+  const waits = []
   const handler = createHandler({
     now: () => nowMs,
     usageReader: {
@@ -363,6 +360,32 @@ test('mixed exhausted short and weekly windows delegate instead of retrying too 
           }],
         }
       },
+    },
+    wait: async delayMs => { waits.push(delayMs); return true },
+  })
+
+  assert.deepEqual(await handler(payload(), async () => ({ kind: 'downstream' })), { kind: 'retry' })
+  assert.deepEqual(waits, [130_000])
+})
+
+test('mixed exhausted short and weekly windows delegate when the weekly reset exceeds the wait cap', async () => {
+  const nowMs = 1_000_000
+  let waited = false
+  const handler = createHandler({
+    now: () => nowMs,
+    usageReader: {
+      async read() {
+        return {
+          rateLimits: [{
+            id: 'codex',
+            windows: [
+              { usedPercent: 100, windowSeconds: 18_000, resetsAt: (nowMs + 60_000) / 1_000 },
+              { usedPercent: 100, windowSeconds: 604_800, resetsAt: (nowMs + 7 * 60 * 60 * 1_000) / 1_000 },
+            ],
+          }],
+        }
+      },
+      clear() {},
     },
     wait: async () => { waited = true; return true },
   })
@@ -397,7 +420,7 @@ test('multiple exhausted short windows wait until the latest reset', async () =>
   assert.equal(waited, 130_000)
 })
 
-test('short-window reset beyond the bounded wait falls through', async () => {
+test('weekly reset beyond the bounded wait falls through', async () => {
   const nowMs = 1_000_000
   let waited = false
   const handler = createHandler({
@@ -410,7 +433,7 @@ test('short-window reset beyond the bounded wait falls through', async () => {
             windows: [{
               usedPercent: 100,
               remainingPercent: 0,
-              windowSeconds: 18_000,
+              windowSeconds: 604_800,
               resetsAt: (nowMs + 7 * 60 * 60 * 1_000) / 1_000,
             }],
           }],
