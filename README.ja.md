@@ -13,7 +13,7 @@ ChatGPT Plus / Pro でサインインすると、DSH 内で GPT-6 などの Code
 [![CI](https://github.com/WSL043/dsh-codex-subscription/actions/workflows/ci.yml/badge.svg)](https://github.com/WSL043/dsh-codex-subscription/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/dsh-codex-subscription?logo=npm&label=npm)](https://www.npmjs.com/package/dsh-codex-subscription)
 [![total npm downloads](https://img.shields.io/npm/dt/dsh-codex-subscription?logo=npm&label=total%20downloads)](https://www.npmjs.com/package/dsh-codex-subscription)
-[![MIT](https://img.shields.io/badge/license-MIT-111111.svg)](LICENSE)
+[![MITNC-1.0](https://img.shields.io/badge/license-MITNC--1.0-111111.svg)](LICENSE)
 [![Star](https://img.shields.io/github/stars/WSL043/dsh-codex-subscription?style=flat&logo=github&label=Star)](https://github.com/WSL043/dsh-codex-subscription/stargazers)
 
 [主な機能](#highlights) · [インストール](#install) · [画像とスケッチ](#images-and-sketching) · [スマートフォンからのリモート操作](#phone-remote-control-beta) · [全機能](#all-features) · [ユーザーガイド（英語）](docs/GUIDE.en.md) · [トラブルシューティング](#troubleshooting) · [Agent](#agent-reference)
@@ -372,7 +372,7 @@ dsh plugin --profile web remove dsh-codex-subscription
 <details>
 <summary>プラグイン一覧にある公式 Codex バンドル（dsh-hooks-codex）とはどのような関係ですか？</summary>
 
-両者に関係はなく、併用できます。公式の Codex／Claude Code バンドルを使うと、DSH で Codex または Claude Code 形式のフック設定（ツール呼び出しの前後に実行されるスクリプト）を実行できます。このプラグインは ChatGPT サブスクリプションでサインインし、Codex モデル、利用枠、検索、画像、スマートフォンからのリモート操作を提供します。
+両者に関係はなく、併用できます。公式の Codex などのフックバンドルを使うと、DSH で対応形式のフック設定（ツール呼び出しの前後に実行されるスクリプト）を実行できます。このプラグインは ChatGPT サブスクリプションでサインインし、Codex モデル、利用枠、検索、画像、スマートフォンからのリモート操作を提供します。
 
 </details>
 
@@ -411,7 +411,7 @@ DSH で **プラグイン → プラグインを追加** を選択し、パッ�
 
 ## プロジェクトとサポート
 
-- **ChatGPT／Codex サブスクリプションのみ**を対象に、利用枠と予測、画像とスケッチ、サブタスク、診断情報を深く掘り下げています。Claude や Grok など、その他のサブスクリプションは対象外です。
+- **ChatGPT／Codex サブスクリプションのみ**を対象に、利用枠と予測、画像とスケッチ、サブタスク、診断情報を深く掘り下げています。他社サービスのサブスクリプションは対象外です。
 - **明示的に失敗させます**：リクエストが別の有料経路に黙ってフォールバックすることはありません。また、アカウントから返されない利用枠期間を捏造することもありません。
 - **公式 DSH リリースに追従します**：latest や next などの公式 DSH チャネルで、各リリースについてインストール、起動、削除、再インストールまで一連の動作を確認しています。検証済みバージョンは[互換性に関する注記](docs/DEVELOPMENT.md#compatibility)に記録されています。
 - モデル、利用枠、機能は、アカウントから実際に返される内容によって異なります。ChatGPT のバックエンドと DSH はそれぞれ独立して変更される場合があります。
@@ -433,6 +433,6 @@ DSH で **プラグイン → プラグインを追加** を選択し、パッ�
   </picture>
 </a>
 
-[中文](README.md) · [English](README.en.md) · **日本語** · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Русский](README.ru.md) · [Português](README.pt.md) · [MIT](LICENSE)
+[中文](README.md) · [English](README.en.md) · **日本語** · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Русский](README.ru.md) · [Português](README.pt.md) · [MITNC-1.0](LICENSE)
 
 [![powered by dsh](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)

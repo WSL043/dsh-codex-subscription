@@ -112,11 +112,11 @@ const snapshot = () => ({
   activeEditor: document.activeElement === editor(),
   card: box(document.querySelector('[data-composer-card]')),
   editor: box(editor()), scroll: box(document.querySelector('[data-input-scroll]')),
-  grow: box(document.querySelector('[data-dsh-claude-part="input-grow"]')),
+  grow: box(document.querySelector('[data-dsh-theme-part="input-grow"]')),
   placeholder: box(document.querySelector('[data-composer-placeholder]')),
   overlay: box(document.querySelector('.codex-composer-prediction')),
   button: box(document.querySelector('.codex-composer-prediction button')),
-  toolbar: box(document.querySelector('[data-dsh-claude-part="row"]')),
+  toolbar: box(document.querySelector('[data-dsh-theme-part="row"]')),
   overlayCount: document.querySelectorAll('.codex-composer-prediction').length,
   overlayParent: document.querySelector('.codex-composer-prediction')?.parentElement?.className ?? null,
   records: JSON.parse(JSON.stringify(records)),
@@ -135,14 +135,14 @@ const api = {
   setEnabled(enabled) { flushSync(() => preference.set({ composerPredictions: enabled ? 'on' : 'off' })); if (enabled) scheduleFocus() },
   replaceEditor() { flushSync(() => ui.set({ ...ui.getSnapshot(), editorKey: ui.getSnapshot().editorKey + 1 })); scheduleFocus() },
   setWrapperDisplayContents(enabled) {
-    document.querySelector('[data-dsh-claude-part="input-grow"]')?.classList.toggle('fixture-editor-contents', enabled)
+    document.querySelector('[data-dsh-theme-part="input-grow"]')?.classList.toggle('fixture-editor-contents', enabled)
   },
   setMounted(mounted) { flushSync(() => ui.set({ ...ui.getSnapshot(), mounted: Boolean(mounted) })); if (mounted) scheduleFocus() },
   setWidth(width) { flushSync(() => ui.set({ ...ui.getSnapshot(), width: Number(width) })); scheduleFocus() },
   setTheme(enabled) {
     document.documentElement.dataset.fixtureTheme = enabled ? 'on' : 'off'
-    document.body.toggleAttribute('data-dsh-claude-style', Boolean(enabled))
-    document.body.toggleAttribute('data-dsh-claude-composer-active', Boolean(enabled))
+    document.body.toggleAttribute('data-dsh-custom-theme', Boolean(enabled))
+    document.body.toggleAttribute('data-dsh-custom-composer-active', Boolean(enabled))
     for (const node of document.querySelectorAll('style[data-fixture-theme],link[data-fixture-theme]')) {
       if (node.sheet) node.sheet.disabled = !enabled
       if (node.tagName === 'LINK') node.disabled = !enabled
@@ -212,13 +212,13 @@ function Fixture() {
           <ComposerPrediction {...props} />
         </div>
         <div className="uV2eYG_scroll" data-input-scroll="">
-          <div className="uV2eYG_grow" data-dsh-claude-part="input-grow">
+          <div className="uV2eYG_grow" data-dsh-theme-part="input-grow">
             <div key={state.editorKey} className="uV2eYG_input" data-composer-input="" contentEditable suppressContentEditableWarning role="textbox" aria-label="Fixture composer editor" aria-multiline="true"
               onInput={event => updateDraft(event.currentTarget.textContent ?? '')} />
             {!draft.trim() && <div className="uV2eYG_placeholder" data-composer-placeholder="">Ask a question</div>}
           </div>
         </div>
-        <div className="uV2eYG_row" data-dsh-claude-part="row">
+        <div className="uV2eYG_row" data-dsh-theme-part="row">
           <button type="button" aria-label="Attach fixture">+</button>
           <span>Fixture model · toolbar must not overlap prediction</span>
           <button type="button" aria-label="Submit fixture" onClick={() => { records.submissions += 1 }}>Send</button>

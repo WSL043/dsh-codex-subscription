@@ -13,7 +13,7 @@ Melde dich mit ChatGPT Plus / Pro an, um GPT-6 und andere Codex-Modelle, Konting
 [![CI](https://github.com/WSL043/dsh-codex-subscription/actions/workflows/ci.yml/badge.svg)](https://github.com/WSL043/dsh-codex-subscription/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/dsh-codex-subscription?logo=npm&label=npm)](https://www.npmjs.com/package/dsh-codex-subscription)
 [![npm-Downloads insgesamt](https://img.shields.io/npm/dt/dsh-codex-subscription?logo=npm&label=total%20downloads)](https://www.npmjs.com/package/dsh-codex-subscription)
-[![MIT](https://img.shields.io/badge/license-MIT-111111.svg)](LICENSE)
+[![MITNC-1.0](https://img.shields.io/badge/license-MITNC--1.0-111111.svg)](LICENSE)
 [![Stern](https://img.shields.io/github/stars/WSL043/dsh-codex-subscription?style=flat&logo=github&label=Star)](https://github.com/WSL043/dsh-codex-subscription/stargazers)
 
 [Highlights](#highlights) · [Installation](#install) · [Bilder und Skizzieren](#images-and-sketching) · [Fernsteuerung per Smartphone](#phone-remote-control-beta) · [Alle Funktionen](#all-features) · [Benutzerhandbuch](docs/GUIDE.en.md) · [Fehlerbehebung](#troubleshooting) · [Agent](#agent-reference)
@@ -372,7 +372,7 @@ dsh plugin --profile web remove dsh-codex-subscription
 <details>
 <summary>In welchem Zusammenhang steht dies mit dem offiziellen Codex-Bundle (dsh-hooks-codex) in der Plugin-Liste?</summary>
 
-Sie sind unabhängig voneinander und können gemeinsam installiert werden. Mit den offiziellen Codex- / Claude Code-Bundles kann DSH Hooks-Konfigurationen im Codex- oder Claude Code-Stil ausführen (Skripte, die vor und nach Tool-Aufrufen laufen). Dieses Plugin meldet dich mit deinem ChatGPT-Abo an und stellt Codex-Modelle, Kontingent, Suche, Bilder und Fernsteuerung per Smartphone bereit.
+Sie sind unabhängig voneinander und können gemeinsam installiert werden. Mit den offiziellen Hooks-Bundles kann DSH Hooks-Konfigurationen im Codex- und verwandten Stilen ausführen (Skripte, die vor und nach Tool-Aufrufen laufen). Dieses Plugin meldet dich mit deinem ChatGPT-Abo an und stellt Codex-Modelle, Kontingent, Suche, Bilder und Fernsteuerung per Smartphone bereit.
 
 </details>
 
@@ -411,7 +411,7 @@ Die CLI wird nur für unabhängige Teilaufgaben mit Codex (Abo) benötigt. Chat,
 
 ## Projekt und Support
 
-- **Nur ChatGPT-/Codex-Abo**, mit ausführlichen Funktionen: Kontingent und Prognosen, Bilder und Skizzen, Teilaufgaben, Diagnosedaten. Andere Abos wie Claude oder Grok sind nicht Gegenstand des Projekts.
+- **Nur ChatGPT-/Codex-Abo**, mit ausführlichen Funktionen: Kontingent und Prognosen, Bilder und Skizzen, Teilaufgaben, Diagnosedaten. Abos anderer Anbieter sind nicht Gegenstand des Projekts.
 - **Fehler werden ausdrücklich gemeldet**: Anfragen weichen niemals stillschweigend auf einen anderen kostenpflichtigen Zugangsweg aus, und Kontingentzeiträume, die das Konto nicht zurückgibt, werden niemals erfunden.
 - **Folgt den offiziellen DSH-Versionen**: Jede Version wird durchgängig (Installation, Start, Entfernung, Neuinstallation) mit offiziellen DSH-Kanälen wie latest und next getestet; verifizierte Versionen sind in den [Kompatibilitätshinweisen](docs/DEVELOPMENT.md#compatibility) festgehalten.
 - Modelle, Kontingent und Funktionen hängen davon ab, was dein Konto tatsächlich zurückgibt; das ChatGPT-Backend und DSH können sich unabhängig voneinander ändern.
@@ -433,6 +433,6 @@ Wenn dir dieses Projekt nützlich ist, hilft der [Stern-Button](https://github.c
   </picture>
 </a>
 
-[中文](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [Español](README.es.md) · [Français](README.fr.md) · **Deutsch** · [Русский](README.ru.md) · [Português](README.pt.md) · [MIT](LICENSE)
+[中文](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [Español](README.es.md) · [Français](README.fr.md) · **Deutsch** · [Русский](README.ru.md) · [Português](README.pt.md) · [MITNC-1.0](LICENSE)
 
 [![powered by dsh](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)

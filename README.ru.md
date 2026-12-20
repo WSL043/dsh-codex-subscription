@@ -13,7 +13,7 @@
 [![CI](https://github.com/WSL043/dsh-codex-subscription/actions/workflows/ci.yml/badge.svg)](https://github.com/WSL043/dsh-codex-subscription/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/dsh-codex-subscription?logo=npm&label=npm)](https://www.npmjs.com/package/dsh-codex-subscription)
 [![total npm downloads](https://img.shields.io/npm/dt/dsh-codex-subscription?logo=npm&label=total%20downloads)](https://www.npmjs.com/package/dsh-codex-subscription)
-[![MIT](https://img.shields.io/badge/license-MIT-111111.svg)](LICENSE)
+[![MITNC-1.0](https://img.shields.io/badge/license-MITNC--1.0-111111.svg)](LICENSE)
 [![Star](https://img.shields.io/github/stars/WSL043/dsh-codex-subscription?style=flat&logo=github&label=Star)](https://github.com/WSL043/dsh-codex-subscription/stargazers)
 
 [Основные возможности](#highlights) · [Установка](#install) · [Изображения и рисование](#images-and-sketching) · [Удалённое управление с телефона](#phone-remote-control-beta) · [Все возможности](#all-features) · [Руководство пользователя (на английском)](docs/GUIDE.en.md) · [Решение проблем (на английском)](#troubleshooting) · [Agent](#agent-reference)
@@ -372,7 +372,7 @@ dsh plugin --profile web remove dsh-codex-subscription
 <details>
 <summary>Как это связано с официальным пакетом Codex (dsh-hooks-codex) в списке плагинов?</summary>
 
-Они не связаны, и их можно установить вместе. Официальные пакеты Codex / Claude Code позволяют DSH выполнять конфигурации хуков в стиле Codex или Claude Code (скрипты, запускаемые до и после вызовов инструментов). Этот плагин выполняет вход через подписку ChatGPT и предоставляет модели Codex, квоту, поиск, создание изображений и удалённое управление с телефона.
+Они не связаны, и их можно установить вместе. Официальные пакеты хуков позволяют DSH выполнять конфигурации хуков в стиле Codex и совместимых форматов (скрипты, запускаемые до и после вызовов инструментов). Этот плагин выполняет вход через подписку ChatGPT и предоставляет модели Codex, квоту, поиск, создание изображений и удалённое управление с телефона.
 
 </details>
 
@@ -411,7 +411,7 @@ CLI требуется только для независимых подзада
 
 ## Проект и поддержка
 
-- **Только подписка ChatGPT / Codex**, глубокая проработка: квота и прогнозирование, изображения и наброски, подзадачи, диагностика. Другие подписки, например Claude или Grok, не входят в область проекта.
+- **Только подписка ChatGPT / Codex**, глубокая проработка: квота и прогнозирование, изображения и наброски, подзадачи, диагностика. Подписки других провайдеров не входят в область проекта.
 - **Явно сообщает об ошибках**: запросы никогда незаметно не переключаются на другой платный способ, а окна квоты, которые аккаунт не возвращает, никогда не выдумываются.
 - **Следит за официальными выпусками DSH**: каждый выпуск полностью проверяется (установка, запуск, удаление, повторная установка) в официальных каналах DSH, таких как latest и next; проверенные версии указаны в [заметках о совместимости](docs/DEVELOPMENT.md#compatibility).
 - Модели, квота и функции зависят от фактических данных, возвращаемых вашим аккаунтом; бэкенд ChatGPT и DSH могут меняться независимо друг от друга.
@@ -433,6 +433,6 @@ CLI требуется только для независимых подзада
   </picture>
 </a>
 
-[中文](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · **Русский** · [Português](README.pt.md) · [MIT](LICENSE)
+[中文](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · **Русский** · [Português](README.pt.md) · [MITNC-1.0](LICENSE)
 
 [![powered by dsh](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
