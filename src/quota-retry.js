@@ -71,10 +71,10 @@ function shortResetDelay(usage, nowMs, maxWaitMs, resetMarginMs) {
     if (limit?.id !== 'codex') continue
     for (const window of limit?.windows ?? []) {
       if (!Number.isFinite(window?.usedPercent) || window.usedPercent < EXHAUSTED_PERCENT) continue
-      // Every exhausted primary window must be recoverable within the cap. If a
-      // weekly or malformed meter also blocks the request, retrying after only
-      // the short window resets would wake the turn too early.
-      if (!Number.isFinite(window?.windowSeconds) || window.windowSeconds * 1_000 > maxWaitMs) return undefined
+      // Every exhausted primary window must reset within the cap, whatever its
+      // nominal length. A weekly window can be exhausted close enough to its
+      // reset to wait out; waking after only a short window resets would still
+      // leave the request blocked by the weekly window.
       if (!Number.isFinite(window?.resetsAt)) return undefined
       const delayMs = window.resetsAt * 1_000 - nowMs
       if (delayMs <= 0 || delayMs + resetMarginMs > maxWaitMs) return undefined
@@ -163,8 +163,8 @@ export const catalogModelsReady = modelCatalog => async () => {
 }
 
 /**
- * Recover a Codex subscription RATE_LIMIT only when the backend confirms an
- * exhausted short quota window whose reset is close enough to wait out.
+ * Recover a Codex subscription RATE_LIMIT only when the backend confirms
+ * exhausted quota windows whose resets are all close enough to wait out.
  *
  * The listener owns the authoritative wait from `/wham/usage` and publishes
  * the host's standard model-retry surface event so the turn shows the reason,
