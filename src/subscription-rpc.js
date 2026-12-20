@@ -23,6 +23,7 @@ import { normalizeSubagentModel } from './subagent-defaults.js'
 import { capabilityPatch } from './capability-settings.js'
 import { ORIGINAL_IMAGE_CHUNK_BYTES, ORIGINAL_IMAGE_ID_PATTERN } from './image-original-contract.js'
 import { applyAccountTransition } from './account-transition.js'
+import { dedicatedProxySnapshot, normalizeProxy, readAccountProxyConfig, saveDedicatedProxy, testDedicatedProxy, writeAccountProxyConfig } from './oauth-proxy.js'
 
 const ok = value => ({ ok: true, value })
 
@@ -207,6 +208,7 @@ export function createSubscriptionRpcHandler({
   closeConnections,
   onAccountChanged,
   onCleanupFailure,
+  listAccounts,
 }) {
   const handleNativeVoice = (action, payload, signal) => rpcAction(signal, async () => {
     if (!nativeVoice) return publicError('voice-native-unavailable', 'Native voice is unavailable')
@@ -366,6 +368,123 @@ export function createSubscriptionRpcHandler({
     return publicError('internal', 'Could not update preferences')
   })
 
+  const proxySnapshot = async () => {
+    const { raw: _raw, ...base } = dedicatedProxySnapshot()
+    const config = readAccountProxyConfig()
+    let vaultAccounts = []
+    try {
+      vaultAccounts = await (listAccounts?.() ?? [])
+    } catch { /* vault accounts are optional metadata for the settings UI */ }
+    const accounts = (Array.isArray(vaultAccounts) ? vaultAccounts : []).map(account => {
+      const entry = config.accounts[account.id]
+      return {
+        id: account.id,
+        label: account.label,
+        ...(account.email === undefined ? {} : { email: account.email }),
+        active: account.active === true,
+        primary: entry === undefined ? '' : entry.primaryRaw,
+        fallbacks: entry === undefined ? [] : entry.fallbacksRaw.filter(item => item !== ''),
+        valid: entry === undefined ? true : entry.valid,
+      }
+    })
+    return {
+      ...base,
+      accountProxyFile: config.filePath,
+      accountProxyFileExists: config.exists,
+      accountProxyValid: config.valid,
+      accountProxyError: config.error ?? null,
+      allowHostNetworkFallback: config.allowHostNetworkFallback === true,
+      accounts,
+    }
+  }
+  const handleProxy = (endpoint, payload, signal) => rpcAction(signal, async () => {
+    const snapshot = dedicatedProxySnapshot()
+    if (endpoint === 'proxy/status') return ok(await proxySnapshot())
+    if (endpoint === 'proxy/save') {
+      if (snapshot.envOverride) throw Object.assign(new Error('Proxy is overridden by DSH_CODEX_SUBSCRIPTION_PROXY'), { code: 'proxy-env-locked' })
+      await saveDedicatedProxy(typeof payload?.url === 'string' ? payload.url : '')
+      return ok(await proxySnapshot())
+    }
+    if (endpoint === 'proxy/account/save') {
+      if (snapshot.envOverride) throw Object.assign(new Error('Proxy is overridden by DSH_CODEX_SUBSCRIPTION_PROXY'), { code: 'proxy-env-locked' })
+      const id = typeof payload?.id === 'string' ? payload.id : ''
+      let vaultAccounts = []
+      try {
+        vaultAccounts = await (listAccounts?.() ?? [])
+      } catch { /* handled as unknown account */ }
+      if (!Array.isArray(vaultAccounts) || !vaultAccounts.some(account => account.id === id)) {
+        throw Object.assign(new Error('Unknown Codex account'), { code: 'invalid-account' })
+      }
+      const primaryRaw = typeof payload?.primary === 'string' ? payload.primary.trim() : ''
+      if (payload?.primary !== undefined && payload?.primary !== null && typeof payload?.primary !== 'string') {
+        throw Object.assign(new Error('Invalid proxy URL'), { code: 'invalid-proxy' })
+      }
+      const rawFallbacks = payload?.fallbacks === undefined || payload?.fallbacks === null ? [] : payload.fallbacks
+      if (!Array.isArray(rawFallbacks) || rawFallbacks.length > 16 || rawFallbacks.some(item => typeof item !== 'string')) {
+        throw Object.assign(new Error('Invalid proxy URL'), { code: 'invalid-proxy' })
+      }
+      const primary = primaryRaw === '' ? undefined : normalizeProxy(primaryRaw)
+      if (primaryRaw !== '' && primary === undefined) throw Object.assign(new Error('Invalid proxy URL'), { code: 'invalid-proxy' })
+      const fallbacks = []
+      for (const raw of rawFallbacks) {
+        const item = raw.trim()
+        if (item === '') continue
+        const normalized = normalizeProxy(item)
+        if (normalized === undefined) throw Object.assign(new Error('Invalid proxy URL'), { code: 'invalid-proxy' })
+        if (normalized !== primary && !fallbacks.includes(normalized)) fallbacks.push(normalized)
+      }
+      const config = readAccountProxyConfig()
+      const next = { ...config, accounts: { ...config.accounts } }
+      if (primary === undefined && fallbacks.length === 0) delete next.accounts[id]
+      else next.accounts[id] = { primaryRaw, fallbacksRaw: fallbacks, primary, fallbacks, valid: true }
+      await writeAccountProxyConfig(next)
+      return ok(await proxySnapshot())
+    }
+    if (endpoint === 'proxy/policy/save') {
+      if (typeof payload?.allowHostNetworkFallback !== 'boolean') {
+        throw Object.assign(new Error('Invalid host fallback setting'), { code: 'invalid-input' })
+      }
+      const config = readAccountProxyConfig()
+      await writeAccountProxyConfig({ ...config, allowHostNetworkFallback: payload.allowHostNetworkFallback })
+      return ok(await proxySnapshot())
+    }
+    if (endpoint === 'proxy/account/test') {
+      const rawUrls = Array.isArray(payload?.urls) ? payload.urls : []
+      if (rawUrls.length > 16) throw Object.assign(new Error('Too many proxies to test'), { code: 'invalid-input' })
+      const results = []
+      for (const raw of rawUrls) {
+        if (typeof raw !== 'string') continue
+        const value = raw.trim()
+        if (value === '') continue
+        const normalized = normalizeProxy(value)
+        if (normalized === undefined) {
+          results.push({ url: value, ok: false, error: 'invalid-proxy' })
+          continue
+        }
+        try {
+          const result = await testDedicatedProxy(normalized, signal)
+          results.push({ url: normalized, ok: true, ...result })
+        } catch (error) {
+          results.push({ url: normalized, ok: false, error: signal?.aborted ? 'aborted' : error?.message ?? 'connection-failed' })
+        }
+      }
+      return ok({ results })
+    }
+    const raw = typeof payload?.url === 'string' && payload.url.trim() !== '' ? payload.url.trim() : snapshot.url ?? ''
+    const normalized = normalizeProxy(raw)
+    if (normalized === undefined) throw Object.assign(new Error('Invalid proxy URL'), { code: 'invalid-proxy' })
+    return ok(await testDedicatedProxy(normalized, signal))
+  }, error => {
+    if (error?.code === 'invalid-proxy') return publicError('invalid-input', 'Proxy URL must be a valid http:// or https:// address')
+    if (error?.code === 'invalid-account') return publicError('invalid-input', 'Unknown Codex account')
+    if (error?.code === 'invalid-input') return publicError('invalid-input', 'Invalid proxy setting')
+    if (error?.code === 'proxy-env-locked') return publicError('unavailable', 'Proxy is overridden by DSH_CODEX_SUBSCRIPTION_PROXY')
+    return publicError('operation-error', endpoint === 'proxy/save' || endpoint === 'proxy/account/save' || endpoint === 'proxy/policy/save'
+      ? 'Could not save proxy setting'
+      : endpoint === 'proxy/test' || endpoint === 'proxy/account/test'
+        ? 'Could not connect through the proxy'
+        : 'Could not read proxy setting')
+  })
   const handleResetCredit = (endpoint, payload, signal) => rpcAction(signal, async () => {
     const value = endpoint === 'reset-credit/inspect'
       ? await resetCreditService.inspect({ signal })
@@ -514,6 +633,12 @@ export function createSubscriptionRpcHandler({
       ok(await planHistoryReader.read({ force: payload?.force === true, signal })),
     error => publicError('internal', knownErrorMessage(USAGE_KNOWN_ERRORS, error, 'Could not read ChatGPT usage history'))),
 
+    'proxy/status': (payload, signal) => handleProxy('proxy/status', payload, signal),
+    'proxy/save': (payload, signal) => handleProxy('proxy/save', payload, signal),
+    'proxy/test': (payload, signal) => handleProxy('proxy/test', payload, signal),
+    'proxy/account/save': (payload, signal) => handleProxy('proxy/account/save', payload, signal),
+    'proxy/account/test': (payload, signal) => handleProxy('proxy/account/test', payload, signal),
+    'proxy/policy/save': (payload, signal) => handleProxy('proxy/policy/save', payload, signal),
     'reset-credit/inspect': (payload, signal) => handleResetCredit('reset-credit/inspect', payload, signal),
     'reset-credit/prepare': (payload, signal) => handleResetCredit('reset-credit/prepare', payload, signal),
     'reset-credit/consume': (payload, signal) => handleResetCredit('reset-credit/consume', payload, signal),

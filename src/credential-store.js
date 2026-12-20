@@ -180,7 +180,7 @@ export function createCodexAuthService(models, store, options = {}) {
           interaction.signal?.throwIfAborted()
           if (input.renewId !== undefined) await accountVault.renew(input.renewId, credential, interaction.signal)
           else await accountVault.add(input.label, credential)
-        })
+        }, input.renewId === undefined ? undefined : { accountId: input.renewId })
       }
       return runLogin(() => models.login(PROVIDER, 'oauth', interaction))
     },

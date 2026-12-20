@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { closeOpenAICodexWebSocketSessions, resetOpenAICodexWebSocketDebugStats, getOpenAICodexWebSocketDebugStats } from '@earendil-works/pi-ai/api/openai-codex-responses'
 import { CODEX_WEBSOCKET_MESSAGE_TOO_LARGE, resolveCodexOAuthProxy } from './oauth-network.js'
+import { buildProxyPlan, isExplicitProxyMode, resolveAccountKeyForRequest, selectProxyRoute } from './oauth-proxy.js'
 
 /**
  * Who a bearer token belongs to, stable across refreshes: the ChatGPT account id inside the token, so a
@@ -21,7 +22,7 @@ const hash = value => createHash('sha256').update(JSON.stringify(value)).digest(
 const zero = () => Object.fromEntries(COUNTERS.map(key => [key, 0]))
 
 /** Policy owns only recovery timing. SDK owns sockets, fallback and continuation. */
-export function createSubscriptionConnection({ resolveMode = () => 'sse', resolveProxy = resolveCodexOAuthProxy,
+export function createSubscriptionConnection({ resolveMode = () => 'sse', resolveProxy,
   sdk = defaultSdk, now = () => performance.now(), random = Math.random,
   cooldownMs = 30000, maxCooldownMs = 300000, maxSessions = 256, idleMs = 30 * 60000,
 } = {}) {
@@ -80,7 +81,20 @@ export function createSubscriptionConnection({ resolveMode = () => 'sse', resolv
       if (!options.sessionId || options.cacheRetention === 'none') return sse(options, preference, 'no-session')
       const startedEpoch = epoch
       const endpoint = new URL(model?.baseUrl ?? 'https://chatgpt.com/backend-api')
-      const proxy = await resolveProxy({ target: endpoint, signal: options.signal })
+      let proxy
+      if (resolveProxy !== undefined) {
+        proxy = await resolveProxy({ target: endpoint, signal: options.signal })
+      } else if (!isExplicitProxyMode(options.env ?? process.env)) {
+        proxy = await resolveCodexOAuthProxy({ target: endpoint, signal: options.signal })
+      } else {
+        const env = options.env ?? process.env
+        const accountId = typeof options.proxyAccountId === 'string' && options.proxyAccountId !== ''
+          ? options.proxyAccountId
+          : await resolveAccountKeyForRequest({ apiKey: options.apiKey, headers: options.headers, area: 'model' })
+        const plan = await buildProxyPlan({ target: endpoint, signal: options.signal, env, accountId, apiKey: options.apiKey })
+        const route = await selectProxyRoute(plan, { target: endpoint, signal: options.signal, env })
+        proxy = route.type === 'proxy' ? route.url : undefined
+      }
       options.signal?.throwIfAborted()
       if (startedEpoch !== epoch) throw new DOMException('Connection scope was cleared', 'AbortError')
       const group = hash([namespace, tokenScope(options.apiKey), endpoint.href, proxy])

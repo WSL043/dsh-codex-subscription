@@ -3,6 +3,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { PROJECT_URL, useAccountStatusSnapshot, usePreferenceSnapshot } from './client-shared.js'
 import { Button } from './client-primitives.jsx'
 import { CreatePage, FeatureOverview, ModelsPage, MorePage, QuotaSettingsCard, ToolsPage } from './client-pages.jsx'
+import { ProxyPage } from './client-proxy-page.jsx'
 import { composerPredictionAccountKey } from './composer-prediction-controller.js'
 import { AccountCard, AccountFailureCard } from './client-account.jsx'
 import { UsageCard } from './client-usage.jsx'
@@ -73,7 +74,7 @@ export function CodexSection({ preference, rpc, accountStatus, t, diagnostics, d
   const tabsRef = useRef(null)
   useBackdropOf(tabsRef)
   const id = useId()
-  const tabs = ['start', 'models', 'tools', 'create', 'more']
+  const tabs = ['start', 'models', 'tools', 'create', 'proxy', 'more']
   const accountSnapshot = useAccountStatusSnapshot(accountStatus)
   const account = accountSnapshot.account
   const [resetKey, setResetKey] = useState(0)
@@ -110,6 +111,7 @@ export function CodexSection({ preference, rpc, accountStatus, t, diagnostics, d
     <div className="codexFlat" role="tabpanel" id={`${id}-tools`} aria-labelledby={`${id}-tools-tab`} hidden={tab !== 'tools'}>{visited.has('tools') && <ToolsPage preference={preference} rpc={rpc} t={t} accountSnapshot={accountSnapshot} retryAccount={accountStatus.retry} active={tab === 'tools'} webSettingsContext={webSettingsContext}
       openSubagentBundle={openSubagentBundle && (() => { openSubagentBundle(); if (!embedded) close?.() })} />}</div>
     <div className="codexFlat" role="tabpanel" id={`${id}-create`} aria-labelledby={`${id}-create-tab`} hidden={tab !== 'create'}>{visited.has('create') && <CreatePage preference={preference} t={t} />}</div>
+    <div className="codexFlat" role="tabpanel" id={`${id}-proxy`} aria-labelledby={`${id}-proxy-tab`} hidden={tab !== 'proxy'}>{visited.has('proxy') && <ProxyPage rpc={rpc} t={t} active={tab === 'proxy'} />}</div>
     <div className="codexFlat" role="tabpanel" id={`${id}-more`} aria-labelledby={`${id}-more-tab`} hidden={tab !== 'more'}>{visited.has('more') && <MorePage preference={preference} rpc={rpc} t={t} diagnostics={diagnostics} active={tab === 'more'} />}</div>
   </section>
 }

@@ -5,6 +5,7 @@ const sections = {
   models: ['pickerModelsTitle','effortVisibility','defaultModelTitle','defaultReasoningEffort','defaultSpeedTitle','speedShortcutTitle','customInstructionsTitle','contextTitle','reviewModelTitle','verbosityTitle','modelsSectionTitle','compactionTitle','answerStyleTitle','connectionTitle','advancedTitle','streamIdleTimeoutTitle','legacyModelPicker','composerPredictions','reasoningSummary','inputImageDetail','reasoningCache','retryPolicy'],
   tools: ['skydiveTitle','searchTitle','fetchTitle','connectors','subagentBackendTitle','otherModelsTitle'],
   create: ['imageSettings','featureSketchTitle','imageAdvancedTitle','imageGenerationRow','imageEditingRow','imageShortcutRow','imageViewerRow','imageModel','imageQuality'],
+  proxy: ['proxyTitle','proxyUrlLabel','proxyHint','proxyTest'],
   more: ['remoteTitle','voiceTitle','storageForecast','diagnostics','diagnosticsHealthTitle'],
 }
 

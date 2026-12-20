@@ -1,6 +1,7 @@
 import { mkdir } from 'node:fs/promises'
 import { authenticatedSubagentChild, createSubagentTokens } from './subagent-auth.js'
 import { resolveCodexOAuthProxy } from './oauth-network.js'
+import { buildProxyPlan, isExplicitProxyMode, markProxyFailure, materializeProxyCandidates, resolveAccountKeyForRequest, testProxyTarget } from './oauth-proxy.js'
 import { compareVersions } from './dsh-compatibility.js'
 import { effectiveCodexSpeedMode } from './settings-contract.js'
 
@@ -98,10 +99,35 @@ export function createSubscriptionSubagent({ ctx, nativeHome, resolveAuth, store
           thread.serviceTier = mode === 'fast' ? 'priority' : mode === 'ultrafast' ? 'ultrafast' : 'default'
         }
         const { official, Transport, argv } = await load()
-        const proxy = await resolveCodexOAuthProxy({ target: new URL('https://chatgpt.com/') })
+        const target = new URL('https://chatgpt.com/')
+        let proxy
+        if (isExplicitProxyMode(process.env)) {
+          const accountId = await resolveAccountKeyForRequest({ area: 'model' })
+          const plan = await buildProxyPlan({ target, env: process.env, accountId })
+          const candidates = await materializeProxyCandidates(plan, { target, env: process.env })
+          if (candidates.length === 0) throw plan.error ?? new Error('No proxy available: the Codex subscription proxy is unavailable')
+          let selected
+          for (const candidate of candidates) {
+            signal.throwIfAborted()
+            if (candidate.type === 'direct') { selected = candidate; break }
+            try {
+              const result = await testProxyTarget(candidate.url, target.href, 6000, signal)
+              if (result.status >= 500) throw Object.assign(new Error(`Proxy exit returned HTTP ${result.status}`), { code: 'proxy-bad-status' })
+              selected = candidate
+              break
+            } catch (error) {
+              if (signal.aborted) throw error
+              markProxyFailure(candidate.url, error)
+            }
+          }
+          if (selected === undefined) throw new Error('No proxy available: the Codex subscription proxy is unavailable')
+          proxy = selected.type === 'proxy' ? selected.url : undefined
+        } else {
+          proxy = await resolveCodexOAuthProxy({ target })
+        }
         signal.throwIfAborted()
         await mkdir(nativeHome, { recursive: true })
-        const env = { CODEX_HOME: nativeHome, ...(proxy ? { HTTPS_PROXY: proxy, HTTP_PROXY: proxy, ALL_PROXY: proxy } : {}) }
+        const env = { CODEX_HOME: nativeHome, ...(proxy ? { HTTPS_PROXY: proxy, HTTP_PROXY: proxy, ALL_PROXY: proxy, https_proxy: proxy, http_proxy: proxy, all_proxy: proxy } : {}) }
         let delegate
         official.apply({
           subagents: { registerProvider(value) { delegate = value } },

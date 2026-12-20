@@ -4,6 +4,7 @@ import { countActivity } from './activity-summary.js'
 // Supported peer cohorts are audited here so upstream updates do not silently
 // change authentication, replay or cache semantics.
 import { diagnosticLog } from './diagnostic-log.js'
+import { resolveAccountKeyForRequest } from './oauth-proxy.js'
 import { withNativeAudioAttachments } from './codex-audio.js'
 import { redactRequest } from './failure-capture.js'
 import { hoistLeadingSystem, runtimeVersions, understandsSystemMessages } from './pi-ai-compat.js'
@@ -385,9 +386,15 @@ export function openaiCodexSubscriptionProvider({
       effectiveSource = { ...source, options: next }
       health = streamHealth.begin({ reason: request.diagnostic?.selectionReason, sessionId: direct ? undefined : options?.sessionId, configured: request.diagnostic?.preference ?? request.options?.transport, selected: next.transport })
       const scopedNetwork = direct ? request.network : overrides ?? request.network
+      const proxyAccountId = await resolveAccountKeyForRequest({
+        apiKey: options?.apiKey,
+        headers: options?.headers,
+        area: 'model',
+      })
       stage = 'request'
       return { next, network: {
         ...scopedNetwork, modelAttempt: true,
+        proxyAccountId: proxyAccountId ?? null,
         onRoute(route) { attempt.route(route); scopedNetwork?.onRoute?.(route) },
         onModelFetchPath(fetchPath) { attempt.configure({ fetchPath }) },
         onModelRequestCompression(requestCompression) { attempt.configure({ requestCompression }) },
@@ -493,7 +500,7 @@ export function openaiCodexSubscriptionProvider({
       ...provider.auth,
       oauth: {
         ...provider.auth.oauth,
-        refresh: (credential, signal) => runOAuthRefresh(() => provider.auth.oauth.refresh(credential, signal), signal),
+        refresh: (credential, signal) => runOAuthRefresh(() => provider.auth.oauth.refresh(credential, signal), signal, credential),
       },
       apiKey: requestToken,
     }),

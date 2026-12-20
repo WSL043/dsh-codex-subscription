@@ -290,6 +290,16 @@ GPT-6.2 及后续模型会自动把可复用的系统指令放到 Responses `inp
 
 如需用 billion-context 压缩对话，请使用 **3.2.14 或更新版本**的订阅插件，启用 billion-context，选择 **SSE**，并保持 `DSH_CODEX_SSE_PROXY` 未设置。如果 billion-context 的上游连接需要自动发现 Windows 系统代理，请将其上游代理模式设为 `auto`，并确认正在运行的代理已加载该设置。检查 billion-context 日志，确认同一会话有模型请求和压缩块。仅有正常回复或能调用 `acp_status`，不足以确认压缩已生效。验证配置见 [#254](https://github.com/WSL043/dsh-codex-subscription/issues/254)。
 
+### 账号级与全局插件代理
+
+如需只让 Codex 订阅插件使用指定代理，可打开 **设置 → Codex 订阅 → 代理**。页面将全局默认代理保存在 `$DSH_HOME/codex-subscription.proxy`，将账号级主/备用代理保存在 `$DSH_HOME/codex-subscription.account-proxies.json`（均以仅属主可读写的权限原子写入）。环境变量 `DSH_CODEX_SUBSCRIPTION_PROXY` 会覆盖这两处设置并锁定页面编辑；`DSH_CODEX_SUBSCRIPTION_PROXY_FILE` 与 `DSH_CODEX_SUBSCRIPTION_ACCOUNT_PROXIES_FILE` 可改写文件位置。
+
+插件的 HTTPS 与 WebSocket 请求按 **账号主代理 → 账号备用代理（按顺序）→ 全局默认代理** 选择。账号通过请求凭据匹配，无凭据的请求使用当前账号；新增登录使用全局默认代理，续期已有账号使用该账号的代理。只有连接失败、代理 CONNECT 被拒绝或连接超时时才切换下一候选；目标站点正常返回的 HTTP 错误不会切换代理。失败的代理会进入冷却期后再重试。
+
+如果既没有配置插件代理，也没有开启宿主兜底策略，插件保持原有的环境变量／系统代理行为。一旦配置了任何插件代理或策略，在没有可用候选时插件会 fail-closed 报错：**宿主网络兜底**默认关闭；开启后才允许在所有已配置代理都失败后尝试宿主环境代理、系统代理或直连。宿主兜底仅作用于插件自身的请求，不影响 DSH 其他流量或浏览器请求。
+
+对于模型 SSE，`DSH_CODEX_SSE_PROXY` 仍是专用传输覆盖项，优先于上述候选链。未设置该项时，显式插件代理设置会让模型 SSE 继续经过宿主 fetch 中间件，从而保留压缩等中间件能力。
+
 
 ### 高级实验选项
 

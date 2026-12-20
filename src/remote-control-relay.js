@@ -8,6 +8,7 @@ import { HttpsProxyAgent } from 'https-proxy-agent'
 import { fedrampHeaders } from './account-vault.js'
 import { diagnosticLog } from './diagnostic-log.js'
 import { resolveCodexOAuthProxy } from './oauth-network.js'
+import { markProxyFailure, markProxySuccess } from './oauth-proxy.js'
 import { phoneLog } from './remote-control-log.js'
 
 export const REMOTE_CONTROL_BASE_URL = 'https://chatgpt.com/backend-api/'
@@ -432,6 +433,8 @@ export function createRemoteControlRelay(options) {
       // so a silent proxy cannot retain a connection after stop or timeout.
       const connecting = new AbortController()
       const agent = proxy ? new HttpsProxyAgent(proxy, { signal: connecting.signal }) : undefined
+      let opened = false
+      let responded = false
       const ws = new options.WebSocket(endpoints.websocket.toString(), {
         handshakeTimeout: REQUEST_TIMEOUT_MS,
         ...(agent ? { agent } : {}),
@@ -454,6 +457,7 @@ export function createRemoteControlRelay(options) {
       const handshake = setTimeout(() => {
         stopBeat()
         try { (ws.terminate ?? ws.close).call(ws) } catch { /* the error/close handler follows */ }
+        if (proxy && !signal.aborted) markProxyFailure(proxy)
         reject(new RemoteControlError('timeout', 'Remote Control connection timed out'))
       }, REQUEST_TIMEOUT_MS)
       const hearFrom = () => {
@@ -462,6 +466,8 @@ export function createRemoteControlRelay(options) {
       }
       const stopBeat = () => { clearTimeout(handshake); clearInterval(ping); clearTimeout(silent); connecting.abort(); agent?.destroy() }
       ws.on('open', () => {
+        opened = true
+        if (proxy) markProxySuccess(proxy)
         clearTimeout(handshake)
         state.status = 'connected'; state.connectedAt = now(); state.lastError = undefined
         diagnosticLog.info('phone', 'connected to the Codex relay')
@@ -476,6 +482,7 @@ export function createRemoteControlRelay(options) {
       ws.on('pong', hearFrom)
       // A refused upgrade carries the relay's Retry-After, which the next attempt honours.
       ws.on('unexpected-response', (request, response) => {
+        responded = true
         stopBeat()
         const error = new RemoteControlError(response?.statusCode === 401 || response?.statusCode === 403 ? 'unauthorized' : 'socket', `Unexpected server response: ${response?.statusCode}`)
         if (response?.statusCode === 429 || response?.statusCode >= 500) error.retryAfterMs = retryAfterMs(String(response.headers?.['retry-after'] ?? ''), now())
@@ -512,8 +519,17 @@ export function createRemoteControlRelay(options) {
       ws.on('message', data => {
         queue = queue.then(() => receive(String(data))).catch(error => { state.lastError = error?.code ?? 'protocol'; phoneLog('relay message failed', { code: error?.code, error: error?.message }, 'error') })
       })
-      ws.on('error', error => { stopBeat(); reject(new RemoteControlError('socket', error?.message ?? 'socket error')) })
-      ws.on('close', () => { stopBeat(); signal.removeEventListener('abort', onAbort); resolve() })
+      ws.on('error', error => {
+        if (proxy && !opened && !responded && !signal.aborted) markProxyFailure(proxy, error)
+        stopBeat()
+        reject(new RemoteControlError('socket', error?.message ?? 'socket error'))
+      })
+      ws.on('close', () => {
+        if (proxy && !opened && !responded && !signal.aborted) markProxyFailure(proxy)
+        stopBeat()
+        signal.removeEventListener('abort', onAbort)
+        resolve()
+      })
       if (signal.aborted) onAbort()
     })
     // The phones' streams outlive the socket: they continue on the next connection, with what they missed sent again.

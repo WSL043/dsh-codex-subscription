@@ -23,8 +23,8 @@ export const Input = forwardRef(function Input({ className, ...props }, ref) {
   return <span className={classes('dcsInput', className)}><input ref={ref} {...props} /></span>
 })
 
-export function Switch({ checked, onChange, label, disabled, title, className }) {
-  return <button type="button" role="switch" aria-checked={checked} aria-label={label} title={title}
+export function Switch({ checked, onChange, label, disabled, title, className, ariaDescribedby }) {
+  return <button type="button" role="switch" aria-checked={checked} aria-label={label} title={title} aria-describedby={ariaDescribedby}
     disabled={disabled} className={classes('dcsSwitch', className)} onClick={() => onChange(!checked)}><span /></button>
 }
 

@@ -91,6 +91,66 @@ function normalizeLabel(value) {
   return label
 }
 
+// Proxy routing resolves the account from request credentials without awaiting
+// the vault on every request. Keep indexes updated from every validated record.
+const accountCredentialIndex = new Map()
+const accountChatgptIdIndex = new Map()
+const accountEmailIndex = new Map()
+let activeAccountIdCache
+let proxyAccountVault
+
+export function setProxyAccountVault(vault) {
+  proxyAccountVault = vault
+}
+
+function rememberVaultPayload(payload) {
+  if (!payload || !Array.isArray(payload.accounts)) return
+  if (typeof payload.activeId === 'string' && payload.activeId !== '') activeAccountIdCache = payload.activeId
+  for (const account of payload.accounts) {
+    if (!account || typeof account.id !== 'string' || !account.id) continue
+    const credential = account.credential
+    if (!credential || typeof credential !== 'object') continue
+    if (typeof credential.access === 'string' && credential.access !== '') accountCredentialIndex.set(credential.access, account.id)
+    if (typeof credential.accountId === 'string' && credential.accountId !== '') accountChatgptIdIndex.set(credential.accountId, account.id)
+    if (typeof credential.email === 'string' && credential.email !== '') accountEmailIndex.set(credential.email.toLowerCase(), account.id)
+  }
+}
+
+export function accountKeyForAccessTokenSync(access) {
+  return typeof access === 'string' && access !== '' ? accountCredentialIndex.get(access) : undefined
+}
+
+export function accountKeyForChatgptIdSync(accountId) {
+  return typeof accountId === 'string' && accountId !== '' ? accountChatgptIdIndex.get(accountId) : undefined
+}
+
+export function activeAccountKeySync() {
+  return activeAccountIdCache
+}
+
+/** Resolve an OAuth credential to its vault account for proxy routing. */
+export function accountKeyForCredentialSync(credential) {
+  if (!credential || typeof credential !== 'object') return undefined
+  if (typeof credential.access === 'string') {
+    const hit = accountCredentialIndex.get(credential.access)
+    if (hit !== undefined) return hit
+  }
+  if (typeof credential.accountId === 'string') {
+    const hit = accountChatgptIdIndex.get(credential.accountId)
+    if (hit !== undefined) return hit
+  }
+  if (typeof credential.email === 'string') return accountEmailIndex.get(credential.email.toLowerCase())
+  return undefined
+}
+
+/** Populate proxy indexes on first use when the vault has not been read yet. */
+export async function loadProxyAccountVault() {
+  if (proxyAccountVault?.list) {
+    try { await proxyAccountVault.list() } catch { /* routing falls back to the active account */ }
+  }
+  return activeAccountIdCache
+}
+
 function assertVaultRecord(record) {
   if (record?.kind !== 'grant' || record.payload?.version !== VERSION
     || typeof record.payload.activeId !== 'string'
@@ -113,12 +173,14 @@ function assertVaultRecord(record) {
   if (legacyAccountId !== undefined && !ids.has(legacyAccountId)) {
     throw new Error('Codex account vault legacy account is missing')
   }
-  return {
+  const normalized = {
     version: VERSION,
     activeId: record.payload.activeId,
     ...(legacyAccountId === undefined ? {} : { legacyAccountId }),
     accounts,
   }
+  rememberVaultPayload(normalized)
+  return normalized
 }
 
 const grant = payload => ({ kind: 'grant', payload })

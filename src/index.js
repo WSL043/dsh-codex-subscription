@@ -14,7 +14,7 @@ import { PiAiAdapter } from '@deepseek-ai/dsh-llm-pi-ai'
 const z = createRequire(import.meta.resolve('@deepseek-ai/dsh-settings'))('@deepseek-ai/schemastery')
 
 import { accountCredentialStore, createAccountUsageReader } from './account-usage.js'
-import { DshOAuthAccountVault } from './account-vault.js'
+import { DshOAuthAccountVault, accountKeyForCredentialSync, loadProxyAccountVault, setProxyAccountVault } from './account-vault.js'
 import {
   CUSTOM_CONTEXT_OVERRIDES_FIELD, MAX_CONTEXT_BUDGET, QUOTA_ALERT_MODES, QUOTA_ALERTS_FIELD,
   QUOTA_THRESHOLD_FIELDS, SEARCH_DOMAINS_FIELD, SEARCH_MODE_FIELD, SEARCH_MODES,
@@ -40,7 +40,8 @@ import { OriginalImageStore } from './image-original-store.js'
 import { watchImageTool } from './image-tool-registration.js'
 import { CodexLoginCoordinator, createCodexRpcHandler } from './login-coordinator.js'
 import { createOfficialModelCatalog, latestCodexLuna, withModelCatalogReady } from './model-catalog.js'
-import { createCodexNetworkTransport, resolveCodexOAuthProxy } from './oauth-network.js'
+import { createCodexNetworkTransport } from './oauth-network.js'
+import { resolveWebSocketProxyCandidates } from './oauth-proxy.js'
 import { createModels, openaiCodexProvider, openaiCodexSubscriptionProvider } from './pi-ai-runtime.js'
 import { createPlanHistoryReader } from './plan-history.js'
 import { registerPluginFailoverWiring } from './plugin-failover-wiring.js'
@@ -162,6 +163,7 @@ export function apply(ctx, config = {}) {
   const originalImages = new OriginalImageStore()
   const recoveryImages = createImageRecovery({ store:originalImages })
   const accountVault = new DshOAuthAccountVault(ctx.credentials, { key: ACCOUNT_VAULT_KEY, legacyRef: CREDENTIAL_REF, legacyRefs: [LEGACY_CREDENTIAL_REF] })
+  setProxyAccountVault(accountVault)
   const store = new DshOAuthCredentialStore(ctx.credentials, CREDENTIAL_REF, [LEGACY_CREDENTIAL_REF], { expirySkewMs: OAUTH_EXPIRY_SKEW_MS, vault: accountVault })
   const baseProvider = openaiCodexProvider()
   let resolveAuth = async () => undefined
@@ -321,7 +323,14 @@ export function apply(ctx, config = {}) {
     resolveFileText: ref => { try { return ctx.llm.fileRequestText?.(ref) } catch { return undefined } },
     catalog: modelCatalog,
     runNetwork: network.run,
-    runOAuthRefresh: network.refreshOAuth,
+    runOAuthRefresh: async (operation, signal, credential) => {
+      let accountId = accountKeyForCredentialSync(credential)
+      if (accountId === undefined) {
+        await loadProxyAccountVault()
+        accountId = accountKeyForCredentialSync(credential)
+      }
+      return network.refreshOAuth(operation, signal, { accountId: accountId ?? null })
+    },
     beginModelAttempt: network.beginModelAttempt,
     onRequestAccount: async ({ sessionId, apiKey }) => {
       const entry = requestAccountBySession.get(sessionId)
@@ -594,7 +603,7 @@ export function apply(ctx, config = {}) {
   }, 'codex-subscription: official model catalog')
 
   const auth = createCodexAuthService(authModels, store, {
-    runLogin: operation => network.run('login', operation),
+    runLogin: (operation, connection) => network.run('login', operation, connection ?? {}),
     accountVault,
     createLoginModels: credentials => {
       const loginModels = createModels({ credentials })
@@ -638,7 +647,7 @@ export function apply(ctx, config = {}) {
       recovery: createVoiceTranscriptRecovery(dshHomePath('state', 'codex-subscription', 'voice-transcript-recovery')),
       resultStore: createVoiceResultStore(dshHomePath('state', 'codex-subscription', 'voice-results')),
       flushSession: session => ctx.get?.('sessions')?.flush?.(session),
-      resolveProxy: resolveCodexOAuthProxy,
+      resolveProxyCandidates: resolveWebSocketProxyCandidates,
       fetch: (input, init) => network.fetch('voice', input, init),
       credentials: signal => readSubscriptionCredentials(resolveAuth, options => store.read(PROVIDER, { ...options, signal }), signal),
       classifyHangUp: createVoiceHangupClassifier({
@@ -776,6 +785,7 @@ export function apply(ctx, config = {}) {
   })
 
   const subscriptionHandler = createSubscriptionRpcHandler({
+    listAccounts: () => accountVault.list(),
     previousAccount: () => previousAccount,
     recoveryImages, liveSession,
     sleepMonitor: persistent.monitor,

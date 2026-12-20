@@ -808,7 +808,9 @@ test('unused settings panels do not mount; visited panels and accessible targets
   try {
     const panel = name => nodes(h.tree, node => node.props.role === 'tabpanel' && node.props.id.endsWith(`-${name}`))[0]
     const tab = name => nodes(h.tree, node => node.props.role === 'tab' && node.props.id.endsWith(`-${name}-tab`))[0]
-    assert.equal(nodes(h.tree, node => node.props.role === 'tabpanel').length, 5)
+    assert.equal(nodes(h.tree, node => node.props.role === 'tabpanel').length, 6)
+    assert.equal(panel('proxy').props.children, false)
+    assert.equal(tab('proxy').props['aria-controls'], panel('proxy').props.id)
     assert.equal(panel('more').props.children, false)
     assert.equal(panel('tools').props.children, false)
     assert.equal(tab('more').props['aria-controls'], panel('more').props.id)
@@ -1066,5 +1068,99 @@ test('the expired account action starts browser renewal directly and keeps the d
     click('deviceLogin')
     await flush(); h.render()
     assert.deepEqual(calls.at(-1), { endpoint: 'login/start', method: 'device_code', openExternal: true, renewId: 'expired' })
+  } finally { h.dispose() }
+})
+
+
+test('proxy page saves global and account proxies, validates drafts, and confirms host fallback', async () => {
+  const t = (key, values) => String(en[key] ?? key).replace(/\{(\w+)\}/g, (_, name) => String(values?.[name] ?? ''))
+  const baseSnapshot = () => ({
+    url: 'http://global.example:8080/', raw: 'http://global.example:8080/', source: 'file', valid: true,
+    envOverride: false, fileExists: true, fileValid: true, filePath: '/tmp/codex.proxy',
+    accountProxyFile: '/tmp/codex-accounts.json', accountProxyFileExists: false,
+    accountProxyValid: true, accountProxyError: null, allowHostNetworkFallback: false,
+    accounts: [{ id: 'acct-1', label: 'Work', email: 'work@example.com', active: true, primary: '', fallbacks: [], valid: true }],
+  })
+  let snapshot = baseSnapshot()
+  const calls = []
+  const rpc = { async call(channel, endpoint, payload) {
+    calls.push({ channel, endpoint, payload })
+    if (endpoint === 'proxy/status') return { ok: true, value: snapshot }
+    if (endpoint === 'proxy/save') {
+      snapshot = { ...snapshot, url: payload.url, raw: payload.url, source: 'file', valid: true, fileExists: true }
+      return { ok: true, value: snapshot }
+    }
+    if (endpoint === 'proxy/policy/save') {
+      snapshot = { ...snapshot, allowHostNetworkFallback: payload.allowHostNetworkFallback }
+      return { ok: true, value: snapshot }
+    }
+    if (endpoint === 'proxy/account/save') {
+      snapshot = {
+        ...snapshot,
+        accounts: [{ ...snapshot.accounts[0], primary: payload.primary, fallbacks: payload.fallbacks }],
+      }
+      return { ok: true, value: snapshot }
+    }
+    throw new Error(`unexpected endpoint ${endpoint}`)
+  } }
+  const Button = ({ children, ...props }) => element('button', { ...props, children })
+  const Input = props => element('input', props)
+  const Switch = ({ checked, onChange, label, disabled, ariaDescribedby }) => element('button', {
+    role: 'switch', 'aria-checked': checked, 'aria-label': label, 'aria-describedby': ariaDescribedby,
+    disabled, onClick: () => onChange(!checked), children: null,
+  })
+  const h = await component('client-proxy-page.jsx', 'ProxyPage', { rpc, t }, {
+    './client-primitives.jsx': { Button, Input, Switch },
+    './client-shared.js': { CHANNEL: 'fixture', maskEmail: () => 'w•••@example.com', unwrap: response => {
+      if (!response?.ok) throw Object.assign(new Error(response?.error?.message), { code: response?.error?.code })
+      return response.value
+    } },
+  }, (render, props) => expandComponents(render(props), node => node.type === Button || node.type === Input || node.type === Switch), { URL })
+  const text = node => typeof node === 'string' ? node : Array.isArray(node) ? node.map(text).join('') : node?.props?.children === undefined ? '' : text(node.props.children)
+  const byText = (type, value) => nodes(h.tree, node => node.type === type && text(node) === value)
+  try {
+    await flush(); h.render()
+    const globalInput = () => nodes(h.tree, node => node.type === 'input' && node.props.id?.endsWith('-global-url'))[0]
+    const switchNode = () => nodes(h.tree, node => node.props.role === 'switch')[0]
+    assert.equal(globalInput().props.value, 'http://global.example:8080/')
+    assert.equal(switchNode().props['aria-checked'], false)
+    assert.equal(byText('button', t('proxyTest')).length, 2, 'global and account test buttons are present')
+
+    globalInput().props.onChange({ target: { value: 'ftp://bad' } })
+    h.render()
+    byText('button', t('proxySave'))[0].props.onClick(); h.render()
+    assert.equal(calls.filter(call => call.endpoint === 'proxy/save').length, 0)
+    assert.ok(nodes(h.tree, node => node.props.children === t('proxyInvalid')).length > 0)
+
+    globalInput().props.onChange({ target: { value: 'other.example:8080' } })
+    h.render()
+    byText('button', t('proxySave'))[0].props.onClick()
+    await flush(); h.render()
+    assert.equal(calls.find(call => call.endpoint === 'proxy/save').payload.url, 'http://other.example:8080/')
+    assert.ok(nodes(h.tree, node => node.props.children === t('proxySaved')).length > 0)
+
+    switchNode().props.onClick(); h.render()
+    assert.equal(calls.filter(call => call.endpoint === 'proxy/policy/save').length, 0, 'enabling host fallback waits for confirmation')
+    byText('button', t('proxyConfirmEnable'))[0].props.onClick()
+    await flush(); h.render()
+    assert.equal(calls.find(call => call.endpoint === 'proxy/policy/save').payload.allowHostNetworkFallback, true)
+    assert.equal(switchNode().props['aria-checked'], true)
+
+    const fallbackInput = () => nodes(h.tree, node => node.type === 'textarea')[0]
+    fallbackInput().props.onChange({ target: { value: 'good.example:8081\nftp://bad' } })
+    h.render()
+    byText('button', t('proxySave')).at(-1).props.onClick(); h.render()
+    assert.equal(calls.filter(call => call.endpoint === 'proxy/account/save').length, 0)
+    assert.ok(nodes(h.tree, node => node.props.children === t('proxyAccountFallbackInvalid', { line: 2, url: 'ftp://bad' })).length > 0)
+
+    fallbackInput().props.onChange({ target: { value: 'good.example:8081, backup.example:8082' } })
+    h.render()
+    byText('button', t('proxySave')).at(-1).props.onClick()
+    await flush(); h.render()
+    const accountPayload = calls.find(call => call.endpoint === 'proxy/account/save').payload
+    assert.equal(accountPayload.id, 'acct-1')
+    assert.equal(accountPayload.primary, '')
+    assert.deepEqual(Array.from(accountPayload.fallbacks), ['http://good.example:8081/', 'http://backup.example:8082/'])
+    assert.ok(nodes(h.tree, node => node.props.children === t('proxyAccountSaved', { account: 'Work' })).length > 0)
   } finally { h.dispose() }
 })

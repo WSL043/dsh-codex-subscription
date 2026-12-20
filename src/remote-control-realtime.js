@@ -5,6 +5,7 @@
 // api.openai.com is where the side channel of a ChatGPT-created call answers; realtime.chatgpt.com is kept as the fallback.
 import { fedrampHeaders } from './account-vault.js'
 import { HttpsProxyAgent } from 'https-proxy-agent'
+import { markProxyFailure, markProxySuccess, PROXY_CONNECT_TIMEOUT_MS } from './oauth-proxy.js'
 import { createVoiceQuestions } from './voice-questions.js'
 import { VOICE_TRANSCRIPT_LIMIT } from './voice-transcript-recovery.js'
 import { createVoiceResultDelivery } from './voice-result-delivery.js'
@@ -190,40 +191,69 @@ export function createRealtimeVoice(options) {
     const timeout = AbortSignal.timeout(20_000)
     const handshake = signal ? AbortSignal.any([signal, timeout]) : timeout
     handshake.throwIfAborted()
-    const proxy = target.protocol === 'wss:' ? await options.resolveProxy?.({ target, signal: handshake }) : undefined
+    let candidates = [{ type: 'direct' }]
+    if (target.protocol === 'wss:') {
+      if (options.resolveProxy) {
+        const proxy = await options.resolveProxy({ target, signal: handshake })
+        candidates = [proxy ? { type: 'proxy', url: proxy } : { type: 'direct' }]
+      } else if (options.resolveProxyCandidates) {
+        candidates = await options.resolveProxyCandidates({ target, signal: handshake })
+      }
+    }
     handshake.throwIfAborted()
-    return new Promise((resolve, reject) => {
-      const connecting = new AbortController()
-      const agent = proxy ? new HttpsProxyAgent(proxy, { signal: connecting.signal }) : undefined
-      const ws = new options.WebSocket(target.toString(), { headers, ...(agent ? { agent } : {}) })
-      let settled = false
-      const finish = () => {
-        if (settled) return false
-        settled = true
-        handshake.removeEventListener('abort', abort)
-        return true
+    let lastError
+    for (const candidate of candidates) {
+      handshake.throwIfAborted()
+      const proxy = candidate.type === 'proxy' ? candidate.url : undefined
+      try {
+        const socket = await new Promise((resolve, reject) => {
+          const connecting = new AbortController()
+          const attempt = proxy ? AbortSignal.any([handshake, AbortSignal.timeout(PROXY_CONNECT_TIMEOUT_MS)]) : handshake
+          const agent = proxy ? new HttpsProxyAgent(proxy, { signal: connecting.signal }) : undefined
+          const ws = new options.WebSocket(target.toString(), { headers, ...(agent ? { agent } : {}) })
+          let settled = false
+          const finish = () => {
+            if (settled) return false
+            settled = true
+            attempt.removeEventListener('abort', abort)
+            return true
+          }
+          const fail = error => {
+            if (!finish()) return
+            connecting.abort()
+            try { agent?.destroy?.() } catch { /* closing */ }
+            reject(error)
+          }
+          const abort = () => {
+            fail(attempt.reason)
+            try { ws.close() } catch { /* closing */ }
+          }
+          ws.on('open', () => {
+            if (!finish()) return
+            if (proxy) markProxySuccess(proxy)
+            resolve(ws)
+          })
+          ws.on('unexpected-response', (request, response) => {
+            try { request?.destroy?.() } catch { /* closing */ }
+            const error = new Error(`HTTP ${response?.statusCode}`)
+            error.status = response?.statusCode
+            error.targetResponded = true
+            fail(error)
+          })
+          ws.on('error', fail)
+          ws.on('close', () => fail(new Error('closed before it opened')))
+          attempt.addEventListener('abort', abort, { once: true })
+          if (attempt.aborted) abort()
+        })
+        return socket
+      } catch (error) {
+        if (handshake.aborted) throw handshake.reason ?? error
+        lastError = error
+        if (proxy) markProxyFailure(proxy, error)
+        if (error?.targetResponded) throw error
       }
-      const fail = error => {
-        if (!finish()) return
-        connecting.abort()
-        reject(error)
-      }
-      const abort = () => {
-        fail(handshake.reason)
-        try { ws.close() } catch { /* closing */ }
-      }
-      ws.on('open', () => { if (finish()) resolve(ws) })
-      ws.on('unexpected-response', (request, response) => {
-        try { request?.destroy?.() } catch { /* closing */ }
-        const error = new Error(`HTTP ${response?.statusCode}`)
-        error.status = response?.statusCode
-        fail(error)
-      })
-      ws.on('error', fail)
-      ws.on('close', () => fail(new Error('closed before it opened')))
-      handshake.addEventListener('abort', abort, { once: true })
-      if (handshake.aborted) abort()
-    })
+    }
+    throw lastError ?? new Error('no voice endpoint answered')
   }
 
   async function join(callId, headers, signal) {

@@ -13,6 +13,7 @@ export const RPC_ENDPOINTS = Object.freeze([
   'voice/native/probe', 'voice/native/start', 'voice/native/status', 'voice/native/control', 'voice/native/stop',
   'remote/status', 'remote/enable', 'remote/disable', 'remote/pair', 'remote/pair-status', 'remote/clients', 'remote/revoke',
   'reset-credit/inspect', 'reset-credit/prepare', 'reset-credit/consume',
+  'proxy/status', 'proxy/save', 'proxy/test', 'proxy/account/save', 'proxy/account/test', 'proxy/policy/save',
   'image/original/chunk',
   'sketch/connect', 'sketch/poll', 'sketch/claim', 'sketch/result', 'sketch/disconnect',
 ])

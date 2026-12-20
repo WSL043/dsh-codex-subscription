@@ -297,6 +297,16 @@ Sign-in, usage, phone remote control, and WebSocket keep their existing routes. 
 
 For billion-context compression, use subscription plugin **3.2.14 or later**, enable billion-context, select **SSE**, and leave `DSH_CODEX_SSE_PROXY` unset. If billion-context needs to discover the Windows system proxy for its upstream connection, set its upstream proxy mode to `auto` and make sure its running proxy has loaded the setting. Check billion-context's log for a model request and a compression block for the affected conversation. A successful response or an available `acp_status` tool alone does not confirm compression. See [#254](https://github.com/WSL043/dsh-codex-subscription/issues/254) for the tested configuration.
 
+### Per-account and global plugin proxies
+
+For plugin-scoped routing, open **Settings → Codex subscription → Proxy**. The page stores a global default proxy in `$DSH_HOME/codex-subscription.proxy` and per-account overrides in `$DSH_HOME/codex-subscription.account-proxies.json` (both written atomically with owner-only permissions). `DSH_CODEX_SUBSCRIPTION_PROXY` overrides both settings and locks proxy editing; `DSH_CODEX_SUBSCRIPTION_PROXY_FILE` and `DSH_CODEX_SUBSCRIPTION_ACCOUNT_PROXIES_FILE` can relocate the files.
+
+Plugin HTTPS and WebSocket requests follow **account primary → account fallbacks (in order) → global default**. Account matching uses the request's credential, and requests without credentials use the active account; new sign-in uses the global default, while renewing an existing account uses that account's proxies. A request switches to the next candidate only for transport failures, a proxy CONNECT rejection, or a connect timeout; ordinary HTTP error responses from the target do not switch proxies. Failed proxies cool down before being tried again.
+
+If neither a plugin proxy nor the host fallback policy is configured, the plugin keeps its existing environment/system proxy behavior. Once any plugin proxy or policy is configured, plugin requests fail closed when no configured candidate works: **Host network fallback** is off by default. Enabling it allows the host environment proxy, OS proxy, or a direct connection only after every configured proxy fails. The host fallback setting applies to the plugin's own requests; other DSH traffic and browser requests are unaffected.
+
+For model SSE, `DSH_CODEX_SSE_PROXY` remains the dedicated transport override and takes precedence over this chain. Otherwise explicit plugin proxy settings route model SSE through the host fetch middleware, preserving middleware behavior such as compression.
+
 
 ### Advanced experiments
 
