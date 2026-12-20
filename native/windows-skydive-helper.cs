@@ -38,12 +38,16 @@ static class DesktopBridge {
     static readonly string[] sends = { "Send", "Submit", "发送", "送信", "Senden", "Enviar", "Envoyer", "Отправить" };
     static void Reply(object value) { Console.WriteLine(json.Serialize(value)); }
     static bool Official(Process p) {
-        uint n=512;
-        var name=new StringBuilder((int)n);
-        return p.SessionId==Process.GetCurrentProcess().SessionId &&
-            GetPackageFamilyName(p.Handle,ref n,name)==0 &&
-            name.ToString()=="OpenAI.Codex_2p2nqsd0c76g0" &&
-            p.MainModule.FileName.EndsWith(@"\app\resources\skydive\Skydive.exe",StringComparison.OrdinalIgnoreCase);
+        try {
+            uint n=512;
+            var name=new StringBuilder((int)n);
+            return p.SessionId==Process.GetCurrentProcess().SessionId &&
+                GetPackageFamilyName(p.Handle,ref n,name)==0 &&
+                name.ToString()=="OpenAI.Codex_2p2nqsd0c76g0" &&
+                p.MainModule.FileName.EndsWith(@"\app\resources\skydive\Skydive.exe",StringComparison.OrdinalIgnoreCase);
+        } catch {
+            return false;
+        }
     }
     static List<AutomationElement> Controls(ControlType type) {
         var matches=new List<AutomationElement>();
@@ -89,8 +93,8 @@ static class DesktopBridge {
         return false;
     }
     static string Receipt(string line, string id) {
-        var match=Regex.Match(line??"", @"^\s*"+Regex.Escape(id)+@"\s*[:：]\s*([^\r\n]{1,1600})\s*$");
-        return match.Success ? match.Groups[1].Value.Trim() : "";
+        var match=Regex.Match(line??"", @"^[\s•*""'“”‘’「」『』\[\]()-]*"+Regex.Escape(id)+@"\s*[:：]\s*([^\r\n]{1,1600})\s*$");
+        return match.Success ? match.Groups[1].Value.Trim().Trim('"','\'','“','”','‘','’','「','」') : "";
     }
     sealed class Target {
         public IntPtr handle;
@@ -102,12 +106,18 @@ static class DesktopBridge {
     static Target FindWindow(string name) {
         var hits=new List<Target>();
         foreach (var p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(name))) using(p) {
-            if(p.Id==pid || p.SessionId!=Process.GetCurrentProcess().SessionId) continue;
+            int pId;
+            long pStarted;
+            try {
+                if(p.Id==pid || p.SessionId!=Process.GetCurrentProcess().SessionId) continue;
+                pId=p.Id;
+                pStarted=p.StartTime.ToUniversalTime().Ticks;
+            } catch { continue; }
             EnumWindows(delegate(IntPtr h, IntPtr _) {
                 uint owner;
                 GetWindowThreadProcessId(h,out owner);
-                if(owner==p.Id && IsWindowVisible(h) && !IsIconic(h) && GetWindowTextLength(h)>0)
-                    hits.Add(new Target{handle=h,process=p.Id,started=p.StartTime.ToUniversalTime().Ticks});
+                if(owner==pId && IsWindowVisible(h) && !IsIconic(h) && GetWindowTextLength(h)>0)
+                    hits.Add(new Target{handle=h,process=pId,started=pStarted});
                 return true;
             },IntPtr.Zero);
         }
@@ -134,9 +144,12 @@ static class DesktopBridge {
         return true;
     }
     static void Run(string action,string name,string file) {
-        var processes=Process.GetProcessesByName("Skydive").Where(Official).ToArray();
-        if(processes.Length!=1){ Reply(new {state="unavailable",reason=processes.Length==0?"not_running":"multiple_instances",composer=false,screen_access=false});return; }
-        pid=processes[0].Id;
+        var matchingPids=new List<int>();
+        foreach(var p in Process.GetProcessesByName("Skydive")) using(p) {
+            if(Official(p)) matchingPids.Add(p.Id);
+        }
+        if(matchingPids.Count!=1){ Reply(new {state="unavailable",reason=matchingPids.Count==0?"not_running":"multiple_instances",composer=false,screen_access=false});return; }
+        pid=matchingPids[0];
         // The DSH approval dialog may have focus. Never steal it.
         if(action=="await-focus") {
             for(int i=0;i<48 && !Foreground();i++) Thread.Sleep(250);
@@ -191,13 +204,20 @@ static class DesktopBridge {
             if(!working || Composer()==null) continue;
             // End ownership at the first idle transition, before reading any later task.
             submitted=false;
-            foreach(var label in Controls(ControlType.Text)){
-                var text=Receipt(label.Current.Name,token);
-                if(text.Length==0 || cancelled)continue;
-                if(target==null) { Reply(new {state="result",id=token,source="windows_uia",text=text});return; }
-                bool saved=Capture(target,name,file);
-                Reply(new {state=saved?"frame_ready":"capture_failed",id=token});
-                return;
+            // Allow UI Automation briefly to flush the final WebView2 reply text after Stop disappears.
+            for(int settle=0;settle<14 && !cancelled;settle++){
+                if(settle>0){
+                    Thread.Sleep(150);
+                    if(cancelled || Button(stops)!=null) break;
+                }
+                foreach(var label in Controls(ControlType.Text)){
+                    var text=Receipt(label.Current.Name,token);
+                    if(text.Length==0 || cancelled)continue;
+                    if(target==null) { Reply(new {state="result",id=token,source="windows_uia",text=text});return; }
+                    bool saved=Capture(target,name,file);
+                    Reply(new {state=saved?"frame_ready":"capture_failed",id=token});
+                    return;
+                }
             }
             break;
         }
@@ -210,7 +230,11 @@ static class DesktopBridge {
         SetProcessDPIAware();
         try {
             if(args[0]=="self-test"){
-                Reply(new {state=Receipt("DSH123: 测试","DSH123")=="测试" && Receipt("old DSH123: test","DSH123")==""?"ok":"error"});
+                bool ok = Receipt("DSH123: 测试","DSH123")=="测试"
+                    && Receipt("• DSH123：\"完成\"","DSH123")=="完成"
+                    && Receipt("DSH123999: decoy","DSH123")==""
+                    && Receipt("old DSH123: test","DSH123")=="";
+                Reply(new {state=ok?"ok":"error"});
                 return;
             }
             using(var mutex=new Mutex(false,@"Local\DSH_Skydive_v1")){

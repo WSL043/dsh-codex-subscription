@@ -395,6 +395,33 @@ test('mixed exhausted short and weekly windows delegate when the weekly reset ex
   assert.equal(waited, false)
 })
 
+test('exhausted weekly window without a valid resetsAt still delegates instead of parking', async () => {
+  const nowMs = 1_000_000
+  let waited = false
+  const handler = createHandler({
+    now: () => nowMs,
+    usageReader: {
+      async read() {
+        return {
+          rateLimits: [{
+            id: 'codex',
+            windows: [
+              { usedPercent: 100, windowSeconds: 18_000, resetsAt: (nowMs + 60_000) / 1_000 },
+              { usedPercent: 100, windowSeconds: 604_800, resetsAt: Number.NaN },
+            ],
+          }],
+        }
+      },
+      clear() {},
+    },
+    wait: async () => { waited = true; return true },
+  })
+
+  const sentinel = { kind: 'downstream' }
+  assert.equal(await handler(payload(), async () => sentinel), sentinel)
+  assert.equal(waited, false)
+})
+
 test('multiple exhausted short windows wait until the latest reset', async () => {
   const nowMs = 1_000_000
   let waited

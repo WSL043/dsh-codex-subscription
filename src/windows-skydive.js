@@ -15,7 +15,8 @@ const execute = promisify(execFile)
 export async function withWindowsHelper(work) {
   const dir = await realpath(await mkdtemp(join(tmpdir(), 'dsh-skydive-')))
   try {
-    const framework = join(process.env.SystemRoot, 'Microsoft.NET', process.arch === 'ia32' ? 'Framework' : 'Framework64', 'v4.0.30319')
+    const systemRoot = process.env.SystemRoot || process.env.WINDIR || 'C:\\Windows'
+    const framework = join(systemRoot, 'Microsoft.NET', process.arch === 'ia32' ? 'Framework' : 'Framework64', 'v4.0.30319')
     const binary = join(dir, 'bridge.exe')
     const references = ['UIAutomationClient', 'UIAutomationTypes', 'WindowsBase'].map(name => '/r:' + join(framework, 'WPF', name + '.dll'))
     await execute(join(framework,'csc.exe'), ['/nologo', '/codepage:65001', '/r:System.Web.Extensions.dll',

@@ -60,7 +60,7 @@ Choose **Restore DSH default** in the menu to clear the saved selection in this 
 
 Automatic account switching is **off by default**. With multiple ChatGPT accounts saved, you can inspect remaining quota across saved accounts in parallel on the Start tab without switching the active account, and enable **Switch accounts on failure** to recover after quota exhaustion or repeated capacity errors. It changes the active account for future requests in all conversations while ongoing requests can finish. Each step has at most three recovery retries, including at most one retry on the same account; exhausted recovery ends with the original error.
 
-The quota card displays backend-reported short and weekly windows (including ChatPass weekly windows), separate quota buckets (such as Spark), extra Credits (with expiry notices), monthly spending caps denominated in Credits or USD, and device or subscription restriction diagnostics. When a monthly spending cap (`spend_control`) is reached, short-window reset waiting is skipped rather than parking indefinitely.
+The quota card displays backend-reported short and weekly windows (including ChatPass weekly windows), separate quota buckets (such as Spark), extra Credits (with expiry notices), monthly spending caps denominated in Credits or USD, and device or subscription restriction diagnostics. When **Retry after quota reset** is enabled, turns wait automatically whenever every exhausted window (including an imminent weekly window) resets within the six-hour wait cap; when a monthly spending cap (`spend_control`) is reached or any exhausted window resets beyond the cap, reset waiting is skipped rather than parking indefinitely.
 
 | What you see in **Settings → Codex → Start** | What to do |
 | --- | --- |

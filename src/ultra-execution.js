@@ -13,7 +13,7 @@ const scopedTools = agent => agent?.ctx?.get?.('tools') ?? (Object.hasOwn(agent?
 function delegationTool(tools, name, agent, toolSet) {
   const direct = tools?.get?.(name, agent, toolSet)
   // PTC exposes only run_code at the root. Its SDK uses the agent's scoped registrations.
-  if (direct || !agent || !tools?.registrations || !tools.get?.('run_code', agent, toolSet)) return direct
+  if (direct || !agent || typeof tools?.registrations?.get !== 'function' || !tools.get?.('run_code', agent, toolSet)) return direct
   return tools.registrations.get(name, agent)
 }
 

@@ -388,7 +388,7 @@ export function ModelCatalogStatus({ preference, t, title }) {
   const message = loading ? 'catalogLoading' : snapshot.catalogStatus?.expired ? 'catalogExpired' : snapshot.modelError === 'timeout' ? cached || online ? 'catalogCachedTimeout' : 'catalogTimeout' : failed && cached ? 'catalogCachedFailed' : failed && !online ? 'catalogFailed' : online ? 'catalogOnline' : cached ? 'catalogCached' : 'catalogSignedOut'
   const changes = snapshot.catalogStatus?.changes
   return <><div className="codexModelsHead">
-    <h3>{title}</h3>
+    {title ? <h3>{title}</h3> : null}
     <span className={failed && !online ? 'codexSubscriptionError' : 'codexSubscriptionPreferenceHint'} role={failed && !online ? 'alert' : undefined}><span>{t(message)}</span>
       {snapshot.catalogStatus?.asOf ? <time> · {new Date(snapshot.catalogStatus.asOf).toLocaleString()}</time> : null}
     </span>

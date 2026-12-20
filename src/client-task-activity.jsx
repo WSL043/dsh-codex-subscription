@@ -4,7 +4,15 @@ import { CHANNEL, unwrap } from './rpc-contract.js'
 import { IconCloseOutline16, useAnchoredPosition, useDismissOnOutsidePointer, usePopover } from './client-primitives.jsx'
 
 const time = ms => new Date(ms).toLocaleTimeString()
-const secs = ms => Math.max(0, Math.round(ms / 1000)) + 's'
+const secs = ms => {
+  const total = Math.max(0, Math.round(ms / 1000))
+  if (total < 60) return total + 's'
+  const hours = Math.floor(total / 3600)
+  const mins = Math.floor((total % 3600) / 60)
+  const rem = total % 60
+  if (hours > 0) return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`
+  return rem > 0 ? `${mins}m ${rem}s` : `${mins}m`
+}
 
 export function TaskActivity(props) {
   const selection = useSyncExternalStore(fn => props.directory.subscribe(fn), () => props.directory.getSnapshot())
@@ -28,7 +36,7 @@ function ActivityPanel({ sessionId, rpc, busy, t }) {
   const data = result?.sessionId === sessionId ? result.value : null
   const trigger = useRef(null), panel = useRef(null), id = useId()
   const close = () => setOpen(false)
-  useEffect(() => { setOpen(false); setResult(undefined) }, [sessionId])
+  useEffect(() => { setOpen(false); setResult(undefined); setSaveError(false) }, [sessionId])
   useEffect(() => {
     let timer, pending = false
     const controller = new AbortController()

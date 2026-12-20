@@ -118,7 +118,7 @@ sessionTest('requested Ultra is durably distinct from real effort and activates 
   h.dispose(); assert.equal(h.guards.length, 0)
 })
 
-sessionTest('Ultra resolves PTC delegation in the agent scope and rejects replaced or hidden bindings', async t => {
+sessionTest('Ultra resolves PTC delegation in the agent scope and rejects replaced, malformed, or hidden bindings', async t => {
   const h = fixture()
   t.after(h.dispose)
   const tools = h.agent.ctx.tools, runCode = { name: 'run_code' }
@@ -136,7 +136,9 @@ sessionTest('Ultra resolves PTC delegation in the agent scope and rejects replac
   binding = undefined
   assert.equal(await offersUltra(), false)
   await assert.rejects(h.request('ultra'), /independent subagent tool/)
-  binding = { name: 'subagent' }
+  tools.registrations = {}
+  assert.equal(await offersUltra(), false, 'malformed registrations without .get must fail closed')
+  tools.registrations = { get: (name, agent) => name === 'subagent' && agent === h.agent ? { name: 'subagent' } : undefined }
   tools.get = () => undefined
   assert.equal(await offersUltra(), false, 'a filtered native root must not fall back to registrations')
 })
