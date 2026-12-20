@@ -4,13 +4,15 @@ import { Pool, ProxyAgent } from 'undici'
 const IDLE_TIMEOUT_MS = 60_000
 const KEEP_ALIVE_TIMEOUT_MS = 60_000
 const MAX_CONNECTIONS = 4
+const MAX_POOLS = 8
 const MAX_PROTOCOL_LOGS_PER_SOCKET = 12
 const SEND_HEADERS_CHANNEL = 'undici:client:sendHeaders'
 const CLOSED_ERROR_MESSAGE = 'Codex model SSE proxy pool is closed'
+const DEFAULT_POOL_KEY = '__default__'
 
 export function createModelSseProxyPool({ createProxyAgent, onProtocol, idleTimeoutMs = IDLE_TIMEOUT_MS } = {}) {
   let closed = false
-  let current
+  const entries = new Map()
   const retiring = new Set()
   const poolSockets = new WeakSet()
   const socketStates = new WeakMap()
@@ -83,7 +85,7 @@ export function createModelSseProxyPool({ createProxyAgent, onProtocol, idleTime
     entry.retired = true
     clearTimeout(entry.idleTimer)
     entry.idleTimer = undefined
-    if (current === entry) current = undefined
+    if (entries.get(entry.key) === entry) entries.delete(entry.key)
     retiring.add(entry)
     const action = immediate ? entry.agent.destroy() : entry.agent.close()
     entry.retirePromise = Promise.resolve(action).catch(() => {}).finally(() => {
@@ -93,23 +95,31 @@ export function createModelSseProxyPool({ createProxyAgent, onProtocol, idleTime
   }
 
   const scheduleIdle = entry => {
-    if (closed || entry.retired || entry !== current || entry.active.size > 0) return
+    if (closed || entry.retired || entries.get(entry.key) !== entry || entry.active.size > 0) return
     clearTimeout(entry.idleTimer)
     entry.idleTimer = setTimeout(() => {
       entry.idleTimer = undefined
-      if (!closed && entry === current && entry.active.size === 0) {
+      if (!closed && entries.get(entry.key) === entry && entry.active.size === 0) {
         void retire(entry, false)
       }
     }, idleTimeoutMs)
     entry.idleTimer.unref?.()
   }
 
-  const ensureEntry = uri => {
-    if (current && current.uri !== uri) {
-      void retire(current, false)
+  const ensureEntry = (uri, poolKey) => {
+    const key = typeof poolKey === 'string' && poolKey !== '' ? poolKey : DEFAULT_POOL_KEY
+    let entry = entries.get(key)
+    if (entry && entry.uri !== uri) {
+      void retire(entry, false)
+      entry = undefined
     }
-    if (!current) {
-      current = {
+    if (!entry) {
+      if (entries.size >= MAX_POOLS) {
+        const victim = [...entries.values()].find(candidate => candidate.active.size === 0) ?? entries.values().next().value
+        if (victim) void retire(victim, false)
+      }
+      entry = {
+        key,
         uri,
         agent: buildAgent(uri),
         active: new Set(),
@@ -117,17 +127,24 @@ export function createModelSseProxyPool({ createProxyAgent, onProtocol, idleTime
         retired: false,
         retirePromise: undefined,
       }
+      entries.set(key, entry)
+    } else {
+      // Touch LRU order.
+      entries.delete(key)
+      entries.set(key, entry)
     }
-    clearTimeout(current.idleTimer)
-    current.idleTimer = undefined
-    return current
+    clearTimeout(entry.idleTimer)
+    entry.idleTimer = undefined
+    return entry
   }
 
-  const dispatch = (uri, options, handler, signal) => {
+  const dispatch = (uri, options, handler, signal, poolKey) => {
     if (closed) throw new Error(CLOSED_ERROR_MESSAGE)
+    const key = typeof poolKey === 'string' && poolKey !== '' ? poolKey : DEFAULT_POOL_KEY
     if (signal?.aborted) {
-      if (current && current.uri === uri && current.active.size === 0) {
-        void retire(current, true)
+      const existing = entries.get(key)
+      if (existing && existing.uri === uri && existing.active.size === 0) {
+        void retire(existing, true)
       }
       if (typeof handler?.onResponseError === 'function') {
         handler.onResponseError(null, signal.reason)
@@ -137,7 +154,7 @@ export function createModelSseProxyPool({ createProxyAgent, onProtocol, idleTime
       return false
     }
 
-    const entry = ensureEntry(uri)
+    const entry = ensureEntry(uri, key)
     const token = { aborted: false }
     entry.active.add(token)
 
@@ -208,12 +225,17 @@ export function createModelSseProxyPool({ createProxyAgent, onProtocol, idleTime
     }
   }
 
-  const drain = () => retire(current, false)
+  const drain = () => {
+    const active = [...entries.values()]
+    if (active.length === 0) return undefined
+    if (active.length === 1) return retire(active[0], false)
+    return Promise.allSettled(active.map(entry => retire(entry, false)))
+  }
 
   const close = async () => {
     if (!closed) {
       closed = true
-      if (current) void retire(current, false)
+      for (const entry of [...entries.values()]) void retire(entry, false)
     }
     const pending = [...retiring].map(entry => entry.retirePromise).filter(Boolean)
     await Promise.allSettled(pending)
@@ -223,9 +245,8 @@ export function createModelSseProxyPool({ createProxyAgent, onProtocol, idleTime
   const destroy = () => {
     closed = true
     unsubscribeTelemetry()
-    if (current) {
-      const entry = current
-      current = undefined
+    for (const entry of [...entries.values()]) {
+      entries.delete(entry.key)
       clearTimeout(entry.idleTimer)
       entry.idleTimer = undefined
       entry.retired = true

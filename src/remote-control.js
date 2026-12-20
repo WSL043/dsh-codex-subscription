@@ -61,6 +61,7 @@ export function createRemoteControl(options) {
       credentials: options.credentials,
       fetch: options.fetch,
       WebSocket: options.WebSocket,
+      resolveProxy: options.resolveProxy,
       installationId: state.installationId,
       enrollment: state.enrollment,
       saveEnrollment: enrollment => writeInstallation(options.stateFile, { installationId: state.installationId, enrollment }).catch(() => {

@@ -38,7 +38,7 @@ export function accountCredentialStore(vault, id, expirySkewMs = 0) {
  * @param {(credentials: object) => object} options.createModels builds a pi-ai Models over a credential store, with the Codex provider set
  * @param {typeof fetch} options.fetch
  */
-export function createAccountUsageReader({ vault, createModels, fetch, expirySkewMs = 0, now = Date.now, activeReader }) {
+export function createAccountUsageReader({ vault, createModels, fetch, expirySkewMs = 0, now = Date.now, activeReader, runForAccount = (_id, fn) => fn() }) {
   const readers = new Map()
   const readerFor = id => {
     let reader = readers.get(id)
@@ -56,6 +56,7 @@ export function createAccountUsageReader({ vault, createModels, fetch, expirySke
   }
   const summarize = (error, signal) => {
     if (signal?.aborted) throw error
+    if (error?.code === 'ERR_PROXY_UNAVAILABLE') return 'Account proxy is unreachable'
     const message = error instanceof Error ? error.message : ''
     return isAccessFailureMessage(message) || ['ChatGPT subscription is not signed in', 'ChatGPT sign-in needs to be renewed'].includes(message) || message.includes('blocked this request')
       ? message
@@ -75,7 +76,7 @@ export function createAccountUsageReader({ vault, createModels, fetch, expirySke
           const account = accounts[index]
           try {
             const reader = account.active && activeReader !== undefined ? activeReader : readerFor(account.id)
-            entries[index] = { id: account.id, usage: await reader.read({ force, signal }) }
+            entries[index] = { id: account.id, usage: await runForAccount(account.id, () => reader.read({ force, signal })) }
           } catch (error) {
             entries[index] = { id: account.id, error: summarize(error, signal) }
           }

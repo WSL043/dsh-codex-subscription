@@ -69,6 +69,14 @@ The quota card displays backend-reported short and weekly windows (including Cha
 | **Could not verify sign-in** or quota could not be updated | The check did not finish successfully. Try **Refresh** under **Subscription quota** after checking your connection. |
 | A quota percentage with an earlier fetch time | The value is from the last successful read. Refresh before relying on it, especially after the reset time. |
 
+#### Account proxy isolation
+
+Expand **Account proxy isolation** at the bottom of the Account card under **Settings → Codex → Start** to assign standard `http://` or `https://` upstream proxies for the plugin default route and each saved ChatGPT account (with a primary proxy and an optional backup proxy per account):
+
+- **Strict fail-closed isolation**: Any account with a bound proxy routes its model requests, OAuth token refreshes, concurrent background quota reads, connectors, voice, remote control, and native Codex subtasks exclusively through its own proxy candidates. Failover to the backup proxy happens only on transport/CONNECT errors (never on OpenAI HTTP 4xx/5xx responses), and traffic never silently falls back to the host IP, OS proxy, environment proxy, or another account's proxy.
+- **Per-account connection pool isolation**: Model SSE/HTTP2 proxy pools are keyed per account so distinct accounts never share a TCP/TLS/HTTP2 socket even when pointing to the same upstream proxy URL. Saving, clearing, or switching accounts drains active pools cleanly.
+- **Profile-scoped & credential-masked**: Settings are stored per DSH profile in `state/codex-subscription/account-proxies.json` (`0600`). Embedded proxy passwords are masked across RPC, UI, and logs, account proxy bindings are removed automatically when an account is removed, and clearing all fields restores the default environment/OS proxy behavior.
+
 <a id="composer-quota"></a>
 
 ### Composer quota

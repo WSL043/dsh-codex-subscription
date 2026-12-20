@@ -562,5 +562,16 @@ a.codexVoiceCall{display:flex;align-items:center;justify-content:center;box-sizi
 .codexSubscriptionHealthValue{color:var(--dsw-alias-label-primary);font-weight:500}
 .codexSubscriptionHealthItem[data-status=warn]{border-color:var(--dsw-alias-state-warning-primary,#d97706)}
 .codexSubscriptionHealthItem[data-status=warn] .codexSubscriptionHealthValue{color:var(--dsw-alias-state-warning-primary,#d97706)}
+.codexFlat .codexAccountProxyFold{border-top:1px solid var(--dsw-alias-border-l2)}
+.codexAccountProxyBody{display:flex;flex-direction:column;gap:10px;padding:4px 0 10px}
+.codexAccountProxyGroup{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:10px;background:var(--dsw-alias-bg-module-platform)}
+.codexAccountProxyHead{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;line-height:18px}
+.codexAccountProxyRow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.codexAccountProxyRow>.dcsInput{flex:1 1 220px;min-width:0}
+.codexAccountProxyInputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+.codexAccountProxyInputs label{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--dsw-alias-label-secondary)}
+.codexAccountProxyFeedback{font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
+.codexAccountProxyFeedback[data-tone=ok]{color:var(--dsw-alias-state-success-primary,#16a34a)}
+.codexAccountProxyFeedback[data-tone=error]{color:var(--dsw-alias-state-error-primary,#d92d20)}
 @media(prefers-reduced-motion:reduce){.dcsSwitch>span{transition:none}}
 `

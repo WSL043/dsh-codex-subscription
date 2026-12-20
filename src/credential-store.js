@@ -180,9 +180,9 @@ export function createCodexAuthService(models, store, options = {}) {
           interaction.signal?.throwIfAborted()
           if (input.renewId !== undefined) await accountVault.renew(input.renewId, credential, interaction.signal)
           else await accountVault.add(input.label, credential)
-        })
+        }, { renewId: input.renewId })
       }
-      return runLogin(() => models.login(PROVIDER, 'oauth', interaction))
+      return runLogin(() => models.login(PROVIDER, 'oauth', interaction), {})
     },
     async select(id) {
       if (accountVault === undefined) throw new Error('Codex multi-account is unavailable')

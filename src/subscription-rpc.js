@@ -36,6 +36,7 @@ const sortedIfList = value => JSON.stringify(Array.isArray(value) ? [...value].s
 const USAGE_KNOWN_ERRORS = new Set([
   'ChatGPT subscription is not signed in',
   'ChatGPT sign-in needs to be renewed',
+  'Account proxy is unreachable',
   REQUEST_BLOCKED,
 ])
 
@@ -51,10 +52,12 @@ const RESET_CREDIT_KNOWN_ERRORS = new Set([
   'The signed-in ChatGPT account changed',
 ])
 
-const knownErrorMessage = (known, error, fallback) =>
-  error instanceof Error && (known.has(error.message) || isAccessFailureMessage(error.message))
+const knownErrorMessage = (known, error, fallback) => {
+  if (error?.code === 'ERR_PROXY_UNAVAILABLE') return 'Account proxy is unreachable'
+  return error instanceof Error && (known.has(error.message) || isAccessFailureMessage(error.message))
     ? error.message
     : fallback
+}
 
 async function rpcAction(signal, run, onError) {
   try {
@@ -184,6 +187,8 @@ export function createSubscriptionRpcHandler({
   recoveryImages, liveSession,
   previousAccount,
   sleepMonitor,
+  accountProxyStore,
+  accountVault,
   authHandler,
   usageReader,
   accountUsageReader,
@@ -386,7 +391,61 @@ export function createSubscriptionRpcHandler({
     return publicError('internal', knownErrorMessage(RESET_CREDIT_KNOWN_ERRORS, error, fallback))
   })
 
+  const handleProxy = (action, payload, signal) => rpcAction(signal, async () => {
+    if (!accountProxyStore) return publicError('unavailable', 'Account proxy settings are unavailable')
+    const listAccounts = async () => (await accountVault?.list?.()) ?? []
+    if (action === 'status') return ok(accountProxyStore.status(await listAccounts()))
+    if (action === 'test') {
+      const result = await accountProxyStore.test({
+        url: typeof payload?.url === 'string' ? payload.url : undefined,
+        scope: payload?.scope === 'default' || payload?.scope === 'account' ? payload.scope : undefined,
+        accountId: typeof payload?.accountId === 'string' ? payload.accountId : undefined,
+        slot: payload?.slot === 'backup' ? 'backup' : 'primary',
+      }, signal)
+      return ok(result)
+    }
+    if (action === 'save') {
+      if (payload?.scope === 'default') {
+        if (typeof payload.url !== 'string') return publicError('invalid-proxy', 'Invalid proxy URL')
+        await accountProxyStore.saveDefault(payload.url, signal)
+        return ok(accountProxyStore.status(await listAccounts()))
+      }
+      if (payload?.scope === 'account') {
+        const accountId = payload.accountId
+        const accounts = await listAccounts()
+        if (typeof accountId !== 'string' || !accounts.some(account => account.id === accountId)) {
+          return publicError('invalid-input', 'Account is unavailable')
+        }
+        const patch = {}
+        if (Object.hasOwn(payload, 'primary')) {
+          if (typeof payload.primary !== 'string') return publicError('invalid-proxy', 'Invalid proxy URL')
+          patch.primary = payload.primary
+        }
+        if (Object.hasOwn(payload, 'backup')) {
+          if (typeof payload.backup !== 'string') return publicError('invalid-proxy', 'Invalid proxy URL')
+          patch.backup = payload.backup
+        }
+        if (!Object.hasOwn(patch, 'primary') && !Object.hasOwn(patch, 'backup')) {
+          return publicError('invalid-input', 'No proxy changes provided')
+        }
+        await accountProxyStore.saveAccount(accountId, patch, signal)
+        return ok(accountProxyStore.status(accounts))
+      }
+      return publicError('invalid-input', 'Invalid proxy scope')
+    }
+    return publicError('invalid-input', 'Invalid proxy action')
+  }, error => {
+    if (error?.code === 'invalid-proxy') return publicError('invalid-proxy', 'Invalid proxy URL')
+    if (error?.code === 'invalid-account') return publicError('invalid-input', 'Account is unavailable')
+    if (error?.code === 'read-only') return publicError('read-only', 'Proxy settings are read-only')
+    return publicError('operation-error', 'Could not update proxy settings')
+  })
+
   const endpoints = {
+    'proxy/status': (payload, signal) => handleProxy('status', payload, signal),
+    'proxy/save': (payload, signal) => handleProxy('save', payload, signal),
+    'proxy/test': (payload, signal) => handleProxy('test', payload, signal),
+
     'predictions/models': (_payload, signal) => rpcAction(signal, async () =>
       ok(await composerPredictions?.modelNames(modelCatalog?.getModels?.() ?? [], signal) ?? []),
     () => publicError('operation-error', 'Could not read supported input prediction models')),

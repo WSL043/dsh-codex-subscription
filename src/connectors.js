@@ -175,7 +175,7 @@ export function createConnectorsClient({ getAuth, readCredential, assertCurrent,
 const connectorsOff = () => new Error('ChatGPT connectors are turned off in the plugin settings')
 
 /** Resolve the vault identity once per tool operation. The bound client never reads the active credential slot. */
-export function createConnectorAccountRouter({ vault, getSelection, createAuth, fetch, now }) {
+export function createConnectorAccountRouter({ vault, getSelection, createAuth, fetch, now, runForAccount }) {
   let current
   let revision = 0
   return Object.freeze({
@@ -208,8 +208,11 @@ export function createConnectorAccountRouter({ vault, getSelection, createAuth, 
       if (current?.id !== id || current.fixed !== fixed || current.mode !== mode) {
         // Drop the old route, including any cached or in-flight list. Key by the local
         // vault ID (different identities can belong to the same ChatGPT workspace).
+        const scopedFetch = typeof runForAccount === 'function'
+          ? (input, init) => runForAccount(id, () => fetch(input, init))
+          : fetch
         const client = createConnectorsClient({
-          getAuth: createAuth(id), readCredential: () => vault.readAccount(id), assertCurrent, fetch, now,
+          getAuth: createAuth(id), readCredential: () => vault.readAccount(id), assertCurrent, fetch: scopedFetch, now,
         })
         const describeAccount = async signal => {
           const accounts = await vault.list()

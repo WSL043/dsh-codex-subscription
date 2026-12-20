@@ -25,6 +25,13 @@ const CODEX_SUBSCRIPTION_HOST = 'chatgpt.com'
 const CODEX_MODEL_SSE_PATH = '/backend-api/codex/responses'
 const CODEX_WEBSOCKET_LIMIT_HEADER = 'x-codex-websocket-max-message-bytes'
 export const CODEX_WEBSOCKET_MESSAGE_TOO_LARGE = 'WebSocket request exceeds the advertised message size limit'
+export const PROXY_UNAVAILABLE_CODE = 'ERR_PROXY_UNAVAILABLE'
+const PROXY_CONNECT_TIMEOUT_MS = 8_000
+const redactProxyUrl = text => typeof text === 'string' ? text.replace(/([a-z][a-z0-9+.-]*:\/\/)([^/\s@]+)@/giu, '$1****@') : text
+const proxyUnavailableError = cause => Object.assign(
+  new Error('Codex account proxy is unreachable; host network fallback is blocked for account isolation', cause ? { cause } : undefined),
+  { code: PROXY_UNAVAILABLE_CODE },
+)
 const wireBytes = message => {
   if (typeof message === 'string') return Buffer.byteLength(message)
   if (ArrayBuffer.isView(message) || message instanceof ArrayBuffer) return message.byteLength
@@ -102,19 +109,36 @@ export function transportResponseBody(response, signal) {
   })
 }
 
-export function fetchThroughProxy(input, init, proxyUrl, tls = {}) {
+export function fetchThroughProxy(input, init, proxyUrl, tls = {}, options = {}) {
   const target = new URL(typeof input === 'string' || input instanceof URL ? input : input.url)
   const body = bodyBytes(init?.body)
   const headers = new Headers(init?.headers)
   if (body && !headers.has('content-length')) headers.set('content-length', String(body.byteLength))
   return new Promise((resolve, reject) => {
+    const connectTimeoutMs = Number.isFinite(options?.connectTimeoutMs) && options.connectTimeoutMs > 0 ? options.connectTimeoutMs : 0
+    const timeoutController = connectTimeoutMs > 0 ? new AbortController() : undefined
+    const requestSignal = timeoutController
+      ? (init?.signal ? AbortSignal.any([init.signal, timeoutController.signal]) : timeoutController.signal)
+      : init?.signal
+    let connectTimer
+    const clearConnectTimer = () => { if (connectTimer !== undefined) { clearTimeout(connectTimer); connectTimer = undefined } }
+    let connectStatus
+    const agent = proxyUrl ? new HttpsProxyAgent(proxyUrl, { signal: requestSignal }) : undefined
+    agent?.on('proxyConnect', res => { connectStatus = res?.statusCode })
     const request = httpsRequest(target, {
       method: init?.method ?? 'GET',
       headers: Object.fromEntries(headers.entries()),
-      agent: proxyUrl ? new HttpsProxyAgent(proxyUrl, { signal: init?.signal }) : undefined,
-      signal: init?.signal,
+      agent,
+      signal: requestSignal,
       ...(tls.ca ? { ca: tls.ca } : {}),
     }, response => {
+      clearConnectTimer()
+      if (connectStatus !== undefined && connectStatus !== 200) {
+        response.resume()
+        response.destroy()
+        reject(Object.assign(new Error(`Proxy CONNECT failed (HTTP ${connectStatus})`), { code: 'ERR_PROXY_CONNECT', proxyStatus: connectStatus }))
+        return
+      }
       const responseHeaders = new Headers()
       for (const [name, value] of Object.entries(response.headers)) {
         if (Array.isArray(value)) value.forEach(item => responseHeaders.append(name, item))
@@ -129,7 +153,24 @@ export function fetchThroughProxy(input, init, proxyUrl, tls = {}) {
         headers: responseHeaders,
       }))
     })
-    request.on('error', error => reject(transportError(error, init?.signal)))
+    if (timeoutController) {
+      connectTimer = setTimeout(() => {
+        timeoutController.abort(Object.assign(new Error('Proxy connection timed out'), { code: 'ETIMEDOUT' }))
+        request.destroy()
+      }, connectTimeoutMs)
+      connectTimer.unref?.()
+    }
+    request.on('error', error => {
+      clearConnectTimer()
+      if (timeoutController?.signal.aborted && !init?.signal?.aborted) {
+        reject(transportError(timeoutController.signal.reason ?? Object.assign(new Error('Proxy connection timed out'), { code: 'ETIMEDOUT' }), init?.signal))
+        return
+      }
+      const cleaned = error instanceof Error && /:\/\/[^/\s@]+@/u.test(error.message)
+        ? Object.assign(new Error(redactProxyUrl(error.message)), { code: error.code })
+        : error
+      reject(transportError(cleaned, init?.signal))
+    })
     if (body) request.write(body)
     request.end()
   })
@@ -160,9 +201,21 @@ async function fetchInCodexScope(scope, fetchBeforeScope, input, init) {
   const dedicatedProxy = target.origin === `https://${CODEX_SUBSCRIPTION_HOST}` && target.pathname === CODEX_MODEL_SSE_PATH
     ? scopedOptions.modelSseProxy
     : undefined
+  let accountId
+  let accountPlan
+  if (!dedicatedProxy && typeof scopedOptions.resolveAccountProxy === 'function') {
+    accountId = Object.hasOwn(scopedOptions, 'accountId') ? scopedOptions.accountId : scopedOptions.getAccountId?.()
+    if (accountId === undefined && typeof scopedOptions.resolveActiveAccountId === 'function') {
+      accountId = await scopedOptions.resolveActiveAccountId()
+    }
+    accountPlan = scopedOptions.resolveAccountProxy(accountId)
+  }
+  const isolated = accountPlan?.isolated === true && Array.isArray(accountPlan.candidates) && accountPlan.candidates.length > 0
   let route
   if (dedicatedProxy) {
     route = { url: normalizeProxy(dedicatedProxy), source: 'model-proxy' }
+  } else if (isolated) {
+    route = { url: accountPlan.candidates[0], source: accountPlan.source }
   } else {
     let proxy = resolved.get(target.hostname)
     if (proxy === undefined) {
@@ -174,7 +227,7 @@ async function fetchInCodexScope(scope, fetchBeforeScope, input, init) {
   const hostModelFetch = scopedOptions.requestFetch && target.origin === `https://${CODEX_SUBSCRIPTION_HOST}`
     && target.pathname === CODEX_MODEL_SSE_PATH && !dedicatedProxy
   if (hostModelFetch || dedicatedProxy) scopedOptions.onModelFetchPath?.(hostModelFetch ? 'host-fetch' : 'dedicated-proxy')
-  scopedOptions.onRoute?.(hostModelFetch ? 'host' : route.source)
+  scopedOptions.onRoute?.(hostModelFetch && !isolated ? 'host' : route.source)
   try { scopedOptions.onTransport?.('sse') } catch {}
   let response
   try {
@@ -187,7 +240,36 @@ async function fetchInCodexScope(scope, fetchBeforeScope, input, init) {
       scopedOptions.onModelRequestBytes?.(wireBytes(init?.body))
     }
     if (dedicatedProxy && !route.url) throw new TypeError('Invalid DSH_CODEX_SSE_PROXY. Use an HTTP or HTTPS CONNECT proxy.')
-    if (hostModelFetch) {
+    const poolKey = typeof accountId === 'string' && accountId !== '' ? `acct:${accountId}` : isolated ? '__plugin_default__' : undefined
+    if (isolated) {
+      // Strict fail-closed account isolation: try only configured candidates ([primary, backup]).
+      // Never fall back to host direct IP, OS proxy, or environment proxy, and never failover on HTTP responses.
+      const signal = init?.signal ?? input?.signal
+      let lastError
+      for (const candidate of accountPlan.candidates) {
+        signal?.throwIfAborted()
+        try {
+          if (hostModelFetch) {
+            const proxyPool = scopedOptions.modelProxyPool ?? scope.ensureTemporaryModelProxyPool()
+            const fallback = getGlobalDispatcher()
+            const dispatcher = { dispatch(options, handler) {
+              if (String(options.origin) !== target.origin) return fallback.dispatch(options, handler)
+              scopedOptions.onRoute?.(accountPlan.source)
+              return proxyPool.dispatch(candidate, options, handler, signal ?? options?.signal, poolKey)
+            } }
+            response = await fetchBeforeScope(input, { ...init, dispatcher })
+          } else {
+            response = await proxyFetch(input, init, candidate, {}, { connectTimeoutMs: PROXY_CONNECT_TIMEOUT_MS })
+          }
+          lastError = undefined
+          break
+        } catch (error) {
+          if (signal?.aborted) throw error
+          lastError = error
+        }
+      }
+      if (lastError !== undefined) throw proxyUnavailableError(lastError)
+    } else if (hostModelFetch) {
       // Keep the host's fetch middleware in the chain. Proxy selection belongs
       // below fetch, not in a competing HTTP implementation ahead of it.
       if (!route.url || init?.dispatcher) response = await fetchBeforeScope(input, init)
@@ -200,7 +282,7 @@ async function fetchInCodexScope(scope, fetchBeforeScope, input, init) {
           // that service through the external proxy or claim its upstream route.
           if (String(options.origin) !== target.origin) return fallback.dispatch(options, handler)
           scopedOptions.onRoute?.(route.source)
-          return proxyPool.dispatch(route.url, options, handler, signal ?? options?.signal)
+          return proxyPool.dispatch(route.url, options, handler, signal ?? options?.signal, poolKey)
         } }
         response = await fetchBeforeScope(input, { ...init, dispatcher })
       }
@@ -349,7 +431,7 @@ function classifyTransportError(error) {
   if (name === 'AbortError' || name === 'TimeoutError' || /ETIMEDOUT|UND_ERR_CONNECT_TIMEOUT/u.test(code)) return 'timeout'
   if (/ENOTFOUND|EAI_AGAIN/u.test(code)) return 'dns'
   if (/CERT_|TLS|SSL/u.test(code)) return 'tls'
-  if (/ECONN|EPIPE|UND_ERR_SOCKET/u.test(code)) return 'connection'
+  if (/ECONN|EPIPE|UND_ERR_SOCKET|ERR_PROXY_/u.test(code)) return 'connection'
   return 'network'
 }
 
@@ -357,6 +439,7 @@ const elapsedBucket = elapsed => elapsed < 1_000 ? 'under-1s' : elapsed < 5_000 
 
 export function createCodexNetworkTransport(options = {}) {
   const attempts = new Map()
+  const accountScope = new AsyncLocalStorage()
   const now = options.now ?? Date.now
   const evidence = createDiagnosticEvents({ now })
   const modelProxyPool = options.modelProxyPool ?? createModelSseProxyPool({
@@ -374,6 +457,23 @@ export function createCodexNetworkTransport(options = {}) {
       diagnosticLog.info(area, `token endpoint accepted the refresh (${value.route}, ${value.elapsed})`)
     } else if (value.status === 'ok' && before?.status === 'failed') diagnosticLog.info(area, 'request works again')
   }
+  const withAccount = (accountId, fn) => accountScope.run(accountId, fn)
+  const resolveProxyForAccount = async ({ accountId, target, signal, env, platform } = {}) => {
+    if (typeof options.resolveAccountProxy === 'function') {
+      let id = accountId !== undefined ? accountId : accountScope.getStore()
+      if (id === undefined && typeof options.resolveActiveAccountId === 'function') {
+        id = await options.resolveActiveAccountId()
+      }
+      const plan = options.resolveAccountProxy(id)
+      if (plan?.isolated && plan.candidates?.length > 0) return plan.candidates[0]
+    }
+    return resolveCodexOAuthProxy({
+      target,
+      signal,
+      env: env ?? options.env,
+      platform: platform ?? options.platform,
+    })
+  }
   const run = async (area, operation, connection = {}) => {
     const startedAt = now()
     let route = attempts.get(area)?.route ?? 'direct'
@@ -385,6 +485,7 @@ export function createCodexNetworkTransport(options = {}) {
       const explicitProxy = modelRequest ? (scoped.env ?? process.env)[MODEL_SSE_PROXY_ENV]?.trim() : undefined
       const value = await withCodexNetwork(operation, {
         ...scoped,
+        getAccountId: () => accountScope.getStore(),
         ...(modelRequest ? { modelProxyPool } : {}),
         modelSseProxy: explicitProxy,
         onRoute: source => { route = source; routed = true; connection.onRoute?.(source) },
@@ -417,6 +518,8 @@ export function createCodexNetworkTransport(options = {}) {
   }
   return Object.freeze({
     run,
+    withAccount,
+    resolveProxyForAccount,
     // The SDK consumes the HTTP response and throws its own error on rejection.
     refreshOAuth: (operation, signal) => run('oauth', operation, { hosts: OAUTH_HOSTS, signal, observeHttpFailure: true }),
     beginModelAttempt: () => createModelAttempt({ now, publish: value => remember('model', { ...value, ...(value.status === 'failed' && value.networkFailure ? { code: classifyTransportError({ code: value.networkFailure.match(/\[([A-Z_]+)/)?.[1] }) } : {}) }) }),
