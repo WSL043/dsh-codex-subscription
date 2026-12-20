@@ -25,14 +25,14 @@ ChatGPT Plus / Pro でサインインすると、DSH 内で GPT-6 などの Code
 > [!NOTE]
 > **メンテナンス頻度について**：作者の普段使いが他モデルへ移行し GPT / Codex の利用頻度が下がっているため、今後の更新・新機能追加の頻度を下げます（重要な互換性対応や不具合修正は必要に応じて継続します）。PR は歓迎します。
 
-## 主な変更点 · v3.5.1
+## 主な変更点 · v3.6.0
 
-- 入力欄のメニューで速度と回答の詳しさが重複する問題を修正しました。実行中のタスクも履歴もない場合は、アクティビティボタンを表示しません。
-- モデル名や ID で検索し、画像、音声、非表示で絞り込めます。絞り込みを解除しても表示設定は変わりません。「すべて表示」で全モデルを戻せます。
-- Windows のスタートから Skydive を開き、空の入力欄を 1 つだけ残します。「Web とツール」の「ローカルで確認」ではタスクを送信せず、利用枠を消費しません。
-- 初期設定は状態確認のみです。「タスクとテキスト」を選び、DSH で Skydive の使用を明示して、1 回限りの承認後 12 秒以内に Skydive に戻ります。タスクはデスクトップ全体を操作でき、ChatGPT の利用枠を消費します。Stop で中止できます。
+- 「はじめに」に折りたたみ式の「アカウント別プロキシ分離」を追加し、既定および各アカウントに標準 HTTP/HTTPS の主・予備プロキシを厳格分離（Fail-Closed）・接続プール分離・パスワードマスク付きで設定できます。
+- 「利用枠リセット後に再試行」で週枠を含むすべての枯渇枠が 6 時間以内にリセットされる場合の自動待機・再試行と長時間カウントダウン表示に対応しました（#304）。
+- PTC モードでの Ultra サブタスク委譲を修正し（#302）、Windows Skydive ヘルパーの安定性とテキスト取得リトライを強化しました。
+- ライセンスを `MITNC-1.0` へ更新しました（既存のコミュニティ MIT 貢献は `THIRD_PARTY_NOTICES.md` に保持）。
 
-[変更履歴](CHANGELOG.md#v351-ja) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.5.1)
+[変更履歴](CHANGELOG.md#v360-ja) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.0)
 
 <a id="highlights"></a>
 
@@ -77,7 +77,7 @@ CLI と Web の Node.js 要件は [DSH の公式手順](https://github.com/deeps
 2. バージョンを含めた以下のパッケージ名を、**パッケージ名またはアドレス**欄に貼り付けます。
 
    ```text
-   dsh-codex-subscription@3.5.1
+   dsh-codex-subscription@3.6.0
    ```
 
 3. **インストール**をクリックし、完了するまで待ちます。ページの指示に従ってください。再起動を求められた場合は、その前に作業内容を保存してください。
@@ -94,7 +94,7 @@ CLI と Web の Node.js 要件は [DSH の公式手順](https://github.com/deeps
 <summary>ターミナルからインストール（dsh コマンドがすでにある場合）</summary>
 
 ```sh
-dsh plugin --profile web add dsh-codex-subscription@3.5.1
+dsh plugin --profile web add dsh-codex-subscription@3.6.0
 ```
 
 再起動の指示に従い、その後 **設定 → Codex** でサインインしてください。プラグインページとターミナルのどちらからインストールしても、DSH のインストール管理機能が使用されます。
@@ -107,7 +107,7 @@ dsh plugin --profile web add dsh-codex-subscription@3.5.1
 Web でサインインし、Codex モデルを選択した後、Headless プロファイルにも同じプラグインをインストールします。
 
 ```sh
-dsh plugin --profile headless add dsh-codex-subscription@3.5.1
+dsh plugin --profile headless add dsh-codex-subscription@3.6.0
 dsh --profile headless "Reply with only the word: ok"
 ```
 
@@ -354,7 +354,7 @@ DSH の **プラグイン** ページでこのプラグインを見つけ、更�
 <summary>ターミナルコマンド</summary>
 
 ```sh
-dsh plugin --profile web update dsh-codex-subscription@3.5.1
+dsh plugin --profile web update dsh-codex-subscription@3.6.0
 ```
 
 アンインストールする場合にのみ実行してください：

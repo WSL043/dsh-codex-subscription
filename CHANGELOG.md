@@ -1,6 +1,178 @@
 # Changelog
 
-[中文](#v351-zh) · [English](#v351-en) · [日本語](#v351-ja) · [Español](#v351-es) · [Français](#v351-fr) · [Deutsch](#v351-de) · [Русский](#v351-ru) · [Português](#v351-pt)
+[中文](#v360-zh) · [English](#v360-en) · [日本語](#v360-ja) · [Español](#v360-es) · [Français](#v360-fr) · [Deutsch](#v360-de) · [Русский](#v360-ru) · [Português](#v360-pt)
+
+## [v3.6.0](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.0)
+
+[Compare with v3.5.1](https://github.com/WSL043/dsh-codex-subscription/compare/v3.5.1...v3.6.0) · [Earlier releases](https://github.com/WSL043/dsh-codex-subscription/releases)
+
+<a id="v360-zh"></a>
+
+### 中文
+
+#### 账号代理隔离（防风控）
+
+在「设置 → Codex 订阅 → 开始」账号卡片底部新增可折叠的账号代理隔离设置，支持为插件默认路由及每个已保存账号单独指定标准 HTTP/HTTPS 主代理与可选备用代理。已绑定代理的账号采用严格隔离（Fail-Closed），绝不静默回退到本机直连、系统代理或其他账号代理；模型 SSE 连接池按账号独立建池，凭证在 RPC 与界面中全程脱敏。
+
+#### 额度自动重试与 PTC 模式修复
+
+- 开启「额度重置后自动重试」后，若所有已耗尽窗口（含即将重置的周窗口）均在 6 小时等待上限内重置，会自动等待恢复后重试；会话活动面板支持 `Xh Ym` 多小时倒计时显示（#304）。
+- 修复 Ultra 档在 PTC（Programmatic Tool Calling）模式下调用子任务时的作用域绑定问题（#302）。
+
+#### Windows Skydive 稳健性
+
+加固 Windows Skydive 辅助程序的进程枚举与句柄回收，新增回执文本稳定等待重试与更多列表/引用回执格式支持。
+
+#### 许可证更新
+
+许可证切换为 `MIT + NO CLAUDE License (MITNC-1.0)`（既有外部社区 MIT 贡献保留于 `THIRD_PARTY_NOTICES.md`）。
+
+<a id="v360-en"></a>
+
+### English
+
+#### Per-account proxy isolation
+
+Added a collapsible **Account proxy isolation** section under **Settings → Codex → Start** to assign standard HTTP/HTTPS primary and optional backup proxies for the plugin default route and each saved account. Bound accounts are strictly fail-closed (never silently falling back to host IP, OS proxy, or another account's proxy), model SSE/HTTP2 pools isolate sockets per account, and embedded proxy passwords stay masked across RPC, UI, and logs.
+
+#### Quota auto-retry and PTC mode fixes
+
+- Automatic quota retry now waits when every exhausted window—including an imminent weekly window—resets within the six-hour wait cap, and session activity formats multi-hour countdowns cleanly (#304).
+- Fixed Ultra preset subagent delegation under PTC (Programmatic Tool Calling) mode by resolving scoped tool bindings reliably (#302).
+
+#### Windows Skydive hardening
+
+Hardened the Windows Skydive helper with per-process error isolation, handle disposal, a post-Stop text settle retry loop, and broader receipt formatting support.
+
+#### License update
+
+Switched the project license to `MIT + NO CLAUDE License (MITNC-1.0)` while preserving prior third-party MIT notices in `THIRD_PARTY_NOTICES.md`.
+
+<a id="v360-ja"></a>
+
+### 日本語
+
+#### アカウント別プロキシ分離
+
+「設定 → Codex → はじめに」のアカウントカード下部に折りたたみ式の「アカウント別プロキシ分離」を追加しました。プラグイン既定および各アカウントに標準 HTTP/HTTPS の主・予備プロキシを設定でき、厳格分離（Fail-Closed）・アカウント別接続プール分離・パスワードのマスク表示に対応します。
+
+#### 利用枠自動再試行と PTC モード修正
+
+- 「利用枠リセット後に再試行」で、週枠を含むすべての枯渇枠が 6 時間以内にリセットされる場合に自動待機して再試行するよう改善し、長時間カウントダウン表示に対応しました（#304）。
+- PTC モードで Ultra のサブタスク委譲が失敗する問題を修正しました（#302）。
+
+#### Windows Skydive 強化
+
+Windows Skydive ヘルパーのプロセス列挙・ハンドル解放・テキスト取得リトライを強化しました。
+
+#### ライセンス更新
+
+ライセンスを `MIT + NO CLAUDE License (MITNC-1.0)` へ更新しました（既存の外部コミュニティによる MIT 貢献は `THIRD_PARTY_NOTICES.md` に保持）。
+
+<a id="v360-es"></a>
+
+### Español
+
+#### Aislamiento de proxy por cuenta
+
+Se añadió una sección desplegable en **Ajustes → Codex → Inicio** para configurar proxies HTTP/HTTPS principales y de respaldo por cuenta y por defecto, con aislamiento estricto fail-closed, grupos de conexión separados por cuenta y credenciales enmascaradas.
+
+#### Correcciones de reintento por cuota y modo PTC
+
+- El reintento automático de cuota ahora espera también cuando el límite semanal se restablece dentro del tope de 6 horas, con cuenta regresiva legible en horas (#304).
+- Se corrigió la delegación de subtareas de Ultra en modo PTC (#302).
+
+#### Estabilidad de Skydive en Windows
+
+Se reforzó el asistente de Skydive en Windows con mejor aislamiento de procesos, liberación de recursos y reintentos de lectura.
+
+#### Actualización de licencia
+
+Se actualizó la licencia a `MIT + NO CLAUDE License (MITNC-1.0)` manteniendo los avisos MIT previos en `THIRD_PARTY_NOTICES.md`.
+
+<a id="v360-fr"></a>
+
+### Français
+
+#### Isolation de proxy par compte
+
+Ajout d’une section pliable **Isolation de proxy par compte** dans **Paramètres → Codex → Démarrer** permettant d’assigner des proxys HTTP/HTTPS principal et de secours par compte, en mode strict fail-closed avec pools de connexions isolés et mots de passe masqués.
+
+#### Correctifs de reprise de quota et mode PTC
+
+- La reprise automatique attend désormais aussi la réinitialisation hebdomadaire lorsqu’elle intervient sous 6 heures, avec affichage clair en heures (#304).
+- Correction de la délégation de sous-tâches Ultra en mode PTC (#302).
+
+#### Fiabilité Skydive Windows
+
+Renforcement de l’assistant Windows Skydive avec gestion robuste des processus et relecture stabilisée des reçus.
+
+#### Mise à jour de licence
+
+Passage à la licence `MIT + NO CLAUDE License (MITNC-1.0)` en conservant les contributions MIT antérieures dans `THIRD_PARTY_NOTICES.md`.
+
+<a id="v360-de"></a>
+
+### Deutsch
+
+#### Konten-Proxy-Isolierung
+
+Im Bereich **Einstellungen → Codex → Start** lässt sich nun pro Konto sowie als Plugin-Standard ein HTTP/HTTPS-Haupt- und Backup-Proxy konfigurieren – strikt fail-closed, mit getrennten Verbindungspools je Konto und maskierten Zugangsdaten.
+
+#### Kontingent-Wiederholung und PTC-Korrektur
+
+- Die automatische Kontingent-Wiederholung wartet nun auch auf wöchentliche Resets innerhalb des 6-Stunden-Limits, inklusive stundenbasierter Countdown-Anzeige (#304).
+- Behebung der Ultra-Unteraufgaben-Delegierung im PTC-Modus (#302).
+
+#### Windows-Skydive-Härtung
+
+Stabilere Prozess- und Handle-Verwaltung sowie Text-Wiederholungslogik im Windows-Skydive-Helfer.
+
+#### Lizenzaktualisierung
+
+Umstellung auf `MIT + NO CLAUDE License (MITNC-1.0)` unter Beibehaltung früherer MIT-Hinweise in `THIRD_PARTY_NOTICES.md`.
+
+<a id="v360-ru"></a>
+
+### Русский
+
+#### Изоляция прокси по аккаунтам
+
+В разделе **Настройки → Codex → Старт** добавлена сворачиваемая настройка HTTP/HTTPS-прокси (основной и резервный) для каждого аккаунта и по умолчанию со строгим режимом fail-closed, раздельными пулами соединений и маскированием паролей.
+
+#### Автоповтор квоты и исправление PTC
+
+- Автоповтор после сброса квоты теперь ожидает и скорый сброс недельного окна в пределах 6-часового лимита (#304).
+- Исправлено делегирование подзадач Ultra в режиме PTC (#302).
+
+#### Улучшения Windows Skydive
+
+Повышена надёжность помощника Windows Skydive при перечислении процессов, освобождении дескрипторов и чтении ответа.
+
+#### Обновление лицензии
+
+Лицензия обновлена на `MIT + NO CLAUDE License (MITNC-1.0)` с сохранением прежних MIT-уведомлений в `THIRD_PARTY_NOTICES.md`.
+
+<a id="v360-pt"></a>
+
+### Português
+
+#### Isolamento de proxy por conta
+
+Adicionada uma seção recolhível em **Configurações → Codex → Início** para definir proxies HTTP/HTTPS principal e reserva por conta e padrão, com isolamento fail-closed, pools separados por conta e senhas mascaradas.
+
+#### Correções de cota e modo PTC
+
+- A repetição automática de cota agora aguarda também reinícios semanais dentro do limite de 6 horas, com contagem formatada em horas (#304).
+- Corrigida a delegação de subtarefas Ultra no modo PTC (#302).
+
+#### Robustez do Skydive no Windows
+
+Aprimorada a estabilidade do auxiliar Skydive no Windows com melhor isolamento de processos e novas tentativas de leitura.
+
+#### Atualização de licença
+
+Adotada a licença `MIT + NO CLAUDE License (MITNC-1.0)` mantendo os avisos MIT anteriores em `THIRD_PARTY_NOTICES.md`.
 
 ## [v3.5.1](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.5.1)
 

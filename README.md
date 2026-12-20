@@ -25,14 +25,14 @@
 > [!NOTE]
 > **维护频率说明**：作者日常主力已转向其他模型，近期较少使用 GPT / Codex，本项目将降低日常维护与新功能迭代频率（仍会按需跟进关键兼容性与故障修复）。欢迎提交 PR。
 
-## 本版更新 · v3.5.1
+## 本版更新 · v3.6.0
 
-- 输入框菜单不再重复显示速度和回答详略。空闲且没有活动记录时，任务按钮会自动隐藏。
-- 在「模型」中按名称或 ID 搜索，按图片、音频或隐藏状态筛选。清除筛选不改变模型可见性，「全部显示」会恢复所有模型。
-- Windows 用户可从开始菜单打开 Skydive，保留一个空输入框，在「联网与工具」点「本地检查」。检查不派发任务，不消耗额度。
-- 默认仅允许检查状态。执行任务前选择「任务与文字回执」，在 DSH 中明确要求使用 Skydive，单次批准后 12 秒内切回。任务可操作整个桌面并消耗 ChatGPT 额度，点 Stop 可中止。
+- 新增「账号代理隔离（防风控）」：可在「开始」账号卡片底部为插件默认路由及每个已保存账号单独设置标准 HTTP/HTTPS 主/备代理，严格 Fail-Closed 隔离、按账号分池、密码全程脱敏。
+- 「额度重置后自动重试」现支持在 6 小时等待上限内等待周窗口重置并自动恢复，会话活动面板支持 `Xh Ym` 多小时倒计时（#304）。
+- 修复 Ultra 档在 PTC 模式下调用子任务时的作用域绑定问题（#302），并加固 Windows Skydive 辅助程序的进程隔离、句柄回收与回执文本等待重试。
+- 主许可证更新为 `MITNC-1.0`（历史外部社区 MIT 贡献保留在 `THIRD_PARTY_NOTICES.md`）。
 
-[更新日志](CHANGELOG.md#v351-zh) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.5.1)
+[更新日志](CHANGELOG.md#v360-zh) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.0)
 
 ## 核心功能
 
@@ -69,7 +69,7 @@ CLI 和 Web 的 Node.js 要求见 [DSH 官方运行说明](https://github.com/de
 2. 在 **包名或地址** 输入框中粘贴下面的包名（已带版本号）：
 
    ```text
-   dsh-codex-subscription@3.5.1
+   dsh-codex-subscription@3.6.0
    ```
 
 3. 点击 **安装**，等待安装完成；按页面提示操作，需要重启时先保存工作。
@@ -86,7 +86,7 @@ CLI 和 Web 的 Node.js 要求见 [DSH 官方运行说明](https://github.com/de
 <summary>终端安装（已能运行 dsh 命令）</summary>
 
 ```sh
-dsh plugin --profile web add dsh-codex-subscription@3.5.1
+dsh plugin --profile web add dsh-codex-subscription@3.6.0
 ```
 
 安装完成后按提示重启 DSH，再到 **设置 → Codex 订阅** 登录。插件页面和终端均由 DSH 管理安装。
@@ -99,7 +99,7 @@ dsh plugin --profile web add dsh-codex-subscription@3.5.1
 先在 Web 中完成登录并选择一次 Codex 模型，再把同一个插件安装到 Headless profile：
 
 ```sh
-dsh plugin --profile headless add dsh-codex-subscription@3.5.1
+dsh plugin --profile headless add dsh-codex-subscription@3.6.0
 dsh --profile headless "只回复：ok"
 ```
 
@@ -333,7 +333,7 @@ dsh --profile headless "只回复：ok"
 <summary>终端方式</summary>
 
 ```sh
-dsh plugin --profile web update dsh-codex-subscription@3.5.1
+dsh plugin --profile web update dsh-codex-subscription@3.6.0
 ```
 
 仅在需要卸载时运行：

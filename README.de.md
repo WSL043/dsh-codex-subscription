@@ -25,14 +25,14 @@ Melde dich mit ChatGPT Plus / Pro an, um GPT-6 und andere Codex-Modelle, Konting
 > [!NOTE]
 > **Wartungsfrequenz**: Da der Maintainer GPT / Codex im Alltag kaum noch nutzt, werden reguläre Updates und neue Funktionen seltener erscheinen (wichtige Kompatibilitäts- und Fehlerbehebungen erfolgen weiterhin nach Bedarf). Pull Requests sind willkommen.
 
-## Neu in dieser Version · v3.5.1
+## Neu in dieser Version · v3.6.0
 
-- Das Menü zeigt Geschwindigkeit und Antwortlänge nur einmal an. Ohne laufende Aufgabe und Verlauf bleibt die Aktivitätsschaltfläche ausgeblendet.
-- Modelle nach Name oder ID suchen und nach Bild, Audio oder ausgeblendeten Modellen filtern. Filter löschen behält die Sichtbarkeit bei. Alle anzeigen blendet sämtliche Modelle ein.
-- Unter Windows Skydive über das Startmenü mit einem leeren Eingabefeld öffnen. Bei den Webtools lässt sich der Status mit „Lokal prüfen“ ohne Auftrag und Kontingentverbrauch prüfen.
-- Standardmäßig ist nur die Statusprüfung erlaubt. „Aufgaben und Text“ wählen, DSH ausdrücklich um Skydive bitten, einmal erlauben und innerhalb von 12 Sekunden zurückwechseln. Aufgaben können den gesamten Desktop steuern und verbrauchen ChatGPT-Kontingent. Mit Stop abbrechen.
+- **Konten-Proxy-Isolierung** unter Start hinzugefügt: HTTP/HTTPS-Haupt- und Backup-Proxys pro Konto und als Standard, strikt fail-closed mit getrennten Verbindungspools und maskierten Zugangsdaten.
+- Die automatische Kontingent-Wiederholung wartet nun auch auf wöchentliche Resets innerhalb des 6-Stunden-Limits inklusive Stunden-Countdown (#304).
+- Ultra-Unteraufgaben-Delegierung im PTC-Modus behoben (#302) und den Windows-Skydive-Helfer weiter gehärtet.
+- Umstellung auf die `MITNC-1.0`-Lizenz unter Beibehaltung früherer MIT-Hinweise in `THIRD_PARTY_NOTICES.md`.
 
-[Änderungsprotokoll](CHANGELOG.md#v351-de) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.5.1)
+[Änderungsprotokoll](CHANGELOG.md#v360-de) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.0)
 
 <a id="highlights"></a>
 
@@ -77,7 +77,7 @@ Die Node.js-Anforderungen für CLI und Web findest du in der [offiziellen DSH-An
 2. Füge diesen Paketnamen einschließlich Version in das Feld **Paketname oder Adresse** ein:
 
    ```text
-   dsh-codex-subscription@3.5.1
+   dsh-codex-subscription@3.6.0
    ```
 
 3. Klicke auf **Installieren** und warte, bis der Vorgang abgeschlossen ist. Folge den Anweisungen auf der Seite; speichere deine Arbeit, bevor du neu startest, falls du dazu aufgefordert wirst.
@@ -94,7 +94,7 @@ Warum die Version angegeben ist: Auf der Plugin-Seite von DSH werden nur Version
 <summary>Installation über das Terminal (mit einem vorhandenen dsh-Befehl)</summary>
 
 ```sh
-dsh plugin --profile web add dsh-codex-subscription@3.5.1
+dsh plugin --profile web add dsh-codex-subscription@3.6.0
 ```
 
 Folge den Anweisungen zum Neustart und melde dich anschließend unter **Einstellungen → Codex** an. Sowohl die Plugins-Seite als auch das Terminal verwenden die Installationsverwaltung von DSH.
@@ -107,7 +107,7 @@ Folge den Anweisungen zum Neustart und melde dich anschließend unter **Einstell
 Melde dich an und wähle in Web ein Codex-Modell aus. Installiere anschließend dasselbe Plugin im Headless-Profil:
 
 ```sh
-dsh plugin --profile headless add dsh-codex-subscription@3.5.1
+dsh plugin --profile headless add dsh-codex-subscription@3.6.0
 dsh --profile headless "Reply with only the word: ok"
 ```
 
@@ -354,7 +354,7 @@ Suche dieses Plugin auf der DSH-Seite **Plugins** und verwende dort die Aktion z
 <summary>Terminalbefehle</summary>
 
 ```sh
-dsh plugin --profile web update dsh-codex-subscription@3.5.1
+dsh plugin --profile web update dsh-codex-subscription@3.6.0
 ```
 
 Nur ausführen, wenn du deinstallieren möchtest:

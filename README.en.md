@@ -25,14 +25,14 @@ Sign in with ChatGPT Plus / Pro to use GPT-6 and other Codex models, quota, web 
 > [!NOTE]
 > **Maintenance cadence**: The maintainer has largely moved away from GPT / Codex in daily use, so routine maintenance and new feature updates will be less frequent (critical compatibility and bug fixes will still be handled as needed). Pull requests are welcome.
 
-## What’s new · v3.5.1
+## What’s new · v3.6.0
 
-- The composer menu no longer repeats speed and verbosity. The activity button stays hidden in idle sessions with no activity to show.
-- Search models by name or ID and filter by image support, audio support or hidden status. Clear filters preserves visibility preferences. Show all restores every model.
-- On Windows, open Skydive from Start with one empty input box. Choose Check locally under Web & tools to check readiness without sending a task or using quota.
-- Status checks are the default. To run a task, choose Tasks and text, explicitly ask DSH to use Skydive, approve once and switch back within 12 seconds. Tasks can control the whole desktop and use ChatGPT quota. Choose Stop to interrupt.
+- Added **Account proxy isolation** under Start to assign standard HTTP/HTTPS primary and optional backup proxies for the default route and each saved account, with strict fail-closed isolation, per-account connection pools, and masked credentials.
+- Automatic quota retry now waits when every exhausted window—including an imminent weekly window—resets within the 6-hour wait cap, with multi-hour countdown formatting (#304).
+- Fixed Ultra subagent delegation under PTC mode (#302) and hardened the Windows Skydive helper with per-process error isolation, handle disposal, and text settle retries.
+- Adopted the `MITNC-1.0` license while preserving prior community MIT notices in `THIRD_PARTY_NOTICES.md`.
 
-[Changelog](CHANGELOG.md#v351-en) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.5.1)
+[Changelog](CHANGELOG.md#v360-en) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.0)
 
 <a id="highlights"></a>
 
@@ -77,7 +77,7 @@ See the [official DSH run guide](https://github.com/deepseek-ai/deepseek-harness
 2. Paste this package name, with its version, into the **Package name or address** field:
 
    ```text
-   dsh-codex-subscription@3.5.1
+   dsh-codex-subscription@3.6.0
    ```
 
 3. Click **Install** and wait for completion. Follow the page instructions; save your work before restarting if requested.
@@ -94,7 +94,7 @@ Why the version is included: DSH's plugin page only installs versions that are a
 <summary>Terminal installation (with an existing dsh command)</summary>
 
 ```sh
-dsh plugin --profile web add dsh-codex-subscription@3.5.1
+dsh plugin --profile web add dsh-codex-subscription@3.6.0
 ```
 
 Follow the restart instructions, then sign in under **Settings → Codex**. Both the Plugins page and the terminal use DSH's installation management.
@@ -107,7 +107,7 @@ Follow the restart instructions, then sign in under **Settings → Codex**. Both
 After signing in and selecting a Codex model in Web, install the same plugin in the Headless profile:
 
 ```sh
-dsh plugin --profile headless add dsh-codex-subscription@3.5.1
+dsh plugin --profile headless add dsh-codex-subscription@3.6.0
 dsh --profile headless "Reply with only the word: ok"
 ```
 
@@ -354,7 +354,7 @@ Find this plugin on the DSH **Plugins** page and use its update or uninstall act
 <summary>Terminal commands</summary>
 
 ```sh
-dsh plugin --profile web update dsh-codex-subscription@3.5.1
+dsh plugin --profile web update dsh-codex-subscription@3.6.0
 ```
 
 Run only when you want to uninstall:
