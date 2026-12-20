@@ -27,12 +27,15 @@ function fixture({ cache = false, canDelegate = true, hasPrompt = true, hasGuard
   if (!hasGuard) delete tools.guard
   const agent = { session, ctx: { tools } }; current = agent
   const systemPrompt = { context(provider) { prompt = provider; return () => { prompt = undefined } }, refreshContext() {} }
-  const ctx = { get: name => name === 'tools' ? tools : name === 'systemPrompt' && hasPrompt ? systemPrompt : undefined, on(name, fn) { listeners.set(name, fn); return () => listeners.delete(name) } }
+  const entry = { options: { name: '@deepseek-ai/dsh-tool-subagent', config: { provider: 'spawn' } } }
+  const agentPresets = { generations: new Map([['standard', { mount: { tree: { entries: () => [entry] } } }]]) }
+  const subagents = { getProvider: name => name === 'spawn' && delegateAvailable }
+  const services = { tools, systemPrompt: hasPrompt ? systemPrompt : undefined, agentPresets, subagents }
+  const ctx = { get: name => services[name], on(name, fn) { listeners.set(name, fn); return () => listeners.delete(name) } }
   const guidance = (signal, subject = agent) => prompt?.text({ agent: subject, signal }) ?? ''
   const ultra = createUltraExecutionPreset({
     catalog: { metadata: id => id === 'fixture' ? { ultra: { effectiveEffort: effective } } : undefined },
     resolveAgent: () => current, defaultEffort: () => preference,
-    delegations: () => delegateAvailable ? [{ name: 'subagent', definition: tool }] : [],
   })
   const dispose = ultra.install(ctx)
   const reasoning = cache ? createReasoningBridge({ enabled: () => true, supportsModel: () => true, accountScope: async () => 'synthetic-account', resolveSession: () => session, now: () => session.header.createdAt }) : undefined
@@ -113,6 +116,29 @@ sessionTest('requested Ultra is durably distinct from real effort and activates 
   h.replaceTool()
   assert.match(h.guards[0]({ name: 'subagent', agent: h.agent }), /changed after/)
   h.dispose(); assert.equal(h.guards.length, 0)
+})
+
+sessionTest('Ultra resolves PTC delegation in the agent scope and rejects replaced or hidden bindings', async t => {
+  const h = fixture()
+  t.after(h.dispose)
+  const tools = h.agent.ctx.tools, runCode = { name: 'run_code' }
+  const exec = { name: 'subagent', agent: h.agent }
+  let binding = tools.get('subagent', h.agent)
+  tools.get = name => name === 'run_code' ? runCode : undefined
+  tools.registrations = { get: (name, agent) => name === 'subagent' && agent === h.agent ? binding : undefined }
+  const offersUltra = async () => (await h.adapter.resolveModel('openai-codex', 'fixture')).reasoning.efforts.some(e => e.id === 'ultra')
+
+  assert.equal(await offersUltra(), true)
+  await h.run('ultra')
+  assert.equal(h.guards[0](exec), undefined)
+  binding = { name: 'subagent' }
+  assert.match(h.guards[0](exec), /changed after/)
+  binding = undefined
+  assert.equal(await offersUltra(), false)
+  await assert.rejects(h.request('ultra'), /independent subagent tool/)
+  binding = { name: 'subagent' }
+  tools.get = () => undefined
+  assert.equal(await offersUltra(), false, 'a filtered native root must not fall back to registrations')
 })
 
 sessionTest('ordinary selection removes proactive policy; cancellation and turn completion deny late delegations', async () => {

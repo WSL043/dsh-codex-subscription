@@ -10,6 +10,13 @@ const providerId = 'openai-codex'
 const unavailable = message => new LlmError(message, 'UNSUPPORTED_OPTION')
 const scopedTools = agent => agent?.ctx?.get?.('tools') ?? (Object.hasOwn(agent?.ctx ?? {}, 'tools') ? agent.ctx.tools : undefined)
 
+function delegationTool(tools, name, agent, toolSet) {
+  const direct = tools?.get?.(name, agent, toolSet)
+  // PTC exposes only run_code at the root. Its SDK uses the agent's scoped registrations.
+  if (direct || !agent || !tools?.registrations || !tools.get?.('run_code', agent, toolSet)) return direct
+  return tools.registrations.get(name, agent)
+}
+
 /** Native DSH tools/providers only; never install a provider or change a preset. */
 function nativeDelegations(ctx, agent) {
   const tools = scopedTools(agent) ?? ctx.get?.('tools')
@@ -19,7 +26,7 @@ function nativeDelegations(ctx, agent) {
     if (entry.options?.name !== '@deepseek-ai/dsh-tool-subagent' ||
       !['spawn', SUBAGENT_PROVIDER].includes(config?.provider) || !subagents?.getProvider?.(config.provider)) return []
     const name = config.toolName ?? 'subagent'
-    const definition = tools?.get?.(name, agent)
+    const definition = delegationTool(tools, name, agent)
     return agent && !definition ? [] : [{ name, definition }]
   })
 }
@@ -57,7 +64,7 @@ export function createUltraExecutionPreset({ tasks, catalog, resolveAgent = () =
       if (!state || !state.tools.some(tool => tool.name === exec.name)) return
       if (!state.active || state.signal.aborted || exec.agent !== agent) return 'Ultra delegation belongs to an inactive or cancelled request'
       const tool = state.tools.find(tool => tool.name === exec.name)
-      if (tools.get(exec.name, agent, exec.toolSet) !== tool.definition) return 'Ultra delegation tool changed after request preparation; retry the request'
+      if (delegationTool(tools, exec.name, agent, exec.toolSet) !== tool.definition) return 'Ultra delegation tool changed after request preparation; retry the request'
       // Returning undefined cannot override another guard, approval or sandbox.
     })
     bindings.set(agent, binding)
