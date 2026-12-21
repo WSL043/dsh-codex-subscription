@@ -139,9 +139,15 @@ export function createRemoteControlRelay(options) {
 
   const accountHeaders = (access, accountId) => ({ authorization: `Bearer ${access}`, 'chatgpt-account-id': accountId, ...fedrampHeaders(access), accept: 'application/json', 'user-agent': options.userAgent })
 
+  let accountEpoch = 0
   const updateEnrollment = async signal => {
+    const epoch = accountEpoch
     const { access, accountId } = await options.credentials(signal)
+    if (epoch !== accountEpoch) throw new DOMException('Remote Control account changed', 'AbortError')
     if (!access || !accountId) throw new RemoteControlError('not-signed-in', 'ChatGPT subscription is not signed in')
+    const vaultAccountId = await options.accountForAccessToken?.(access).catch(() => undefined)
+      ?? await options.activeAccountId?.().catch(() => undefined)
+    if (epoch !== accountEpoch) throw new DOMException('Remote Control account changed', 'AbortError')
     const headers = {
       authorization: `Bearer ${access}`,
       'chatgpt-account-id': accountId,
@@ -151,7 +157,10 @@ export function createRemoteControlRelay(options) {
       'x-codex-installation-id': installation,
     }
     const accountKey = createHash('sha256').update(accountId).digest('hex')
-    const previous = savedEnrollment?.accountKey === accountKey ? savedEnrollment : undefined
+    const previous = savedEnrollment?.accountKey === accountKey
+      && (vaultAccountId === undefined || savedEnrollment.vaultAccountId === undefined || savedEnrollment.vaultAccountId === vaultAccountId)
+      ? savedEnrollment
+      : undefined
     const send = async (url, body) => enrollment(await request(url, { method: 'POST', headers, body: JSON.stringify(body) }, signal))
     let next
     if (previous) {
@@ -165,15 +174,26 @@ export function createRemoteControlRelay(options) {
       const enrollOs = ({ win32: 'windows', darwin: 'macos' })[process.platform] ?? process.platform
       const enrollArch = ({ x64: 'x86_64', arm64: 'aarch64' })[process.arch] ?? process.arch
       next = await send(endpoints.enroll, { app_server_version: options.appServerVersion ?? options.userAgent.split('/').at(-1), arch: enrollArch, installation_id: installation, name: options.hostName, os: enrollOs })
-      savedEnrollment = { accountKey, serverId: next.serverId, environmentId: next.environmentId }
+      if (epoch !== accountEpoch) throw new DOMException('Remote Control account changed', 'AbortError')
+      savedEnrollment = { accountKey, ...(vaultAccountId === undefined ? {} : { vaultAccountId }), serverId: next.serverId, environmentId: next.environmentId }
       await options.saveEnrollment?.(savedEnrollment)
     }
-    enrolled = next
+    if (epoch !== accountEpoch) throw new DOMException('Remote Control account changed', 'AbortError')
+    enrolled = { ...next, ...(vaultAccountId === undefined ? {} : { vaultAccountId }) }
     return enrolled
   }
   const ensureEnrollment = async signal => {
     signal?.throwIfAborted()
-    if (enrolled && enrolled.expiresAt > now() + REFRESH_MARGIN_MS) return enrolled
+    const currentVaultAccountId = await options.activeAccountId?.().catch(() => undefined)
+    if (enrolled && enrolled.expiresAt > now() + REFRESH_MARGIN_MS
+      && (currentVaultAccountId === undefined || enrolled.vaultAccountId === currentVaultAccountId)) {
+      return enrolled
+    }
+    if (enrolled && currentVaultAccountId !== undefined && enrolled.vaultAccountId !== currentVaultAccountId) {
+      enrolled = undefined
+      enrolling = undefined
+      subscribeCursor = undefined
+    }
     enrolling ??= updateEnrollment(signal).finally(() => { enrolling = undefined })
     const current = await enrolling
     signal?.throwIfAborted()
@@ -422,7 +442,7 @@ export function createRemoteControlRelay(options) {
       lookup.addEventListener('abort', abort, { once: true })
       Promise.resolve().then(() => {
         lookup.throwIfAborted()
-        return (options.resolveProxy ?? resolveCodexOAuthProxy)({ target: endpoints.websocket, signal: lookup })
+        return (options.resolveProxy ?? resolveCodexOAuthProxy)({ ...(current.vaultAccountId !== undefined ? { accountId: current.vaultAccountId } : {}), target: endpoints.websocket, signal: lookup })
       }).then(resolve, reject).finally(() => lookup.removeEventListener('abort', abort))
       if (lookup.aborted) abort()
     }) : undefined
@@ -585,8 +605,17 @@ export function createRemoteControlRelay(options) {
       stop?.abort()
       socket?.close()
       await running
+      enrolled = undefined
+      enrolling = undefined
       resetStreams()
       state.status = 'stopped'
+    },
+    clearEnrollment() {
+      accountEpoch += 1
+      enrolled = undefined
+      enrolling = undefined
+      savedEnrollment = undefined
+      subscribeCursor = undefined
     },
   })
 }

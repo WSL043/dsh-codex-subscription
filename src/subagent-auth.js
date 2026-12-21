@@ -2,6 +2,7 @@ import { PassThrough } from 'node:stream'
 
 const AUTH_ERROR = 'Codex subscription authorization failed; check the selected account'
 const STDERR_TAIL = 4000
+const REFRESH_TIMEOUT_MS = 30_000
 
 /** The last "Error:" line Codex printed while starting, so a failed start says why. */
 export function startFailureReason(stderr) {
@@ -11,32 +12,56 @@ export function startFailureReason(stderr) {
 }
 
 /** Keep refresh rotation in the plugin's existing serialized credential store. */
-export async function createSubagentTokens({ resolveAuth, store, refresh, signal }) {
+export async function createSubagentTokens({ resolveAuth, store, refresh, signal, vault, withAccount = (_id, fn) => fn() }) {
   signal.throwIfAborted()
-  await resolveAuth()
+  await resolveAuth({ signal })
   const initial = await store.read('openai-codex', { signal })
   if (initial?.type !== 'oauth' || !initial.accountId || !initial.access) throw new Error(AUTH_ERROR)
   const accountId = initial.accountId
+  const vaultAccountId = vault ? await vault.accountForAccessToken(initial.access) : undefined
+  if (vault && !vaultAccountId) throw new Error(AUTH_ERROR)
   let access = initial.access
-  return async (previousAccountId, forceRefresh = false) => {
+  const getTokens = async (previousAccountId, forceRefresh = false) => {
     signal.throwIfAborted()
     if (previousAccountId !== undefined && previousAccountId !== accountId) throw new Error(AUTH_ERROR)
     let credential
     if (previousAccountId !== undefined || forceRefresh) {
       const rejectedAccess = access
-      credential = await store.modify('openai-codex', async current => {
+      const refreshSignal = AbortSignal.any([signal, AbortSignal.timeout(REFRESH_TIMEOUT_MS)])
+      const update = async current => {
         if (current?.accountId !== accountId) throw new Error(AUTH_ERROR)
-        if (current.access !== rejectedAccess) return current
-        const next = await refresh(current)
+        if (current.access !== rejectedAccess) return vaultAccountId ? undefined : current
+        const next = await refresh(current, refreshSignal)
         if (next?.accountId !== accountId) throw new Error(AUTH_ERROR)
         return next
-      }, { signal })
-    } else credential = await store.read('openai-codex', { signal })
+      }
+      const waitWithSignal = (promise, abortSignal) => {
+        if (!abortSignal) return promise
+        if (abortSignal.aborted) return Promise.reject(abortSignal.reason)
+        return new Promise((resolve, reject) => {
+          const onAbort = () => reject(abortSignal.reason)
+          abortSignal.addEventListener('abort', onAbort, { once: true })
+          promise.then(
+            value => { abortSignal.removeEventListener('abort', onAbort); resolve(value) },
+            error => { abortSignal.removeEventListener('abort', onAbort); reject(error) },
+          )
+        })
+      }
+      credential = vaultAccountId
+        ? await waitWithSignal(vault.modifyAccount(vaultAccountId, current => withAccount(vaultAccountId, () => update(current)), { signal: refreshSignal }), refreshSignal)
+        : await waitWithSignal(store.modify('openai-codex', update, { signal: refreshSignal }), refreshSignal)
+    } else {
+      credential = vaultAccountId
+        ? await vault.readAccount(vaultAccountId)
+        : await store.read('openai-codex', { signal })
+    }
     signal.throwIfAborted()
     if (credential?.accountId !== accountId || !credential.access) throw new Error(AUTH_ERROR)
     access = credential.access
     return { accessToken: access, chatgptAccountId: accountId }
   }
+  getTokens.vaultAccountId = vaultAccountId
+  return getTokens
 }
 
 /**

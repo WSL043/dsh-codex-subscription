@@ -37,6 +37,12 @@ export function validateProxyUrl(raw) {
   if ((url.pathname && url.pathname !== '/') || url.search || url.hash) {
     throw Object.assign(new Error('Proxy URL must not include a path, query, or fragment'), { code: 'invalid-proxy' })
   }
+  try {
+    if (url.username) decodeURIComponent(url.username)
+    if (url.password) decodeURIComponent(url.password)
+  } catch {
+    throw Object.assign(new Error('Invalid proxy credentials encoding'), { code: 'invalid-proxy' })
+  }
   return url.toString()
 }
 
@@ -67,21 +73,44 @@ export function proxySlotView(raw) {
 
 function parseState(raw) {
   let parsed
-  try { parsed = JSON.parse(raw) } catch { return EMPTY }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || parsed.version !== VERSION) return EMPTY
+  try { parsed = JSON.parse(raw) } catch (error) {
+    throw Object.assign(new Error('Account proxy configuration is malformed'), { code: 'corrupt-proxy-config', cause: error })
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || parsed.version !== VERSION) {
+    throw Object.assign(new Error('Account proxy configuration has an unsupported format'), { code: 'corrupt-proxy-config' })
+  }
   let defaultProxy
-  try { defaultProxy = validateProxyUrl(parsed.defaultProxy) } catch { defaultProxy = undefined }
+  if (parsed.defaultProxy !== undefined && parsed.defaultProxy !== null && parsed.defaultProxy !== '') {
+    try { defaultProxy = validateProxyUrl(parsed.defaultProxy) } catch (error) {
+      throw Object.assign(new Error('Account proxy configuration contains an invalid default proxy'), { code: 'corrupt-proxy-config', cause: error })
+    }
+  }
   const accounts = {}
-  if (parsed.accounts && typeof parsed.accounts === 'object' && !Array.isArray(parsed.accounts)) {
-    for (const [id, entry] of Object.entries(parsed.accounts).slice(0, MAX_ACCOUNTS)) {
-      if (typeof id !== 'string' || id.length === 0 || id.length > 128) continue
-      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue
+  if (parsed.accounts !== undefined) {
+    if (!parsed.accounts || typeof parsed.accounts !== 'object' || Array.isArray(parsed.accounts)) {
+      throw Object.assign(new Error('Account proxy configuration contains malformed accounts'), { code: 'corrupt-proxy-config' })
+    }
+    const entries = Object.entries(parsed.accounts)
+    if (entries.length > MAX_ACCOUNTS) {
+      throw Object.assign(new Error(`Account proxy configuration exceeds ${MAX_ACCOUNTS} accounts`), { code: 'corrupt-proxy-config' })
+    }
+    for (const [id, entry] of entries) {
+      if (typeof id !== 'string' || id.length === 0 || id.length > 128 || !entry || typeof entry !== 'object' || Array.isArray(entry)) {
+        throw Object.assign(new Error('Account proxy configuration contains a malformed account entry'), { code: 'corrupt-proxy-config' })
+      }
       let primary, backup
-      try { primary = validateProxyUrl(entry.primary) } catch { primary = undefined }
-      try { backup = validateProxyUrl(entry.backup) } catch { backup = undefined }
+      try {
+        primary = validateProxyUrl(entry.primary)
+        backup = validateProxyUrl(entry.backup)
+      } catch (error) {
+        throw Object.assign(new Error('Account proxy configuration contains an invalid account proxy URL'), { code: 'corrupt-proxy-config', cause: error })
+      }
       if (backup && backup === primary) backup = undefined
       if (!primary && backup) { primary = backup; backup = undefined }
-      if (primary) accounts[id] = Object.freeze({ primary, ...(backup ? { backup } : {}) })
+      if (!primary) {
+        throw Object.assign(new Error('Account proxy configuration contains an empty account entry'), { code: 'corrupt-proxy-config' })
+      }
+      accounts[id] = Object.freeze({ primary, ...(backup ? { backup } : {}) })
     }
   }
   return Object.freeze({ defaultProxy, accounts: Object.freeze(accounts) })
@@ -175,10 +204,18 @@ export function createAccountProxyStore({ file, writable = () => true, onChanged
   const readState = () => {
     if (cached !== undefined) return cached
     if (!file) { cached = EMPTY; return cached }
+    let raw
     try {
-      cached = parseState(readFileSync(file, 'utf8'))
-    } catch {
-      cached = EMPTY
+      raw = readFileSync(file, 'utf8')
+    } catch (error) {
+      if (error?.code === 'ENOENT') { cached = EMPTY; return cached }
+      cached = Object.freeze({ defaultProxy: undefined, accounts: Object.freeze({}), loadError: error })
+      return cached
+    }
+    try {
+      cached = parseState(raw)
+    } catch (error) {
+      cached = Object.freeze({ defaultProxy: undefined, accounts: Object.freeze({}), loadError: error })
     }
     return cached
   }
@@ -188,7 +225,9 @@ export function createAccountProxyStore({ file, writable = () => true, onChanged
       signal?.throwIfAborted()
       if (!writable() || !file) throw Object.assign(new Error('Proxy settings are read-only'), { code: 'read-only' })
       const current = readState()
+      if (current.loadError) throw current.loadError
       const next = mutate(current)
+      if (next === current) return current
       const temporary = stageWrite(file, next)
       try {
         for (let attempt = 0; ; attempt += 1) {
@@ -216,8 +255,21 @@ export function createAccountProxyStore({ file, writable = () => true, onChanged
      * Account-bound and plugin-default proxies are strictly fail-closed: they
      * never leak traffic back to the host IP or another account's proxy.
      */
+    hasAccountProxies() {
+      const state = readState()
+      return Boolean(state.loadError || Object.keys(state.accounts).length > 0)
+    },
+
     planFor(accountId) {
       const state = readState()
+      if (state.loadError) {
+        return {
+          isolated: true,
+          source: 'account-proxy-error',
+          candidates: [],
+          error: state.loadError,
+        }
+      }
       if (typeof accountId === 'string' && accountId !== '') {
         const entry = state.accounts[accountId]
         if (entry?.primary) {
@@ -280,6 +332,9 @@ export function createAccountProxyStore({ file, writable = () => true, onChanged
         if (!resolvedPrimary && resolvedBackup) { resolvedPrimary = resolvedBackup; resolvedBackup = undefined }
         const accounts = { ...current.accounts }
         if (resolvedPrimary) {
+          if (!Object.hasOwn(accounts, accountId) && Object.keys(accounts).length >= MAX_ACCOUNTS) {
+            throw Object.assign(new Error(`Cannot configure proxies for more than ${MAX_ACCOUNTS} accounts`), { code: 'too-many-accounts' })
+          }
           accounts[accountId] = Object.freeze({ primary: resolvedPrimary, ...(resolvedBackup ? { backup: resolvedBackup } : {}) })
         } else {
           delete accounts[accountId]
@@ -289,9 +344,8 @@ export function createAccountProxyStore({ file, writable = () => true, onChanged
     },
 
     removeAccount(accountId, signal) {
-      const state = readState()
-      if (!state.accounts[accountId]) return Promise.resolve(state)
       return persist(current => {
+        if (!current.accounts[accountId]) return current
         const accounts = { ...current.accounts }
         delete accounts[accountId]
         return Object.freeze({ defaultProxy: current.defaultProxy, accounts: Object.freeze(accounts) })
@@ -299,12 +353,13 @@ export function createAccountProxyStore({ file, writable = () => true, onChanged
     },
 
     clearAccounts(signal) {
-      const state = readState()
-      if (Object.keys(state.accounts).length === 0) return Promise.resolve(state)
-      return persist(current => Object.freeze({
-        defaultProxy: current.defaultProxy,
-        accounts: Object.freeze({}),
-      }), signal)
+      return persist(current => {
+        if (Object.keys(current.accounts).length === 0) return current
+        return Object.freeze({
+          defaultProxy: current.defaultProxy,
+          accounts: Object.freeze({}),
+        })
+      }, signal)
     },
 
     async test({ url, scope, accountId, slot } = {}, signal) {

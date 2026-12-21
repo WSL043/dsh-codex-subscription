@@ -27,6 +27,7 @@ const CODEX_WEBSOCKET_LIMIT_HEADER = 'x-codex-websocket-max-message-bytes'
 export const CODEX_WEBSOCKET_MESSAGE_TOO_LARGE = 'WebSocket request exceeds the advertised message size limit'
 export const PROXY_UNAVAILABLE_CODE = 'ERR_PROXY_UNAVAILABLE'
 const PROXY_CONNECT_TIMEOUT_MS = 8_000
+const OAUTH_REFRESH_TIMEOUT_MS = 30_000
 const redactProxyUrl = text => typeof text === 'string' ? text.replace(/([a-z][a-z0-9+.-]*:\/\/)([^/\s@]+)@/giu, '$1****@') : text
 const proxyUnavailableError = cause => Object.assign(
   new Error('Codex account proxy is unreachable; host network fallback is blocked for account isolation', cause ? { cause } : undefined),
@@ -197,20 +198,38 @@ async function fetchInCodexScope(scope, fetchBeforeScope, input, init) {
   const { options: scopedOptions, allowedHosts, resolved } = scope
   const proxyFetch = scopedOptions.fetchThroughProxy ?? fetchThroughProxy
   const target = new URL(typeof input === 'string' || input instanceof URL ? input : input.url)
-  if (target.protocol !== 'https:' || !allowedHosts.has(target.hostname)) return fetchBeforeScope(input, init)
-  const dedicatedProxy = target.origin === `https://${CODEX_SUBSCRIPTION_HOST}` && target.pathname === CODEX_MODEL_SSE_PATH
-    ? scopedOptions.modelSseProxy
-    : undefined
+  const hostAllowed = typeof scopedOptions.isAllowedHost === 'function'
+    ? scopedOptions.isAllowedHost(target.hostname)
+    : allowedHosts.has(target.hostname)
+  if (target.protocol !== 'https:' || !hostAllowed) return fetchBeforeScope(input, init)
   let accountId
   let accountPlan
-  if (!dedicatedProxy && typeof scopedOptions.resolveAccountProxy === 'function') {
+  if (typeof scopedOptions.resolveAccountProxy === 'function') {
     accountId = Object.hasOwn(scopedOptions, 'accountId') ? scopedOptions.accountId : scopedOptions.getAccountId?.()
+    if (accountId === undefined && typeof scopedOptions.resolveAccountForToken === 'function') {
+      const authHeader = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined)).get('authorization')
+      const bearer = typeof authHeader === 'string' && /^Bearer\s+(\S+)$/iu.exec(authHeader.trim())?.[1]
+      if (bearer) {
+        const resolvedId = await scopedOptions.resolveAccountForToken(bearer)
+        if (resolvedId !== undefined) {
+          accountId = resolvedId
+        } else if (scopedOptions.hasAccountProxies?.()) {
+          throw proxyUnavailableError(new Error('Bearer token does not match any known isolated account'))
+        } else {
+          accountId = null
+        }
+      }
+    }
     if (accountId === undefined && typeof scopedOptions.resolveActiveAccountId === 'function') {
       accountId = await scopedOptions.resolveActiveAccountId()
     }
     accountPlan = scopedOptions.resolveAccountProxy(accountId)
   }
+  if (accountPlan?.error) throw proxyUnavailableError(accountPlan.error)
   const isolated = accountPlan?.isolated === true && Array.isArray(accountPlan.candidates) && accountPlan.candidates.length > 0
+  const dedicatedProxy = !isolated && target.origin === `https://${CODEX_SUBSCRIPTION_HOST}` && target.pathname === CODEX_MODEL_SSE_PATH
+    ? scopedOptions.modelSseProxy
+    : undefined
   let route
   if (dedicatedProxy) {
     route = { url: normalizeProxy(dedicatedProxy), source: 'model-proxy' }
@@ -286,7 +305,7 @@ async function fetchInCodexScope(scope, fetchBeforeScope, input, init) {
         } }
         response = await fetchBeforeScope(input, { ...init, dispatcher })
       }
-    } else response = await (route.url === undefined && !scopedOptions.standardHttps ? fetchBeforeScope(input, init) : proxyFetch(input, init, route.url, dedicatedProxy ? { ca: scopedOptions.modelSseCa } : {}))
+    } else response = await (route.url === undefined && !scopedOptions.standardHttps ? fetchBeforeScope(input, init) : proxyFetch(input, init, route.url, dedicatedProxy ? { ca: scopedOptions.modelSseCa } : {}, { connectTimeoutMs: PROXY_CONNECT_TIMEOUT_MS }))
   } catch (error) {
     // Observe before SDK normalization discards Error.cause; diagnostics must
     // not change the original rejection or initiate another request.
@@ -465,6 +484,7 @@ export function createCodexNetworkTransport(options = {}) {
         id = await options.resolveActiveAccountId()
       }
       const plan = options.resolveAccountProxy(id)
+      if (plan?.error) throw proxyUnavailableError(plan.error)
       if (plan?.isolated && plan.candidates?.length > 0) return plan.candidates[0]
     }
     return resolveCodexOAuthProxy({
@@ -521,7 +541,10 @@ export function createCodexNetworkTransport(options = {}) {
     withAccount,
     resolveProxyForAccount,
     // The SDK consumes the HTTP response and throws its own error on rejection.
-    refreshOAuth: (operation, signal) => run('oauth', operation, { hosts: OAUTH_HOSTS, signal, observeHttpFailure: true }),
+    refreshOAuth: (operation, signal) => {
+      const effective = signal ? AbortSignal.any([signal, AbortSignal.timeout(OAUTH_REFRESH_TIMEOUT_MS)]) : AbortSignal.timeout(OAUTH_REFRESH_TIMEOUT_MS)
+      return run('oauth', operation, { hosts: OAUTH_HOSTS, signal: effective, observeHttpFailure: true })
+    },
     beginModelAttempt: () => createModelAttempt({ now, publish: value => remember('model', { ...value, ...(value.status === 'failed' && value.networkFailure ? { code: classifyTransportError({ code: value.networkFailure.match(/\[([A-Z_]+)/)?.[1] }) } : {}) }) }),
     history: evidence.snapshot,
     fetch: (area, input, init, connection) => run(area, () => globalThis.fetch(input, init), {

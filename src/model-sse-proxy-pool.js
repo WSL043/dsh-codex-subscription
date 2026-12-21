@@ -107,12 +107,9 @@ export function createModelSseProxyPool({ createProxyAgent, onProtocol, idleTime
   }
 
   const ensureEntry = (uri, poolKey) => {
-    const key = typeof poolKey === 'string' && poolKey !== '' ? poolKey : DEFAULT_POOL_KEY
+    const scopeKey = typeof poolKey === 'string' && poolKey !== '' ? poolKey : DEFAULT_POOL_KEY
+    const key = `${scopeKey}\0${uri}`
     let entry = entries.get(key)
-    if (entry && entry.uri !== uri) {
-      void retire(entry, false)
-      entry = undefined
-    }
     if (!entry) {
       if (entries.size >= MAX_POOLS) {
         const victim = [...entries.values()].find(candidate => candidate.active.size === 0) ?? entries.values().next().value
@@ -140,10 +137,11 @@ export function createModelSseProxyPool({ createProxyAgent, onProtocol, idleTime
 
   const dispatch = (uri, options, handler, signal, poolKey) => {
     if (closed) throw new Error(CLOSED_ERROR_MESSAGE)
-    const key = typeof poolKey === 'string' && poolKey !== '' ? poolKey : DEFAULT_POOL_KEY
+    const scopeKey = typeof poolKey === 'string' && poolKey !== '' ? poolKey : DEFAULT_POOL_KEY
+    const key = `${scopeKey}\0${uri}`
     if (signal?.aborted) {
       const existing = entries.get(key)
-      if (existing && existing.uri === uri && existing.active.size === 0) {
+      if (existing && existing.active.size === 0) {
         void retire(existing, true)
       }
       if (typeof handler?.onResponseError === 'function') {
@@ -154,7 +152,7 @@ export function createModelSseProxyPool({ createProxyAgent, onProtocol, idleTime
       return false
     }
 
-    const entry = ensureEntry(uri, key)
+    const entry = ensureEntry(uri, scopeKey)
     const token = { aborted: false }
     entry.active.add(token)
 

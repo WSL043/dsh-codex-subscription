@@ -290,7 +290,9 @@ export function createCodexUsageReader(options) {
     read({ force = false, signal } = {}) {
       if (signal?.aborted) return Promise.reject(signal.reason)
       if (failed !== undefined && now() < failed.retryAt) {
-        return Promise.reject(new Error(failed.message))
+        const error = new Error(failed.message)
+        if (failed.code !== undefined) error.code = failed.code
+        return Promise.reject(error)
       }
       if (!force && failed === undefined && cached !== undefined && now() - cached.fetchedAt < ttlFor(cached)) {
         return Promise.resolve(structuredClone(cached))
@@ -309,7 +311,7 @@ export function createCodexUsageReader(options) {
           sharedSignal.throwIfAborted()
           if (generation === currentGeneration && error?.name !== 'AbortError') {
             const delay = Number.isFinite(error?.retryAfterMs) ? error.retryAfterMs : failureTtlMs
-            failed = { message: error instanceof Error ? error.message : 'ChatGPT usage request failed', retryAt: now() + delay }
+            failed = { message: error instanceof Error ? error.message : 'ChatGPT usage request failed', code: error?.code, retryAt: now() + delay }
           }
           throw error
         }

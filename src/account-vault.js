@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { randomUUID } from 'node:crypto'
 
 const VERSION = 1
@@ -159,6 +160,7 @@ export class PendingOAuthCredentialStore {
  */
 export class DshOAuthAccountVault {
   #tail = Promise.resolve()
+  #activeModify = new AsyncLocalStorage()
 
   constructor(credentials, options) {
     if (credentials === undefined || credentials === null
@@ -175,9 +177,21 @@ export class DshOAuthAccountVault {
   }
 
   #enqueue(operation) {
+    if (this.#activeModify.getStore()?.active) {
+      return Promise.reject(new Error('Codex account vault cannot be re-entered while a credential modification is in progress'))
+    }
     const current = this.#tail.catch(() => undefined).then(operation)
     this.#tail = current.catch(() => undefined)
     return current
+  }
+
+  async #runInModifyScope(accountId, fn) {
+    const scope = { accountId, active: true }
+    try {
+      return await this.#activeModify.run(scope, fn)
+    } finally {
+      scope.active = false
+    }
   }
 
   async #legacyCredential() {
@@ -269,14 +283,17 @@ export class DshOAuthAccountVault {
   }
 
   /** Update one account's credential (a token refresh) without changing which account is active. */
-  modifyAccount(id, update) {
+  modifyAccount(id, update, options) {
+    options?.signal?.throwIfAborted()
     return this.#enqueue(async () => {
+      options?.signal?.throwIfAborted()
       let result
       await this.#modifyPayload(async current => {
+        options?.signal?.throwIfAborted()
         const index = current.accounts.findIndex(account => account.id === id)
         if (index < 0) throw new Error('Unknown Codex account')
         const previous = clone(current.accounts[index].credential)
-        const next = await update(previous)
+        const next = await this.#runInModifyScope(id, () => update(previous, id))
         if (next === undefined) {
           result = previous
           return current
@@ -293,6 +310,8 @@ export class DshOAuthAccountVault {
   }
 
   activeId() {
+    const active = this.#activeModify.getStore()
+    if (active?.active) return Promise.resolve(active.accountId ?? undefined)
     return this.#enqueue(async () => (await this.#ensurePayload())?.activeId)
   }
 
@@ -349,7 +368,7 @@ export class DshOAuthAccountVault {
     return this.#enqueue(async () => {
       const existing = await this.#ensurePayload()
       if (existing === undefined) {
-        const initial = await update(undefined)
+        const initial = await this.#runInModifyScope(null, () => update(undefined, null))
         if (initial === undefined) return undefined
         const credential = sanitizeOAuthCredential(initial)
         await this.credentials.set(this.legacyRef, JSON.stringify(credential))
@@ -358,9 +377,10 @@ export class DshOAuthAccountVault {
       }
       let result
       await this.#modifyPayload(async current => {
-        const index = current.accounts.findIndex(account => account.id === current.activeId)
+        const activeId = current.activeId
+        const index = current.accounts.findIndex(account => account.id === activeId)
         const previous = clone(current.accounts[index].credential)
-        const next = await update(previous)
+        const next = await this.#runInModifyScope(activeId, () => update(previous, activeId))
         if (next === undefined) {
           result = previous
           return current

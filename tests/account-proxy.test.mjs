@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
 import http2 from 'node:http2'
 import net from 'node:net'
@@ -17,10 +17,15 @@ import {
   validateProxyUrl,
 } from '../src/account-proxy-store.js'
 import { createAccountUsageReader } from '../src/account-usage.js'
+import { DshOAuthAccountVault } from '../src/account-vault.js'
+import { STYLE } from '../src/client-styles.js'
 import { createConnectorAccountRouter } from '../src/connectors.js'
-import { createCodexAuthService } from '../src/credential-store.js'
+import { createCodexAuthService, DshOAuthCredentialStore } from '../src/credential-store.js'
+import { createOfficialModelCatalog } from '../src/model-catalog.js'
 import { createModelSseProxyPool } from '../src/model-sse-proxy-pool.js'
 import { createCodexNetworkTransport, PROXY_UNAVAILABLE_CODE } from '../src/oauth-network.js'
+import { createModels, openaiCodexSubscriptionProvider } from '../src/pi-ai-runtime.js'
+import { createSubagentTokens } from '../src/subagent-auth.js'
 import { createSubscriptionRpcHandler } from '../src/subscription-rpc.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -413,4 +418,303 @@ test('real local CONNECT proxies verify probeUpstreamProxy and proxy/* RPC endpo
   await rpc('account/remove', { id: 'acc-2' })
   await new Promise(resolve => setTimeout(resolve, 25))
   assert.deepEqual(store.planFor('acc-2'), { isolated: false, source: 'legacy', candidates: [] })
+})
+
+test('expired and near-expiry startup OAuth refresh releases credential lock without vault deadlock (#306)', { timeout: 10_000 }, async t => {
+  const jwtFor = accountId => `e30.${Buffer.from(JSON.stringify({
+    'https://api.openai.com/auth': { chatgpt_account_id: accountId },
+  })).toString('base64url')}.sig`
+
+  const makeLockedCredentials = initial => {
+    let locked = false
+    let record = initial
+    const refs = new Map()
+    return {
+      isLocked: () => locked,
+      async resolve(ref) { return refs.has(ref) ? { value: refs.get(ref), source: 'file' } : undefined },
+      async set(ref, value) { refs.set(ref, value) },
+      async unset(ref) { refs.delete(ref) },
+      async readRecord() { return structuredClone(record) },
+      async modifyRecord(_key, mutate) {
+        assert.equal(locked, false, 'credential write lock must never be re-entered')
+        locked = true
+        try {
+          const next = await mutate(structuredClone(record))
+          if (next !== undefined) record = structuredClone(next)
+          return structuredClone(record)
+        } finally {
+          locked = false
+        }
+      },
+      async deleteRecord() { record = undefined },
+    }
+  }
+
+  for (const scenario of [
+    { name: 'expired without proxy, HTTP 400 refresh failure releases lock', expiresDeltaMs: -60_000, withProxy: false, failRefresh: true },
+    { name: 'near-expiry (4m left, inside 5m skew) without proxy succeeds', expiresDeltaMs: 4 * 60_000, withProxy: false, failRefresh: false },
+    { name: 'expired with per-account proxy routes refresh through active account proxy', expiresDeltaMs: -60_000, withProxy: true, failRefresh: false },
+  ]) {
+    const file = tempProxyFile(t)
+    const proxyStore = createAccountProxyStore({ file })
+    if (scenario.withProxy) {
+      await proxyStore.saveAccount('acc-active', { primary: 'http://127.0.0.1:8201' })
+      await proxyStore.saveAccount('acc-other', { primary: 'http://127.0.0.1:8202' })
+    }
+    const credsBackend = makeLockedCredentials({
+      kind: 'grant',
+      payload: {
+        version: 1,
+        activeId: 'acc-active',
+        accounts: [
+          {
+            id: 'acc-active',
+            label: 'Account 1',
+            credential: {
+              type: 'oauth',
+              access: jwtFor('acct-active'),
+              refresh: 'refresh-active',
+              expires: Date.now() + scenario.expiresDeltaMs,
+              accountId: 'acct-active',
+            },
+          },
+          {
+            id: 'acc-other',
+            label: 'Account 2',
+            credential: {
+              type: 'oauth',
+              access: jwtFor('acct-other'),
+              refresh: 'refresh-other',
+              expires: Date.now() + 3_600_000,
+              accountId: 'acct-other',
+            },
+          },
+        ],
+      },
+    })
+    const vault = new DshOAuthAccountVault(credsBackend, { key: 'accounts', legacyRef: 'LEGACY' })
+    const proxyHits = []
+    let tokenEndpointHits = 0
+    const network = createCodexNetworkTransport({
+      env: {},
+      platform: 'linux',
+      resolveAccountProxy: id => proxyStore.planFor(id),
+      resolveActiveAccountId: () => vault.activeId(),
+      fetchThroughProxy: async (input, _init, proxyUrl) => {
+        const url = String(input)
+        proxyHits.push({ url, proxyUrl })
+        if (url.includes('/oauth/token')) {
+          tokenEndpointHits += 1
+          return new Response(JSON.stringify({
+            access_token: jwtFor('acct-active'),
+            refresh_token: 'refresh-active-rotated',
+            expires_in: 3600,
+          }), { status: 200, headers: { 'content-type': 'application/json' } })
+        }
+        return new Response(JSON.stringify({
+          models: [{ slug: 'gpt-5.4', display_name: 'GPT-5.4', visibility: 'list', priority: 1 }],
+        }), { status: 200, headers: { 'content-type': 'application/json' } })
+      },
+    })
+    const origFetch = globalThis.fetch
+    globalThis.fetch = async (input, init) => {
+      const url = String(input)
+      if (url.includes('/oauth/token')) {
+        tokenEndpointHits += 1
+        if (scenario.failRefresh) return new Response(JSON.stringify({ error: 'invalid_grant' }), { status: 400, headers: { 'content-type': 'application/json' } })
+        return new Response(JSON.stringify({
+          access_token: jwtFor('acct-active'),
+          refresh_token: 'refresh-active-rotated',
+          expires_in: 3600,
+        }), { status: 200, headers: { 'content-type': 'application/json' } })
+      }
+      if (url.includes('/backend-api/codex/models')) {
+        return new Response(JSON.stringify({
+          models: [{ slug: 'gpt-5.4', display_name: 'GPT-5.4', visibility: 'list', priority: 1 }],
+        }), { status: 200, headers: { 'content-type': 'application/json' } })
+      }
+      return origFetch(input, init)
+    }
+    try {
+      const store = new DshOAuthCredentialStore(credsBackend, 'LEGACY', [], {
+        expirySkewMs: 5 * 60_000,
+        vault,
+        withAccount: network.withAccount,
+      })
+      const provider = openaiCodexSubscriptionProvider({
+        runNetwork: network.run,
+        runOAuthRefresh: network.refreshOAuth,
+      })
+      const models = createModels({ credentials: store })
+      models.setProvider(provider)
+      const catalog = createOfficialModelCatalog({
+        getAuth: options => models.getAuth('openai-codex', options),
+        readCredential: options => store.read('openai-codex', options),
+        baseModels: () => provider.getModels(),
+        fetch: (input, init) => network.fetch('catalog', input, init),
+        timeoutMs: 3_000,
+      })
+
+      if (scenario.failRefresh) {
+        await assert.rejects(catalog.refresh(), /./)
+      } else {
+        await catalog.refresh()
+        assert.ok(catalog.getModels().some(m => m.id === 'gpt-5.4'), scenario.name)
+      }
+      assert.equal(tokenEndpointHits, 1, `${scenario.name}: refresh request must reach token endpoint`)
+      assert.equal(credsBackend.isLocked(), false, `${scenario.name}: credential write lock must be released`)
+      // Subsequent credential write must succeed immediately (simulating DSH Web auth init).
+      await credsBackend.modifyRecord('other', current => current)
+      if (scenario.withProxy) {
+        assert.ok(proxyHits.length >= 2)
+        assert.ok(proxyHits.every(hit => hit.proxyUrl === 'http://127.0.0.1:8201/'), `${scenario.name}: must stay isolated on active account proxy`)
+      }
+    } finally {
+      globalThis.fetch = origFetch
+      network.dispose()
+    }
+  }
+})
+
+test('.codexDraftMedia never sets vertical flex-basis:100% inside DSH column composer card (#307)', () => {
+  const match = /\.codexDraftMedia\{([^}]+)\}/u.exec(STYLE)
+  assert.ok(match, '.codexDraftMedia rule must exist in client styles')
+  const declarations = match[1]
+  assert.doesNotMatch(declarations, /flex-basis\s*:\s*100%/u, 'flex-basis:100% in flex-direction:column clips the composer text input')
+  assert.match(declarations, /flex\s*:\s*none/u)
+  assert.match(declarations, /width\s*:\s*100%/u)
+  assert.match(declarations, /max-height\s*:/u)
+})
+
+test('corrupt account-proxies.json fails closed, MAX_ACCOUNTS is enforced symmetrically, and DSH_CODEX_SSE_PROXY cannot bypass account isolation', async t => {
+  const file = tempProxyFile(t)
+  writeFileSync(file, '{not-valid-json', 'utf8')
+  const corruptStore = createAccountProxyStore({ file })
+  const badPlan = corruptStore.planFor('acc-a')
+  assert.equal(badPlan.isolated, true)
+  assert.ok(badPlan.error)
+
+  const corruptNet = createCodexNetworkTransport({
+    env: {},
+    platform: 'linux',
+    resolveAccountProxy: id => corruptStore.planFor(id),
+    resolveActiveAccountId: async () => 'acc-a',
+  })
+  await assert.rejects(
+    corruptNet.fetch('quota', 'https://chatgpt.com/backend-api/wham/usage'),
+    { code: PROXY_UNAVAILABLE_CODE },
+  )
+  await assert.rejects(
+    corruptNet.resolveProxyForAccount({ accountId: 'acc-a', target: new URL('https://chatgpt.com/') }),
+    { code: PROXY_UNAVAILABLE_CODE },
+  )
+  corruptNet.dispose()
+
+  // Symmetrical MAX_ACCOUNTS limit on write.
+  const limitFile = tempProxyFile(t)
+  const limitStore = createAccountProxyStore({ file: limitFile })
+  for (let i = 0; i < 64; i += 1) {
+    await limitStore.saveAccount(`acc-${i}`, { primary: `http://127.0.0.1:${9000 + i}` })
+  }
+  await assert.rejects(
+    limitStore.saveAccount('acc-64', { primary: 'http://127.0.0.1:9999' }),
+    { code: 'too-many-accounts' },
+  )
+
+  // DSH_CODEX_SSE_PROXY must NOT bypass an explicitly isolated account proxy (even with requestFetch: true).
+  const isoFile = tempProxyFile(t)
+  const isoStore = createAccountProxyStore({ file: isoFile })
+  await isoStore.saveAccount('acc-iso', { primary: 'http://127.0.0.1:8301' })
+  const usedProxies = []
+  const isoNet = createCodexNetworkTransport({
+    env: { DSH_CODEX_SSE_PROXY: 'http://127.0.0.1:8399' },
+    platform: 'linux',
+    resolveAccountProxy: id => isoStore.planFor(id),
+    resolveActiveAccountId: async () => 'acc-iso',
+    modelProxyPool: {
+      dispatch(uri, _opts, handler) {
+        usedProxies.push(uri)
+        handler.onResponseStart?.(null, 200, {}, 'OK')
+        handler.onResponseData?.(null, Buffer.from('ok'))
+        handler.onResponseEnd?.(null, {})
+        return true
+      },
+      drain() {},
+      destroy() {},
+    },
+    fetchThroughProxy: async (_input, _init, proxyUrl) => {
+      usedProxies.push(proxyUrl)
+      return new Response('ok')
+    },
+  })
+  await isoNet.run('model', async fetchFn => fetchFn('https://chatgpt.com/backend-api/codex/responses', { method: 'POST', body: '{}' }), {
+    requestFetch: true,
+    fallbackFetch: async (_input, init) => {
+      init.dispatcher.dispatch({ origin: 'https://chatgpt.com' }, {
+        onResponseStart() {}, onResponseData() {}, onResponseEnd() {},
+      })
+      return new Response('ok')
+    },
+  })
+  assert.deepEqual(usedProxies, ['http://127.0.0.1:8301/'])
+  isoNet.dispose()
+})
+
+test('subagent tokens pin local vault account across shared workspace switches and do not subtract expiry skew on already-rotated refresh', async () => {
+  const records = new Map()
+  const refs = new Map()
+  const backend = {
+    async resolve(ref) { return refs.has(ref) ? { value: refs.get(ref), source: 'file' } : undefined },
+    async set(ref, value) { refs.set(ref, value) },
+    async unset(ref) { refs.delete(ref) },
+    async readRecord(key) { return structuredClone(records.get(key)) },
+    async modifyRecord(key, mutate) {
+      const next = await mutate(structuredClone(records.get(key)))
+      if (next !== undefined) records.set(key, structuredClone(next))
+      return structuredClone(records.get(key))
+    },
+    async deleteRecord(key) { records.delete(key) },
+  }
+  const sharedWorkspace = 'ws-shared'
+  const vault = new DshOAuthAccountVault(backend, { key: 'accounts', legacyRef: 'LEGACY', createId: () => 'acc-a' })
+  await vault.modifyActive(() => ({
+    type: 'oauth', access: 'tok-a', refresh: 'ref-a', expires: 200_000, accountId: sharedWorkspace,
+  }))
+  vault.createId = () => 'acc-b'
+  await vault.add('User B', {
+    type: 'oauth', access: 'tok-b', refresh: 'ref-b', expires: 200_000, accountId: sharedWorkspace,
+  })
+  await vault.select('acc-a')
+
+  const store = new DshOAuthCredentialStore(backend, 'LEGACY', [], { expirySkewMs: 5_000, vault })
+  const controller = new AbortController()
+  let refreshSignalSeen
+  const getTokens = await createSubagentTokens({
+    resolveAuth: async () => {},
+    store,
+    vault,
+    refresh: async (current, sig) => {
+      refreshSignalSeen = sig
+      return { ...current, access: 'tok-a-v2', expires: 300_000 }
+    },
+    signal: controller.signal,
+  })
+  assert.equal(getTokens.vaultAccountId, 'acc-a')
+
+  // Switch active account to User B in the same workspace -> subagent MUST still read User A's token!
+  await vault.select('acc-b')
+  const first = await getTokens()
+  assert.equal(first.accessToken, 'tok-a')
+
+  // Rotate User A externally, then request a forced refresh -> must NOT subtract 5_000ms skew!
+  await vault.modifyAccount('acc-a', current => ({ ...current, access: 'tok-a-external', expires: 250_000 }))
+  const afterExternal = await getTokens(sharedWorkspace, true)
+  assert.equal(afterExternal.accessToken, 'tok-a-external')
+  assert.equal((await vault.readAccount('acc-a')).expires, 250_000)
+
+  // Forced refresh when not rotated yet -> passes an AbortSignal deadline!
+  const refreshed = await getTokens(sharedWorkspace, true)
+  assert.equal(refreshed.accessToken, 'tok-a-v2')
+  assert.ok(refreshSignalSeen instanceof AbortSignal)
+  assert.equal((await vault.readAccount('acc-b')).access, 'tok-b')
 })

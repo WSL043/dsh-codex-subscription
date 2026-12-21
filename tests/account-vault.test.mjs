@@ -300,3 +300,56 @@ test('renewal updates the selected saved identity and a different user in the sa
   ])
   assert.deepEqual(await vault.readActive(), oauth('other'))
 })
+
+test('activeId does not deadlock when called re-entrantly inside modifyActive or modifyAccount (#306)', { timeout: 5_000 }, async () => {
+  const backend = memoryCredentials()
+  const ids = ['local-1', 'local-2']
+  const vault = new DshOAuthAccountVault(backend, { key: 'accounts', legacyRef: 'CODEX_OAUTH', createId: () => ids.shift() })
+
+  // Empty vault first-login modifyActive must not deadlock on activeId().
+  let seenInEmpty = 'unset'
+  await vault.modifyActive(async (current, accountId) => {
+    assert.equal(current, undefined)
+    assert.equal(accountId, null)
+    seenInEmpty = await vault.activeId()
+    return oauth('one')
+  })
+  assert.equal(seenInEmpty, undefined)
+
+  await vault.add('Work', oauth('two'))
+  assert.equal(await vault.activeId(), 'local-2')
+
+  // Existing vault modifyActive passes and exposes the active account id re-entrantly.
+  let seenInActive
+  await vault.modifyActive(async (current, accountId) => {
+    assert.equal(accountId, 'local-2')
+    seenInActive = await vault.activeId()
+    return { ...current, access: 'access-two-refreshed' }
+  })
+  assert.equal(seenInActive, 'local-2')
+
+  // modifyAccount on a non-active account exposes that account's id re-entrantly without deadlock.
+  let seenInSecondary
+  await vault.modifyAccount('local-1', async (current, accountId) => {
+    assert.equal(accountId, 'local-1')
+    seenInSecondary = await vault.activeId()
+    return { ...current, access: 'access-one-refreshed' }
+  })
+  assert.equal(seenInSecondary, 'local-1')
+  assert.equal(await vault.activeId(), 'local-2')
+
+  // Other queued vault operations fail fast instead of deadlocking when called re-entrantly.
+  await assert.rejects(
+    vault.modifyActive(async () => vault.readActive()),
+    /cannot be re-entered/u,
+  )
+
+  // Async descendants spawned inside a modification must NOT read stale activeId after completion.
+  let deferredCheck
+  await vault.modifyAccount('local-1', async current => {
+    deferredCheck = () => vault.activeId()
+    return current
+  })
+  await vault.select('local-2')
+  assert.equal(await deferredCheck(), 'local-2')
+})

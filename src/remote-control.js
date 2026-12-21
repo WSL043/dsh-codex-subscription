@@ -15,6 +15,7 @@ async function readInstallation(filename) {
       const enrollment = value.enrollment
       const valid = /^[a-f0-9]{64}$/u.test(enrollment?.accountKey)
         && [enrollment.serverId, enrollment.environmentId].every(id => typeof id === 'string' && id.length > 0 && id.length <= 256)
+        && (enrollment.vaultAccountId === undefined || (typeof enrollment.vaultAccountId === 'string' && enrollment.vaultAccountId.length > 0 && enrollment.vaultAccountId.length <= 128))
       return { installationId: value.installationId, ...(valid ? { enrollment } : {}) }
     }
   } catch (error) {
@@ -59,6 +60,8 @@ export function createRemoteControl(options) {
     relay = createRemoteControlRelay({
       debug: process.env.DSH_CODEX_REMOTE_DEBUG === '1',
       credentials: options.credentials,
+      activeAccountId: options.activeAccountId,
+      accountForAccessToken: options.accountForAccessToken,
       fetch: options.fetch,
       WebSocket: options.WebSocket,
       resolveProxy: options.resolveProxy,
@@ -95,6 +98,14 @@ export function createRemoteControl(options) {
       try { if (relay) await relay.stop() }
       finally { options.onStop?.() }
       return this.status()
+    },
+    async resetAccount() {
+      if (!relay) return
+      relay.clearEnrollment()
+      if (enabled) {
+        await relay.stop()
+        if (enabled) void relay.start()
+      }
     },
     async pair(signal) {
       return (await ensureRelay()).pair(signal)

@@ -80,7 +80,7 @@ export function createSubscriptionConnection({ resolveMode = () => 'sse', resolv
       if (!options.sessionId || options.cacheRetention === 'none') return sse(options, preference, 'no-session')
       const startedEpoch = epoch
       const endpoint = new URL(model?.baseUrl ?? 'https://chatgpt.com/backend-api')
-      const proxy = await resolveProxy({ target: endpoint, signal: options.signal })
+      const proxy = await resolveProxy({ ...(options.accountId !== undefined ? { accountId: options.accountId } : {}), target: endpoint, signal: options.signal })
       options.signal?.throwIfAborted()
       if (startedEpoch !== epoch) throw new DOMException('Connection scope was cleared', 'AbortError')
       const group = hash([namespace, tokenScope(options.apiKey), endpoint.href, proxy])

@@ -519,6 +519,26 @@ async function main() {
     server = undefined
     assertCleanLogs(restartedLogs.stdout, restartedLogs.stderr)
 
+    console.log('\n# verify #306 expired OAuth token cold start does not deadlock .credentials.yaml.lock')
+    const credPath = join(home, '.credentials.yaml')
+    const originalCreds = existsSync(credPath) ? readFileSync(credPath, 'utf8') : undefined
+    try {
+      const synthPayload = Buffer.from(JSON.stringify({
+        sub: 'auth0|accept-306',
+        'https://api.openai.com/auth': { chatgpt_account_id: 'acct-accept-306', chatgpt_user_id: 'user-accept-306' },
+      })).toString('base64url')
+      const baseCreds = (originalCreds ?? 'version: 1\nrecords:\n').replace(/\n  codex-subscription\/accounts:[\s\S]*$/u, '')
+      writeFileSync(credPath, `${baseCreds.trimEnd()}\n  codex-subscription/accounts:\n    kind: grant\n    payload:\n      version: 1\n      activeId: accept-306\n      accounts:\n        - id: accept-306\n          label: Account 1\n          credential:\n            type: oauth\n            access: eyJhbGciOiJub25lIn0.${synthPayload}.sig\n            refresh: synthetic-expired-refresh-306\n            expires: ${Date.now() - 120_000}\n            accountId: acct-accept-306\n`, 'utf8')
+      server = await startDshWeb(runner, { profile: args.profile, env, timeoutMs: 25_000 })
+      const expiredLogs = await server.stop()
+      server = undefined
+      assert.equal(existsSync(join(home, '.credentials.yaml.lock')), false, '.credentials.yaml.lock remained held after expired-token startup (#306)')
+      assertCleanLogs(expiredLogs.stdout, expiredLogs.stderr)
+    } finally {
+      if (originalCreds !== undefined) writeFileSync(credPath, originalCreds, 'utf8')
+      else rmSync(credPath, { force: true })
+    }
+
     console.log('\n# verify real DSH WebRuntime.fetchReady("deepseek") with otherModels=off')
     const fetchReadyCheck = await verifyNonCodexFetchReady(runner, { profile: args.profile, env })
     if (fetchReadyCheck.checked) {

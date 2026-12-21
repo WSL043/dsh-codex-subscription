@@ -164,6 +164,8 @@ export function openaiCodexSubscriptionProvider({
   beginModelAttempt = createModelAttempt,
   tasks,
   onRequestAccount,
+  resolveAccountForToken,
+  onUnknownAccountToken,
   providerFactory = createOpenAICodexProvider,
 } = {}) {
   const provider = providerFactory()
@@ -377,8 +379,18 @@ export function openaiCodexSubscriptionProvider({
       if (!direct && source?.purpose === undefined) {
         await onRequestAccount?.({ sessionId: options?.sessionId, apiKey: options?.apiKey })
       }
+      const hasApiKey = typeof options?.apiKey === 'string' && options.apiKey.length > 0
+      const boundAccountId = typeof resolveAccountForToken === 'function' && hasApiKey
+        ? await resolveAccountForToken(options.apiKey)
+        : undefined
+      if (typeof resolveAccountForToken === 'function' && hasApiKey && boundAccountId === undefined && options?.failClosedOnUnknownAccount !== false && typeof onUnknownAccountToken === 'function') {
+        onUnknownAccountToken()
+      }
+      const accountOption = boundAccountId !== undefined
+        ? { accountId: boundAccountId }
+        : typeof resolveAccountForToken === 'function' && hasApiKey ? { accountId: null } : {}
       const overrides = direct ? undefined : compaction?.networkOptions(undefined)
-      request = await (direct ? undefined : connection?.prepare({ ...options, signal }, { model: source?.model, allowWebSocket: overrides?.websocket !== false })) ?? { options }
+      request = await (direct ? undefined : connection?.prepare({ ...options, ...accountOption, signal }, { model: source?.model, allowWebSocket: overrides?.websocket !== false })) ?? { options }
       const next = { ...(direct ? { ...request.options, transport: 'sse' } : compaction?.requestOptions(request.options) ?? request.options), signal }
       attempt.configure({ preference: request.diagnostic?.preference ?? request.options?.transport ?? 'auto', requestedTransport: next.transport ?? 'auto', model: source?.model?.id,
         selectionReason: request.diagnostic?.selectionReason })
@@ -387,7 +399,9 @@ export function openaiCodexSubscriptionProvider({
       const scopedNetwork = direct ? request.network : overrides ?? request.network
       stage = 'request'
       return { next, network: {
-        ...scopedNetwork, modelAttempt: true,
+        ...scopedNetwork,
+        ...accountOption,
+        modelAttempt: true,
         onRoute(route) { attempt.route(route); scopedNetwork?.onRoute?.(route) },
         onModelFetchPath(fetchPath) { attempt.configure({ fetchPath }) },
         onModelRequestCompression(requestCompression) { attempt.configure({ requestCompression }) },
@@ -493,7 +507,10 @@ export function openaiCodexSubscriptionProvider({
       ...provider.auth,
       oauth: {
         ...provider.auth.oauth,
-        refresh: (credential, signal) => runOAuthRefresh(() => provider.auth.oauth.refresh(credential, signal), signal),
+        refresh: (credential, signal) => {
+          const effective = signal ? AbortSignal.any([signal, AbortSignal.timeout(30_000)]) : AbortSignal.timeout(30_000)
+          return runOAuthRefresh(() => provider.auth.oauth.refresh(credential, effective), effective)
+        },
       },
       apiKey: requestToken,
     }),

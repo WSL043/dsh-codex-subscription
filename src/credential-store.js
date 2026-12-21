@@ -53,6 +53,7 @@ export class DshOAuthCredentialStore {
     this.legacyRefs = Object.freeze([...legacyRefs])
     this.expirySkewMs = expirySkewMs
     this.vault = options.vault
+    this.withAccount = options.withAccount ?? ((_id, fn) => fn())
   }
 
   #enqueue(providerId, operation, options) {
@@ -113,12 +114,14 @@ export class DshOAuthCredentialStore {
   modify(providerId, update, options) {
     return this.#enqueue(providerId, async () => {
       if (this.vault !== undefined) {
-        const next = await this.vault.modifyActive(async current => {
+        const next = await this.vault.modifyActive(async (current, accountId) => {
           const visible = current === undefined || this.expirySkewMs === 0
             ? current
             : { ...current, expires: current.expires - this.expirySkewMs }
-          const updated = await update(clone(visible))
-          return updated === undefined ? undefined : assertOAuthCredential(updated)
+          const updated = await this.withAccount(accountId, () => update(clone(visible)))
+          if (updated === undefined) return undefined
+          if (current !== undefined && updated.access === visible.access && updated.refresh === visible.refresh && updated.expires === visible.expires) return undefined
+          return assertOAuthCredential(updated)
         })
         abortIfNeeded(options)
         return clone(next)

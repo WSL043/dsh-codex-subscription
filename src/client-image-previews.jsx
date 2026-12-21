@@ -47,7 +47,7 @@ export function ComposerImagePreviews(props) {
       const button = target.closest('button'), image = button?.querySelector(':scope > img')
       if (!button || !root.current?.contains(button)) return
       const item = image && latest.current.attachments.find(candidate => candidate.previewUrl === image.src)
-      if (!item || event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey) return
+      if (!item || latest.current.uploads?.[item.id]?.status === 'error' || event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey) return
       event.preventDefault(); event.stopPropagation(); event.stopImmediatePropagation()
       const group = latest.current.attachments.filter(item => item.previewUrl).map(item => ({ id: item.id, src: item.previewUrl, name: item.file.name, width: item.width, height: item.height, bytes: item.file.size }))
       openPreview(latest.current, group.find(image => image.id === item.id), button, true, group)

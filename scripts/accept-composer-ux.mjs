@@ -20,6 +20,12 @@ body{max-width:564px;margin:16px auto;padding:0 12px;background:#2b2b2d;color:#e
 --dsw-alias-brand-primary:#fff;--dsw-alias-switch-thumb:#313236;--dsw-alias-label-primary-foreground:#17181a}
 button{font:inherit;color:inherit}
 #menu{width:min(234px,95%);background:#303034;border:1px solid var(--dsw-alias-border-l2);padding:5px;border-radius:14px;display:grid;margin-bottom:12px}
+#composer-card{box-sizing:border-box;position:relative;display:flex;flex-direction:column;gap:12px;width:100%;padding-top:8px;border-radius:16px;background:#303034;margin-bottom:12px;font-size:14px;line-height:24px}
+#composer-card .mockRail{display:flex;gap:8px;padding:2px 10px 0;margin-bottom:-6px;overflow-x:auto}
+#composer-card .mockRail button{width:64px;height:64px;padding:0;border:0;border-radius:12px;overflow:hidden;flex:none;cursor:pointer}
+#composer-scroll{max-height:336px;overflow-y:auto;margin-right:4px}
+#composer-input{box-sizing:border-box;min-height:52px;padding:4px 8px 0 14px;outline:none}
+#composer-row{padding:4px 12px 8px;font-size:12px;color:var(--dsw-alias-label-secondary)}
 </style><main id="root" class="codexSubscription codexFlat"></main><script>${output[0].code.replaceAll('</script','<\\/script')}</script>`
 const server = createServer((req,res) => { res.setHeader('Content-Type','text/html; charset=utf-8'); res.end(html) })
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
@@ -34,6 +40,32 @@ try {
   }
   assert.deepEqual(page.problems,[])
   await page.until('!!document.querySelector(".codexSubscriptionPickerSetting")',3000,'model visibility control')
+  // #307 regression guard: column-flex composer card with .codexDraftMedia must NEVER vertically clip #composer-scroll/#composer-input.
+  for (const count of [1, 12]) {
+    await run(new Function(`prefs.set({draftAttachmentCount:${count}})`))
+    const layout = await run(() => {
+      const scroll = document.querySelector('#composer-scroll')
+      const input = document.querySelector('#composer-input')
+      const media = document.querySelector('.codexDraftMedia')
+      return {
+        scrollClientHeight: scroll.clientHeight,
+        scrollHeight: scroll.scrollHeight,
+        inputHeight: Math.round(input.getBoundingClientRect().height),
+        mediaHeight: Math.round(media.getBoundingClientRect().height),
+        mediaText: media.textContent.trim(),
+      }
+    })
+    assert.ok(layout.mediaText.includes('#1 sample-1.png'), `expected MediaIntake text for count=${count}`)
+    assert.ok(layout.scrollClientHeight >= layout.inputHeight, `composer text vertically clipped (count=${count}): scroll=${layout.scrollClientHeight} < input=${layout.inputHeight}`)
+    assert.ok(layout.mediaHeight <= 56, `MediaIntake strip must remain bounded (count=${count}): height=${layout.mediaHeight}`)
+  }
+  // Failed-upload retry thumbnail must NOT be intercepted by the image viewer click listener.
+  await run(() => document.querySelector('[data-att-id="img-1"]').click())
+  assert.equal(await run(() => window.viewerOpened), 1, 'ready thumbnail opens image viewer')
+  await run(() => document.querySelector('[data-att-id="img-2"]').click())
+  assert.equal(await run(() => window.viewerOpened), 1, 'failed-upload thumbnail must NOT open image viewer')
+  assert.equal(await run(() => window.retryClicked), 1, 'failed-upload thumbnail must reach native retry handler')
+  await run(() => prefs.set({ draftAttachmentCount: 1 }))
   assert.deepEqual(await run(()=>[...document.querySelector('#menu').children].map(n=>n.getAttribute('role'))),['menuitem','menuitem'])
   assert.deepEqual(await run(()=>calls),['activity/status'])
   await run(()=>document.querySelector('.codexSubscriptionContextTrigger').click())

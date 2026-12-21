@@ -60,6 +60,7 @@ export function attachPredictionLayout(editor, anchor, layer, onAnchorChange) {
   let disposed = false
   let reanchoring = false
   const scroll = editor.closest('[data-input-scroll]')
+  if (!scroll) return () => {}
   const initialScroll = scroll.scrollTop
   const card = editor.closest('[data-composer-card]')
   const placeholders = new Map()

@@ -1,5 +1,5 @@
 export const STYLE = `
-.codexDraftMedia{display:flex;flex-wrap:wrap;gap:4px 12px;padding-block:3px;flex-basis:100%;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
+.codexDraftMedia{display:flex;flex-wrap:wrap;flex:none;width:100%;min-width:0;max-height:54px;overflow-y:auto;box-sizing:border-box;gap:4px 12px;padding:0 14px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
 .codexDraftMedia>span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:100%}
 .codexDraftMedia>span[data-skipped=true]{color:var(--dsw-alias-state-warning,#bb8029)}
 .codexActivityButton{display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:4px;border:0;border-radius:8px;color:var(--dsw-alias-label-secondary);background:transparent;cursor:pointer;font-size:12px}
@@ -314,7 +314,6 @@ button.codexSubscriptionQuotaMode{border:0;background:transparent;font:inherit}
 .codexQuotaDetail>div{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .codexQuotaDetail strong{font-weight:500}
 .codexQuotaReset,.codexQuotaDetail p{color:var(--dsw-alias-label-tertiary);margin:0;font-size:12px}
-.codexComposerQuotaBar{width:100%;margin-top:8px}
 .codexComposerQuotaBar{display:block;width:40px;height:4px;border:0;border-radius:999px;overflow:hidden;background:var(--dsw-alias-border-l3);accent-color:var(--dsw-alias-label-secondary);-webkit-appearance:none;appearance:none}
 .codexComposerQuotaBar::-webkit-progress-bar{background:var(--dsw-alias-border-l3);border-radius:999px}
 .codexComposerQuotaBar::-webkit-progress-value{background:var(--dsw-alias-label-secondary);border-radius:999px}

@@ -166,9 +166,27 @@ export function apply(ctx, config = {}) {
     writable: () => ctx.settings.writable !== false,
     onChanged: () => onProxyChanged(),
   })
+  const recentTokenAccounts = new Map()
+  const rememberTokenAccount = (token, id) => {
+    if (typeof token !== 'string' || !token || typeof id !== 'string' || !id) return
+    recentTokenAccounts.delete(token)
+    recentTokenAccounts.set(token, id)
+    if (recentTokenAccounts.size > 32) recentTokenAccounts.delete(recentTokenAccounts.keys().next().value)
+  }
+  const resolveAccountForToken = async apiKey => {
+    if (typeof apiKey !== 'string' || !apiKey) return undefined
+    const direct = await accountVault.accountForAccessToken(apiKey).catch(() => undefined)
+    if (direct !== undefined) {
+      rememberTokenAccount(apiKey, direct)
+      return direct
+    }
+    return recentTokenAccounts.get(apiKey)
+  }
   const network = createCodexNetworkTransport({
     onModelProxyProtocol: event => diagnosticLog.info('model-connection', `socket #${event.socketId} ${event.protocol} request #${event.requestNumber}`),
     resolveAccountProxy: id => accountProxyStore.planFor(id),
+    hasAccountProxies: () => accountProxyStore.hasAccountProxies(),
+    resolveAccountForToken,
     resolveActiveAccountId: () => accountVault.activeId(),
   })
   ctx.effect(() => () => network.dispose(), 'codex-subscription: model SSE proxy pool')
@@ -177,7 +195,7 @@ export function apply(ctx, config = {}) {
 
   const originalImages = new OriginalImageStore()
   const recoveryImages = createImageRecovery({ store:originalImages })
-  const store = new DshOAuthCredentialStore(ctx.credentials, CREDENTIAL_REF, [LEGACY_CREDENTIAL_REF], { expirySkewMs: OAUTH_EXPIRY_SKEW_MS, vault: accountVault })
+  const store = new DshOAuthCredentialStore(ctx.credentials, CREDENTIAL_REF, [LEGACY_CREDENTIAL_REF], { expirySkewMs: OAUTH_EXPIRY_SKEW_MS, vault: accountVault, withAccount: network.withAccount })
   const baseProvider = openaiCodexProvider()
   let resolveAuth = async () => undefined
   let subagentBackend
@@ -237,7 +255,8 @@ export function apply(ctx, config = {}) {
     resolveMode: () => settings.get().connectionMode,
     resolveProxy: opts => network.resolveProxyForAccount(opts),
   })
-  onProxyChanged = () => { connection.dispose({ drain: true }); network.drainModelProxyPool() }
+  let remoteControl
+  onProxyChanged = () => { connection.dispose({ drain: true }); network.drainModelProxyPool(); void remoteControl?.resetAccount?.().catch(() => {}) }
   ctx.on('subagent/start', event => tasks.child(event, true))
   ctx.on('subagent/end', event => tasks.child(event, false))
   const requestAccountBySession = new Map()
@@ -338,10 +357,16 @@ export function apply(ctx, config = {}) {
     runNetwork: network.run,
     runOAuthRefresh: network.refreshOAuth,
     beginModelAttempt: network.beginModelAttempt,
+    resolveAccountForToken,
+    onUnknownAccountToken: () => {
+      if (accountProxyStore.hasAccountProxies()) {
+        throw Object.assign(new Error('Codex account proxy is unreachable; host network fallback is blocked for account isolation'), { code: 'ERR_PROXY_UNAVAILABLE' })
+      }
+    },
     onRequestAccount: async ({ sessionId, apiKey }) => {
       const entry = requestAccountBySession.get(sessionId)
       if (!entry || entry.confirmed) return
-      const accountId = await accountVault.accountForAccessToken(apiKey).catch(() => undefined)
+      const accountId = await resolveAccountForToken(apiKey)
       if (requestAccountBySession.get(sessionId) === entry) {
         entry.accountId = accountId
         entry.confirmed = true
@@ -350,7 +375,7 @@ export function apply(ctx, config = {}) {
   })
   const authModels = createModels({ credentials: store })
   authModels.setProvider(provider)
-  resolveAuth = () => authModels.getAuth(PROVIDER)
+  resolveAuth = options => authModels.getAuth(PROVIDER, options)
 
   const profile = Object.freeze({
     provider: PROVIDER,
@@ -443,6 +468,8 @@ export function apply(ctx, config = {}) {
       nativeHome: dshHomePath('state', 'codex-subscription', 'native-subagent'),
       resolveAuth,
       store,
+      vault: accountVault,
+      withAccount: network.withAccount,
       refresh: provider.auth.oauth.refresh,
       resolveProxy: opts => network.resolveProxyForAccount(opts),
       loadRuntime: () => loadSubagentRuntime({ cli: subagentCli }),
@@ -522,7 +549,7 @@ export function apply(ctx, config = {}) {
     getSelection: connectorSelection,
     runForAccount: network.withAccount,
     createAuth: id => {
-      const accountModels = createAccountModels(accountCredentialStore(accountVault, id, OAUTH_EXPIRY_SKEW_MS))
+      const accountModels = createAccountModels(accountCredentialStore(accountVault, id, OAUTH_EXPIRY_SKEW_MS, network.withAccount))
       return async ({ signal }) => {
         try { return await network.withAccount(id, () => accountModels.getAuth(PROVIDER, { signal })) }
         catch {
@@ -571,6 +598,7 @@ export function apply(ctx, config = {}) {
       if (typeof resolved?.auth.apiKey !== 'string' || resolved.auth.apiKey.length === 0) {
         throw new dshLlm.LlmError('ChatGPT subscription is not signed in', 'MISSING_CREDENTIAL')
       }
+      await resolveAccountForToken(resolved.auth.apiKey)
       return resolved.auth.apiKey
     },
     auth: adapterAuth,
@@ -622,7 +650,9 @@ export function apply(ctx, config = {}) {
   const coordinator = new CodexLoginCoordinator(auth)
   const remoteImages = createRemoteImageAssets({
     credentials: ({ signal }) => readSubscriptionCredentials(resolveAuth, options => store.read(PROVIDER, { ...options, signal }), signal),
-    fetch: (input, init) => network.fetch('remote', input, init),
+    fetch: (input, init) => network.fetch('remote', input, init, {
+      isAllowedHost: host => host === 'chatgpt.com' || /(?:^|\.)(?:blob\.core\.windows\.net|oaiusercontent\.com|openai\.com)$/u.test(host),
+    }),
     stateFile: dshHomePath('state', 'codex-subscription', 'remote-images.json'),
   })
   const remoteBridge = createDshRemoteControl({
@@ -666,8 +696,10 @@ export function apply(ctx, config = {}) {
     },
   })
   ctx.effect(() => () => remoteBridge.close())
-  const remoteControl = createRemoteControl({
+  remoteControl = createRemoteControl({
     credentials: signal => readSubscriptionCredentials(resolveAuth, options => store.read(PROVIDER, { ...options, signal }), signal),
+    activeAccountId: () => accountVault.activeId(),
+    accountForAccessToken: token => accountVault.accountForAccessToken(token),
     WebSocket,
     fetch: (input, init) => network.fetch('remote', input, init),
     resolveProxy: opts => network.resolveProxyForAccount(opts),
@@ -742,7 +774,7 @@ export function apply(ctx, config = {}) {
     const unwatch = settings.watch(sync)
     return () => { unwatch(); dispose?.(); sketchBridge.dispose() }
   }, 'codex-subscription: native sketch tool')
-  const accountUsageReader = createAccountUsageReader({ vault: accountVault, createModels: createAccountModels, fetch: (input, init) => network.fetch('quota', input, init), expirySkewMs: OAUTH_EXPIRY_SKEW_MS, activeReader: baseUsageReader, runForAccount: network.withAccount })
+  const accountUsageReader = createAccountUsageReader({ vault: accountVault, createModels: createAccountModels, fetch: (input, init) => network.fetch('quota', input, init), expirySkewMs: OAUTH_EXPIRY_SKEW_MS, runForAccount: network.withAccount })
   const desktopVoice = withEndCallTool(remoteBridge.desktopVoice, tool => ctx.tools.register(tool))
   const nativeVoice = createNativeVoiceHost({ desktopVoice, log: diagnosticLog })
   ctx.effect(() => {
@@ -751,7 +783,14 @@ export function apply(ctx, config = {}) {
     const unwatch = settings.watch(sync)
     return () => { unwatch(); close() }
   })
-  const voicePreview = createVoicePreview({ fetch: (input, init) => network.fetch('voice', input, init, { standardHttps: true }), credentials: signal => readSubscriptionCredentials(resolveAuth, options => store.read(PROVIDER, { ...options, signal }), signal), userAgent: USER_AGENT })
+  const voicePreview = createVoicePreview({
+    fetch: (input, init) => network.fetch('voice', input, init, {
+      standardHttps: true,
+      isAllowedHost: host => host === 'chatgpt.com' || /(?:^|\.)oaistatic\.com$/u.test(host),
+    }),
+    credentials: signal => readSubscriptionCredentials(resolveAuth, options => store.read(PROVIDER, { ...options, signal }), signal),
+    userAgent: USER_AGENT,
+  })
   ctx.effect(() => () => voicePreview.clear())
   const composerPredictions = createComposerPredictions({
     fetch: (input, init) => network.fetch('predictions', input, init, { standardHttps: true }),
@@ -768,6 +807,7 @@ export function apply(ctx, config = {}) {
     previousAccount = undefined
     tasks.clear()
     recoveryImages.clear()
+    void remoteControl.resetAccount().catch(() => {})
     remoteBridge.clearUploads(); subagentCatalog.clear(); usageProfileReader.clear(); voicePreview.clear(); composerPredictions.clear()
   }
   const { accountFailover, quotaRetryHandler } = registerPluginFailoverWiring({

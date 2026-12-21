@@ -12,19 +12,25 @@ const assertProvider = providerId => {
 }
 
 /** pi-ai's OAuth credential store, bound to one account of the vault. */
-export function accountCredentialStore(vault, id, expirySkewMs = 0) {
+export function accountCredentialStore(vault, id, expirySkewMs = 0, withAccount = (_accountId, fn) => fn()) {
   const shift = credential => credential === undefined || expirySkewMs === 0 ? credential : { ...credential, expires: credential.expires - expirySkewMs }
   return {
-    async read(providerId) {
+    async read(providerId, options) {
       assertProvider(providerId)
+      options?.signal?.throwIfAborted()
       return shift(await vault.readAccount(id))
     },
-    async list() {
+    async list(options) {
+      options?.signal?.throwIfAborted()
       return (await vault.readAccount(id)) === undefined ? [] : [{ providerId: PROVIDER, type: 'oauth' }]
     },
-    async modify(providerId, update) {
+    async modify(providerId, update, options) {
       assertProvider(providerId)
-      return vault.modifyAccount(id, async current => update(shift(current)))
+      options?.signal?.throwIfAborted()
+      return vault.modifyAccount(id, async current => {
+        options?.signal?.throwIfAborted()
+        return withAccount(id, () => update(shift(current)))
+      })
     },
     async delete() {
       throw new Error('An account usage read cannot remove a sign-in')
@@ -43,10 +49,13 @@ export function createAccountUsageReader({ vault, createModels, fetch, expirySke
   const readerFor = id => {
     let reader = readers.get(id)
     if (reader === undefined) {
-      const models = createModels(accountCredentialStore(vault, id, expirySkewMs))
+      const models = createModels(accountCredentialStore(vault, id, expirySkewMs, runForAccount))
       reader = createCodexUsageReader({
-        getAuth: () => models.getAuth(PROVIDER),
-        readCredential: () => vault.readAccount(id).then(credential => credential),
+        getAuth: options => models.getAuth(PROVIDER, options),
+        readCredential: options => {
+          options?.signal?.throwIfAborted()
+          return vault.readAccount(id)
+        },
         fetch,
         now,
       })
@@ -75,7 +84,8 @@ export function createAccountUsageReader({ vault, createModels, fetch, expirySke
           const index = next++
           const account = accounts[index]
           try {
-            const reader = account.active && activeReader !== undefined ? activeReader : readerFor(account.id)
+            const useActive = account.active && activeReader !== undefined && (await vault.activeId?.()) === account.id
+            const reader = useActive ? activeReader : readerFor(account.id)
             entries[index] = { id: account.id, usage: await runForAccount(account.id, () => reader.read({ force, signal })) }
           } catch (error) {
             entries[index] = { id: account.id, error: summarize(error, signal) }
