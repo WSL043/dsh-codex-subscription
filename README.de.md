@@ -25,14 +25,14 @@ Melde dich mit ChatGPT Plus / Pro an, um GPT-6 und andere Codex-Modelle, Konting
 > [!NOTE]
 > **Wartungsfrequenz**: Da der Maintainer GPT / Codex im Alltag kaum noch nutzt, werden reguläre Updates und neue Funktionen seltener erscheinen (wichtige Kompatibilitäts- und Fehlerbehebungen erfolgen weiterhin nach Bedarf). Pull Requests sind willkommen.
 
-## Neu in dieser Version · v3.6.0
+## Neu in dieser Version · v3.6.1
 
-- **Konten-Proxy-Isolierung** unter Start hinzugefügt: HTTP/HTTPS-Haupt- und Backup-Proxys pro Konto und als Standard, strikt fail-closed mit getrennten Verbindungspools und maskierten Zugangsdaten.
-- Die automatische Kontingent-Wiederholung wartet nun auch auf wöchentliche Resets innerhalb des 6-Stunden-Limits inklusive Stunden-Countdown (#304).
-- Ultra-Unteraufgaben-Delegierung im PTC-Modus behoben (#302) und den Windows-Skydive-Helfer weiter gehärtet.
-- Umstellung auf die `MITNC-1.0`-Lizenz unter Beibehaltung früherer MIT-Hinweise in `THIRD_PARTY_NOTICES.md`.
+- Behebt den v3.6.0-Deadlock der Konten-Warteschlange beim Start mit abgelaufenem oder bald ablaufendem OAuth-Token (#306).
+- Behebt das vertikale Abschneiden von Eingabetext und Cursor bei aktiviertem Bildbetrachter und angehängten Bildern (#307) und schützt native Wiederholen-Klicks.
+- Härtet die Konten-Proxy-Isolierung über Modell-Streams, Multi-Konto-Nutzung, Unteraufgaben und Remote Control inklusive striktem Fail-Closed bei beschädigter Proxy-Konfiguration.
+- Fügt dauerhafte Kaltstart-Prüfungen für abgelaufene OAuth-Tokens (#306) und reale Chrome-Layout-Tests (#307) hinzu.
 
-[Änderungsprotokoll](CHANGELOG.md#v360-de) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.0)
+[Änderungsprotokoll](CHANGELOG.md#v361-de) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.1)
 
 <a id="highlights"></a>
 
@@ -77,7 +77,7 @@ Die Node.js-Anforderungen für CLI und Web findest du in der [offiziellen DSH-An
 2. Füge diesen Paketnamen einschließlich Version in das Feld **Paketname oder Adresse** ein:
 
    ```text
-   dsh-codex-subscription@3.6.0
+   dsh-codex-subscription@3.6.1
    ```
 
 3. Klicke auf **Installieren** und warte, bis der Vorgang abgeschlossen ist. Folge den Anweisungen auf der Seite; speichere deine Arbeit, bevor du neu startest, falls du dazu aufgefordert wirst.
@@ -94,7 +94,7 @@ Warum die Version angegeben ist: Auf der Plugin-Seite von DSH werden nur Version
 <summary>Installation über das Terminal (mit einem vorhandenen dsh-Befehl)</summary>
 
 ```sh
-dsh plugin --profile web add dsh-codex-subscription@3.6.0
+dsh plugin --profile web add dsh-codex-subscription@3.6.1
 ```
 
 Folge den Anweisungen zum Neustart und melde dich anschließend unter **Einstellungen → Codex** an. Sowohl die Plugins-Seite als auch das Terminal verwenden die Installationsverwaltung von DSH.
@@ -107,7 +107,7 @@ Folge den Anweisungen zum Neustart und melde dich anschließend unter **Einstell
 Melde dich an und wähle in Web ein Codex-Modell aus. Installiere anschließend dasselbe Plugin im Headless-Profil:
 
 ```sh
-dsh plugin --profile headless add dsh-codex-subscription@3.6.0
+dsh plugin --profile headless add dsh-codex-subscription@3.6.1
 dsh --profile headless "Reply with only the word: ok"
 ```
 
@@ -354,7 +354,7 @@ Suche dieses Plugin auf der DSH-Seite **Plugins** und verwende dort die Aktion z
 <summary>Terminalbefehle</summary>
 
 ```sh
-dsh plugin --profile web update dsh-codex-subscription@3.6.0
+dsh plugin --profile web update dsh-codex-subscription@3.6.1
 ```
 
 Nur ausführen, wenn du deinstallieren möchtest:

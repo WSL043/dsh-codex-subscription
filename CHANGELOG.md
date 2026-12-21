@@ -1,6 +1,172 @@
 # Changelog
 
-[中文](#v360-zh) · [English](#v360-en) · [日本語](#v360-ja) · [Español](#v360-es) · [Français](#v360-fr) · [Deutsch](#v360-de) · [Русский](#v360-ru) · [Português](#v360-pt)
+[中文](#v361-zh) · [English](#v361-en) · [日本語](#v361-ja) · [Español](#v361-es) · [Français](#v361-fr) · [Deutsch](#v361-de) · [Русский](#v361-ru) · [Português](#v361-pt)
+
+## [v3.6.1](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.1)
+
+[Compare with v3.6.0](https://github.com/WSL043/dsh-codex-subscription/compare/v3.6.0...v3.6.1) · [Earlier releases](https://github.com/WSL043/dsh-codex-subscription/releases)
+
+<a id="v361-zh"></a>
+
+### 中文
+
+#### 修复 OAuth 令牌续期死锁（#306）
+
+修复 v3.6.0 中当激活账号访问令牌已过期或临期（5 分钟预留窗口内）时，启动阶段的模型目录刷新在持有账号串行队列与 DSH 凭据写锁（`.credentials.yaml.lock`）期间回查 `activeId()` 导致的重入死锁。刷新流程现直接将目标账号 ID 传入网络作用域并增加重入防护与超时边界，确保刷新成功或失败均立即释放凭据锁。
+
+#### 修复开启图片查看器后输入框文字裁切（#307）
+
+修复开启「图片查看器」并在输入框添加图片后，`.codexDraftMedia` 的 `flex-basis: 100%` 在 DSH 纵向输入卡片中挤压文本滚动区导致输入文字与光标被纵向裁切的问题；同时为附件信息条设置高度上限，并跳过上传失败缩略图的点击拦截以保留 DSH 原生重试与拒绝提示按钮。
+
+#### 账号代理隔离与子任务并发加固
+
+- 模型 SSE/WebSocket、多账号用量读取、子任务刷新及远程控制现均按捕获的本地账号 ID 严格绑定代理，切号或轮换令牌时不再跨账号串用代理，隔离模式下未识别令牌与损坏/非法代理配置文件均严格 Fail-Closed。
+- `DSH_CODEX_SSE_PROXY` 不再绕过单账号隔离；语音试听与远程图片签名上传纳入账号代理路由；子任务补充小写 `https_proxy` 环境变量并修复已轮换令牌误扣减 5 分钟有效期的缺陷；SSE 代理连接池按「账号 + 代理地址」独立建池以避免主线故障时备线连接抖动。
+
+#### 实机验收与回归测试增强
+
+在官方隔离宿主验收脚本中新增过期 OAuth 令牌冷启动检查（#306），并在真实 Chrome 浏览器 UX 验收脚本中新增单图/多图中文输入布局与上传失败缩略图重试断言（#307）。
+
+<a id="v361-en"></a>
+
+### English
+
+#### Fixed OAuth refresh vault deadlock (#306)
+
+Fixed a v3.6.0 regression where startup model-catalog refresh with an expired or near-expiry token called `activeId()` while holding `DshOAuthAccountVault`'s serialized queue and DSH's `.credentials.yaml.lock`, deadlocking DSH Web/Desktop startup. Refresh callbacks now pass the target account ID directly into the network scope with re-entrancy protection and bounded refresh deadlines so credential locks always release cleanly.
+
+#### Fixed composer text clipping with Image Viewer enabled (#307)
+
+Fixed vertical clipping of typed text and caret in DSH's column-flex composer card when **Image viewer** is enabled and images are attached (caused by `flex-basis: 100%` on `.codexDraftMedia`). Bounded the metadata strip height for multi-image drafts and stopped intercepting clicks on failed-upload thumbnails so native retry and refusal controls continue to work.
+
+#### Per-account proxy isolation and concurrency hardening
+
+- Bound model SSE/WebSocket turns, multi-account usage reads, Codex subagents, and Remote Control enrollments strictly to their captured local vault account ID so account switches never cross-route proxies; unrecognized tokens under isolation and malformed/empty entries in `account-proxies.json` now fail closed.
+- Prevented `DSH_CODEX_SSE_PROXY` from bypassing per-account isolation, routed voice preview and remote signed image uploads through account proxies, set lowercase `https_proxy`/`http_proxy`/`all_proxy` for subagents, fixed already-rotated subagent refreshes subtracting the 5-minute expiry skew, and keyed SSE proxy pools by `account + proxy URI` to avoid thrashing healthy backup tunnels.
+
+#### Hardened real-host and browser acceptance
+
+Added an expired-OAuth cold-start check (#306) to `scripts/accept-official-host.mjs` and real Chrome column-flex layout + failed-upload retry assertions (#307) to `scripts/accept-composer-ux.mjs`.
+
+<a id="v361-ja"></a>
+
+### 日本語
+
+#### OAuth トークン更新時のデッドロック修正（#306）
+
+v3.6.0 で期限切れ・期限間近のトークンがある状態で起動すると、資格情報書き込みロック保持中に `activeId()` が再入して DSH の起動・Web ログインが停止する不具合を修正しました。対象アカウント ID をネットワークスコープへ直接渡し、再入保護と更新タイムアウトを導入しました。
+
+#### 画像ビューア有効時の入力欄テキスト切り抜き修正（#307）
+
+画像ビューア有効時に画像を添付すると、`.codexDraftMedia` の `flex-basis: 100%` が DSH の縦フレックス入力欄を圧迫して入力文字が縦方向に切り抜かれる問題を修正しました。情報行の高さを制限し、アップロード失敗サムネイルのクリックは DSH 標準の再試行へ通すようにしました。
+
+#### アカウント別プロキシ分離と並行処理の強化
+
+モデル通信・複数アカウント利用枠・サブタスク・Remote Control をローカルアカウント ID に厳格バインドし、アカウント切替時のプロキシ混線を防止しました。破損した `account-proxies.json` は Fail-Closed とし、`DSH_CODEX_SSE_PROXY` による分離バイパス・接続プールの予備回線再生成・サブタスク有効期限ズレも併せて修正しました。
+
+#### 実機受け入れテストの強化
+
+公式隔離 DSH 受け入れスクリプトに期限切れトークン起動検証（#306）を、ブラウザ UX 検証に実 Chrome レイアウトおよび失敗サムネイル透過検証（#307）を恒久追加しました。
+
+<a id="v361-es"></a>
+
+### Español
+
+#### Corrección de interbloqueo al renovar OAuth (#306)
+
+Se corrigió la regresión de v3.6.0 en la que la renovación de tokens OAuth caducados al iniciar volvía a entrar en la cola del almacén de cuentas y retenía `.credentials.yaml.lock`. Ahora el ID de cuenta se propaga directamente al ámbito de red con protección frente a reentradas y plazos acotados.
+
+#### Corrección de recorte vertical de texto con el visor de imágenes (#307)
+
+Se eliminó `flex-basis: 100%` de `.codexDraftMedia` para evitar que aplaste el área de texto al adjuntar imágenes con el visor activado, se acotó su altura para múltiples adjuntos y se dejó de interceptar el botón nativo de reintento en subidas fallidas.
+
+#### Endurecimiento de aislamiento de proxy y concurrencia
+
+Se vincularon estrictamente las peticiones de modelo, uso multi-cuenta, subtareas y Remote Control al ID local de cuenta, evitando fugas entre proxies al cambiar de cuenta, haciendo fail-closed las configuraciones de proxy dañadas e impidiendo que `DSH_CODEX_SSE_PROXY` omita el aislamiento por cuenta.
+
+#### Cobertura ampliada de aceptación real
+
+Se añadieron comprobaciones permanentes de arranque en frío con OAuth caducado (#306) y pruebas reales de maquetación en Chrome (#307) a los scripts de aceptación.
+
+<a id="v361-fr"></a>
+
+### Français
+
+#### Correction du blocage de renouvellement OAuth (#306)
+
+Correction de la régression v3.6.0 où le rafraîchissement d’un jeton OAuth expiré au démarrage réentrait dans la file du coffre de comptes et bloquait `.credentials.yaml.lock`. L’identifiant du compte est désormais transmis directement au transport réseau avec garde de réentrance et délai borné.
+
+#### Correction du rognage du texte avec la visionneuse d’images (#307)
+
+Suppression de `flex-basis: 100%` sur `.codexDraftMedia` qui écrasait la zone de saisie verticale lorsqu’une image était jointe, ajout d’une hauteur maximale pour les pièces jointes multiples et respect du clic natif de réessai sur les miniatures en échec.
+
+#### Renforcement de l’isolation proxy par compte
+
+Liaison stricte des flux modèle, relevés multi-comptes, sous-tâches et Remote Control à l’ID local du compte ; mode fail-closed strict sur `account-proxies.json` corrompu, blocage du contournement par `DSH_CODEX_SSE_PROXY` et stabilisation du pool SSE de secours.
+
+#### Tests d’acceptation renforcés
+
+Ajout permanent du test de démarrage avec jeton expiré (#306) et de la vérification de mise en page réelle dans Chrome (#307) aux scripts d’acceptation.
+
+<a id="v361-de"></a>
+
+### Deutsch
+
+#### Deadlock bei OAuth-Token-Erneuerung behoben (#306)
+
+Behebt die v3.6.0-Regression, bei der ein abgelaufenes OAuth-Token beim Start über `activeId()` erneut in die Konten-Warteschlange eintrat und `.credentials.yaml.lock` blockierte. Die Ziel-Konto-ID wird nun direkt mit Reentrancy-Schutz und Zeitlimit an den Netzwerk-Scope übergeben.
+
+#### Textabschneidung im Eingabefeld mit Bildbetrachter behoben (#307)
+
+Entfernt `flex-basis: 100%` von `.codexDraftMedia`, damit das Textfeld beim Anhängen von Bildern nicht mehr vertikal gequetscht wird, begrenzt die Höhe bei vielen Anhängen und lässt native Wiederholen-Klicks auf fehlgeschlagenen Uploads durch.
+
+#### Härtung von Proxy-Isolierung und Nebenläufigkeit
+
+Bindet Modellanfragen, Multi-Konto-Nutzung, Unteraufgaben und Remote Control strikt an die lokale Konto-ID, setzt striktes Fail-Closed für beschädigte `account-proxies.json`, verhindert eine Umgehung über `DSH_CODEX_SSE_PROXY` und stabilisiert Backup-SSE-Pools.
+
+#### Erweiterte Akzeptanzprüfungen
+
+Fügt dauerhafte Prüfungen für abgelaufene OAuth-Tokens beim Kaltstart (#306) sowie reale Chrome-Layout-Tests (#307) in die Akzeptanzskripte ein.
+
+<a id="v361-ru"></a>
+
+### Русский
+
+#### Исправлена взаимоблокировка при обновлении OAuth-токена (#306)
+
+Исправлена регрессия v3.6.0, при которой обновление истёкшего OAuth-токена на старте повторно входило в очередь хранилища аккаунтов через `activeId()` и удерживало `.credentials.yaml.lock`. Идентификатор аккаунта теперь передаётся напрямую в сетевой контекст с защитой от реентрантности и таймаутом.
+
+#### Исправлена обрезка текста в поле ввода при просмотре изображений (#307)
+
+Удалено `flex-basis: 100%` у `.codexDraftMedia`, сжимавшее текстовую область по вертикали при прикреплении изображений; ограничена высота строки метаданных и прекращён перехват кликов по миниатюрам с ошибкой загрузки.
+
+#### Усиление изоляции прокси по аккаунтам
+
+Запросы к моделям, проверка квот, подзадачи и Remote Control жёстко привязаны к локальному ID аккаунта; повреждённый `account-proxies.json` переведён в строгий fail-closed, исключён обход через `DSH_CODEX_SSE_PROXY` и стабилизирован пул резервных SSE-соединений.
+
+#### Расширенные приёмочные проверки
+
+В приёмочные скрипты на постоянной основе добавлены проверка холодного старта с истёкшим токеном (#306) и проверка реальной вёрстки в Chrome (#307).
+
+<a id="v361-pt"></a>
+
+### Português
+
+#### Correção de deadlock na renovação OAuth (#306)
+
+Corrigida a regressão da v3.6.0 em que a renovação de tokens OAuth expirados na inicialização reentrava na fila do cofre de contas e travava `.credentials.yaml.lock`. O ID da conta agora é propagado diretamente para o escopo de rede com proteção contra reentrância e prazo limitado.
+
+#### Correção de recorte de texto no campo de entrada com o visualizador de imagens (#307)
+
+Removido `flex-basis: 100%` de `.codexDraftMedia` que comprimia verticalmente o texto digitado ao anexar imagens, limitada a altura da faixa de metadados e liberado o clique nativo de nova tentativa em miniaturas com falha de envio.
+
+#### Reforço do isolamento de proxy por conta
+
+Requisições de modelo, leitura de uso multi-conta, subtarefas e Remote Control agora ficam estritamente vinculados ao ID local da conta; `account-proxies.json` corrompido opera em fail-closed, `DSH_CODEX_SSE_PROXY` não contorna o isolamento e o pool SSE reserva foi estabilizado.
+
+#### Cobertura ampliada de aceitação
+
+Adicionados testes permanentes de inicialização com OAuth expirado (#306) e de layout real no Chrome (#307) nos scripts de aceitação.
 
 ## [v3.6.0](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.0)
 
