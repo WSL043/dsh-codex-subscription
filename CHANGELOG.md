@@ -12,7 +12,7 @@
 
 #### 账号代理隔离（防风控）
 
-在「设置 → Codex 订阅 → 开始」账号卡片底部新增可折叠的账号代理隔离设置，支持为插件默认路由及每个已保存账号单独指定标准 HTTP/HTTPS 主代理与可选备用代理。已绑定代理的账号采用严格隔离（Fail-Closed），绝不静默回退到本机直连、系统代理或其他账号代理；模型 SSE 连接池按账号独立建池，凭证在 RPC 与界面中全程脱敏。
+在「设置 → Codex 订阅 → 开始」账号卡片底部新增可折叠的账号代理隔离设置，支持为插件默认路由及每个已保存账号单独指定标准 HTTP/HTTPS 主代理与可选备用代理。已绑定代理的账号采用严格隔离（Fail-Closed），绝不静默回退到本机直连、系统代理或其他账号代理；模型 SSE 连接池按账号独立建池，凭证在 RPC 与界面中全程脱敏（感谢 [@240xu](https://github.com/240xu) 在 [#305](https://github.com/WSL043/dsh-codex-subscription/pull/305) 提出场景与思路）。
 
 #### 额度自动重试与 PTC 模式修复
 
@@ -33,7 +33,7 @@
 
 #### Per-account proxy isolation
 
-Added a collapsible **Account proxy isolation** section under **Settings → Codex → Start** to assign standard HTTP/HTTPS primary and optional backup proxies for the plugin default route and each saved account. Bound accounts are strictly fail-closed (never silently falling back to host IP, OS proxy, or another account's proxy), model SSE/HTTP2 pools isolate sockets per account, and embedded proxy passwords stay masked across RPC, UI, and logs.
+Added a collapsible **Account proxy isolation** section under **Settings → Codex → Start** to assign standard HTTP/HTTPS primary and optional backup proxies for the plugin default route and each saved account. Bound accounts are strictly fail-closed (never silently falling back to host IP, OS proxy, or another account's proxy), model SSE/HTTP2 pools isolate sockets per account, and embedded proxy passwords stay masked across RPC, UI, and logs (thanks to [@240xu](https://github.com/240xu) for raising the use case and design idea in [#305](https://github.com/WSL043/dsh-codex-subscription/pull/305)).
 
 #### Quota auto-retry and PTC mode fixes
 
