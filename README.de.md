@@ -25,14 +25,14 @@ Melde dich mit ChatGPT Plus / Pro an, um GPT-6 und andere Codex-Modelle, Konting
 > [!NOTE]
 > **Wartungsfrequenz**: Da der Maintainer GPT / Codex im Alltag kaum noch nutzt, werden reguläre Updates und neue Funktionen seltener erscheinen (wichtige Kompatibilitäts- und Fehlerbehebungen erfolgen weiterhin nach Bedarf). Pull Requests sind willkommen.
 
-## Neu in dieser Version · v3.6.2
+## Neu in dieser Version · v3.6.3
 
-- Behebt Verbindungsabbrüche (`ETIMEDOUT`) nach ~8 Sekunden bei langsamen Proxy-Anfragen wie der Bildgenerierung (`codex_image_generate`) (#309).
-- Begrenzt das Proxy-Verbindungs-Timeout (15 s) strikt auf TCP, `CONNECT` und TLS-Handshake, räumt blockierte Agenten sofort auf und lässt das Aufrufer-Timeout (z. B. 5 Min. Bildgenerierung) unberührt.
-- Ergänzt Diagnose-Erfassung der per Allowlist geprüften Header `openai-model` / `x-openai-model` (`reportedModel`) samt `warn`-Eintrag in `diagnostic-log.jsonl` bei Abweichungen außerhalb datierter Snapshots (#308).
-- Fügt 5 Regressionstests mit echten TCP/TLS-Sockets sowie Unit-Tests für Modellabweichungen hinzu.
+- Künstliche Obergrenze für DSH- und Peer-Versionen in `package.json` entfernt (offenes Minimum `>=0.1.7-rc.2` samt aktueller Vorab-Kohorten), sodass künftige kompatible DSH-Releases nicht mehr vorab ausgesperrt werden (#310, #312).
+- Volle Unterstützung für DSH `0.4.0-alpha.1`: Kontingent-Wiederholung und Konto-Failover nutzen unter DSH 0.4+ `agent/request-finish` (ohne Erfolge oder `aborted` zu stören) und behalten `agent/request-error` für ältere Hosts bei (#310, #311).
+- Alle Laufzeit-Listener auf Cordis `4.2.2+` `{ prepend: true }` umgestellt sowie DSH-0.4-Workspace-Verzeichnisauflösung über `environments.mainDirectory(defaultEnvironmentId)` mit sicherem Fallback ergänzt.
+- Isolierte offizielle Host- und echte Chrome-CDP-Akzeptanz auf `@deepseek-ai/dsh@0.4.0-alpha.1`, `0.3.0-rc.5` und `0.3.0-rc.4` bestanden (Dank an `@Altairpaca` für #311).
 
-[Änderungsprotokoll](CHANGELOG.md#v362-de) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.2)
+[Änderungsprotokoll](CHANGELOG.md#v363-de) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.3)
 
 <a id="highlights"></a>
 
@@ -77,7 +77,7 @@ Die Node.js-Anforderungen für CLI und Web findest du in der [offiziellen DSH-An
 2. Füge diesen Paketnamen einschließlich Version in das Feld **Paketname oder Adresse** ein:
 
    ```text
-   dsh-codex-subscription@3.6.2
+   dsh-codex-subscription@3.6.3
    ```
 
 3. Klicke auf **Installieren** und warte, bis der Vorgang abgeschlossen ist. Folge den Anweisungen auf der Seite; speichere deine Arbeit, bevor du neu startest, falls du dazu aufgefordert wirst.
@@ -94,7 +94,7 @@ Warum die Version angegeben ist: Auf der Plugin-Seite von DSH werden nur Version
 <summary>Installation über das Terminal (mit einem vorhandenen dsh-Befehl)</summary>
 
 ```sh
-dsh plugin --profile web add dsh-codex-subscription@3.6.2
+dsh plugin --profile web add dsh-codex-subscription@3.6.3
 ```
 
 Folge den Anweisungen zum Neustart und melde dich anschließend unter **Einstellungen → Codex** an. Sowohl die Plugins-Seite als auch das Terminal verwenden die Installationsverwaltung von DSH.
@@ -107,7 +107,7 @@ Folge den Anweisungen zum Neustart und melde dich anschließend unter **Einstell
 Melde dich an und wähle in Web ein Codex-Modell aus. Installiere anschließend dasselbe Plugin im Headless-Profil:
 
 ```sh
-dsh plugin --profile headless add dsh-codex-subscription@3.6.2
+dsh plugin --profile headless add dsh-codex-subscription@3.6.3
 dsh --profile headless "Reply with only the word: ok"
 ```
 
@@ -354,7 +354,7 @@ Suche dieses Plugin auf der DSH-Seite **Plugins** und verwende dort die Aktion z
 <summary>Terminalbefehle</summary>
 
 ```sh
-dsh plugin --profile web update dsh-codex-subscription@3.6.2
+dsh plugin --profile web update dsh-codex-subscription@3.6.3
 ```
 
 Nur ausführen, wenn du deinstallieren möchtest:

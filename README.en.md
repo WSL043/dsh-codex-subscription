@@ -25,14 +25,14 @@ Sign in with ChatGPT Plus / Pro to use GPT-6 and other Codex models, quota, web 
 > [!NOTE]
 > **Maintenance cadence**: The maintainer has largely moved away from GPT / Codex in daily use, so routine maintenance and new feature updates will be less frequent (critical compatibility and bug fixes will still be handled as needed). Pull requests are welcome.
 
-## What’s new · v3.6.2
+## What’s new · v3.6.3
 
-- Fixed slow proxied upstream calls such as image generation (`codex_image_generate`) disconnecting with `ETIMEDOUT` after ~8 seconds (#309).
-- Scoped the proxy connect timeout (15s) strictly to TCP, proxy `CONNECT`, and TLS handshake completion—clearing it once connected and tearing down stalled proxy agents—while preserving caller request timeouts (such as the 5-minute image window).
-- Added zero-overhead diagnostic recording of allowlist-validated `openai-model` / `x-openai-model` response headers (`reportedModel`), logging a `warn` entry to `diagnostic-log.jsonl` on non-snapshot model mismatches (#308).
-- Added a 5-case real-socket TCP/TLS proxy regression suite plus reported-model mismatch unit tests.
+- Removed the artificial upper DSH/peer version ceiling in `package.json` (keeping an open `>=0.1.7-rc.2` floor alongside current prerelease cohorts) so newer DSH versions are no longer locked out before runtime checks (#310, #312).
+- Added full DSH `0.4.0-alpha.1` support: quota-reset retry and multi-account failover now wire to `agent/request-finish` on DSH 0.4+ (ignoring success and `aborted` finishes) while retaining `agent/request-error` on older hosts (#310, #311).
+- Migrated all runtime listeners to Cordis `4.2.2+` `{ prepend: true }` (`EventOptions`) and added DSH 0.4 workspace directory resolution via `environments.mainDirectory(defaultEnvironmentId)` with safe fallback when absent.
+- Verified full isolated official host + real Chrome CDP acceptance across `@deepseek-ai/dsh@0.4.0-alpha.1`, `0.3.0-rc.5`, and `0.3.0-rc.4` (thanks to `@Altairpaca` for #311).
 
-[Changelog](CHANGELOG.md#v362-en) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.2)
+[Changelog](CHANGELOG.md#v363-en) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.3)
 
 <a id="highlights"></a>
 
@@ -77,7 +77,7 @@ See the [official DSH run guide](https://github.com/deepseek-ai/deepseek-harness
 2. Paste this package name, with its version, into the **Package name or address** field:
 
    ```text
-   dsh-codex-subscription@3.6.2
+   dsh-codex-subscription@3.6.3
    ```
 
 3. Click **Install** and wait for completion. Follow the page instructions; save your work before restarting if requested.
@@ -94,7 +94,7 @@ Why the version is included: DSH's plugin page only installs versions that are a
 <summary>Terminal installation (with an existing dsh command)</summary>
 
 ```sh
-dsh plugin --profile web add dsh-codex-subscription@3.6.2
+dsh plugin --profile web add dsh-codex-subscription@3.6.3
 ```
 
 Follow the restart instructions, then sign in under **Settings → Codex**. Both the Plugins page and the terminal use DSH's installation management.
@@ -107,7 +107,7 @@ Follow the restart instructions, then sign in under **Settings → Codex**. Both
 After signing in and selecting a Codex model in Web, install the same plugin in the Headless profile:
 
 ```sh
-dsh plugin --profile headless add dsh-codex-subscription@3.6.2
+dsh plugin --profile headless add dsh-codex-subscription@3.6.3
 dsh --profile headless "Reply with only the word: ok"
 ```
 
@@ -354,7 +354,7 @@ Find this plugin on the DSH **Plugins** page and use its update or uninstall act
 <summary>Terminal commands</summary>
 
 ```sh
-dsh plugin --profile web update dsh-codex-subscription@3.6.2
+dsh plugin --profile web update dsh-codex-subscription@3.6.3
 ```
 
 Run only when you want to uninstall:

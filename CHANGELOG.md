@@ -1,6 +1,172 @@
 # Changelog
 
-[中文](#v362-zh) · [English](#v362-en) · [日本語](#v362-ja) · [Español](#v362-es) · [Français](#v362-fr) · [Deutsch](#v362-de) · [Русский](#v362-ru) · [Português](#v362-pt)
+[中文](#v363-zh) · [English](#v363-en) · [日本語](#v363-ja) · [Español](#v363-es) · [Français](#v363-fr) · [Deutsch](#v363-de) · [Русский](#v363-ru) · [Português](#v363-pt)
+
+## [v3.6.3](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.3)
+
+[Compare with v3.6.2](https://github.com/WSL043/dsh-codex-subscription/compare/v3.6.2...v3.6.3) · [Earlier releases](https://github.com/WSL043/dsh-codex-subscription/releases)
+
+<a id="v363-zh"></a>
+
+### 中文
+
+#### 移除插件侧 DSH 上限版本锁（#310、#312）
+
+将 `package.json` 中的 `engines.dsh` 与 `peerDependencies`（`@deepseek-ai/dsh-*`、`@deepseek-ai/cordis`、`@deepseek-ai/schemastery`、`@earendil-works/pi-ai`、`react` / `react-dom`）改为保留最低兼容下限（`>=0.1.7-rc.2` 等）并移除人为上限封顶，同时保留当前预发布线声明以兼容严格 `pnpm` 对等依赖校验。此后 DSH 发布新版本时，本来可正常运行的插件不再因上限门禁被提前锁死，由 DSH 自身机制与运行期检查决定适配情况。
+
+#### 完整适配 DSH 0.4.0-alpha.1 事件契约与 Cordis 4.2.2（#310、#311）
+
+- 在 DSH `>=0.4.0-alpha.1` 上将自动额度重置等待与多账号故障切换接入新的 `agent/request-finish` 事件（仅处理 `reason.kind === 'error'`，成功结束与用户取消 `aborted` 原样放行），在旧版本 DSH 上继续使用 `agent/request-error`，同一宿主绝不重复注册。
+- 将全部运行期监听器从已废弃的布尔第三参数迁移为 `{ prepend: true }`（`EventOptions`），恢复 Cordis `4.2.2-alpha.3` 及以上版本下额度/切号恢复与手机远程审批/提问桥接的优先执行顺序。
+
+#### 适配 DSH 0.4 工作区环境目录模型（#310、#311）
+
+在 DSH 0.4 移除 `Workspace.path` 后，手机远程控制与按工作区目录归档对话改由 `workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)` 解析目录并兼容旧版 `workspace.path`；当环境目录缺失时安全回退为默认名称与空 `roots`，不产生无效路径。
+
+#### 三版本官方实机验收与回归测试（#310、#311）
+
+新增 `tests/request-finish-compat.test.mjs`、`DSH 0.4` 工作区环境单测与开放下限形式化断言，并在官方隔离 `@deepseek-ai/dsh@0.4.0-alpha.1`、`0.3.0-rc.5` 与 `0.3.0-rc.4` 三版本宿主上全部通过真实 Chrome CDP 全链路实机验收（感谢 `@Altairpaca` 提交 #310 与 #311）。
+
+<a id="v363-en"></a>
+
+### English
+
+#### Removed artificial upper DSH version ceiling (#310, #312)
+
+Updated `engines.dsh` and `peerDependencies` (`@deepseek-ai/dsh-*`, `@deepseek-ai/cordis`, `@deepseek-ai/schemastery`, `@earendil-works/pi-ai`, `react` / `react-dom`) in `package.json` to keep only the minimum compatible floor (`>=0.1.7-rc.2`, etc.) alongside current prerelease cohorts for strict `pnpm` peer resolution. Newer DSH releases are no longer artificially locked out before runtime compatibility checks.
+
+#### Full DSH 0.4.0-alpha.1 event-contract and Cordis 4.2.2 support (#310, #311)
+
+- Wired quota-reset retry and multi-account failover to `agent/request-finish` on DSH `>=0.4.0-alpha.1` (handling only `reason.kind === 'error'` while passing successful finishes and `aborted` cancellations straight through) and retained `agent/request-error` on older hosts, never registering both on one host.
+- Migrated all runtime Cordis listener registrations from the removed boolean third argument to `{ prepend: true }` (`EventOptions`), restoring priority for recovery hooks and phone remote approval/question bridges on Cordis `4.2.2-alpha.3+`.
+
+#### DSH 0.4 workspace environment directory support (#310, #311)
+
+Resolved workspace folders via `workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)` on DSH 0.4 while preserving `workspace.path` on older hosts, with safe fallback to default project names and empty `roots` when a workspace has no active directory.
+
+#### Multi-version real-host acceptance and regression tests (#310, #311)
+
+Added `tests/request-finish-compat.test.mjs`, DSH 0.4 workspace-environment tests, and open-floor range invariants, and verified full isolated official host + real Chrome CDP acceptance across `@deepseek-ai/dsh@0.4.0-alpha.1`, `0.3.0-rc.5`, and `0.3.0-rc.4` (thanks to `@Altairpaca` for #310 and #311).
+
+<a id="v363-ja"></a>
+
+### 日本語
+
+#### プラグイン側の DSH 上限バージョンロックを撤廃（#310・#312）
+
+`package.json` の `engines.dsh` と `peerDependencies` から上限バージョン制限を取り除き、最低互換バージョン（`>=0.1.7-rc.2` など）と現行プレリリース帯の宣言に変更しました。今後の新しい DSH リリースで動作可能なプラグインが上限チェックにより締め出されることを防ぎます。
+
+#### DSH 0.4.0-alpha.1 イベント仕様および Cordis 4.2.2 に対応（#310・#311）
+
+DSH `>=0.4.0-alpha.1` ではクォータ自動待機とアカウント切替を新しい `agent/request-finish` に接続（エラー時のみ介入し成功・キャンセルは透過）、旧ホストでは `agent/request-error` を維持しました。また Cordis の真偽値第 3 引数をすべて `{ prepend: true }` へ統一しました。
+
+#### DSH 0.4 ワークスペース環境ディレクトリに対応（#310・#311）
+
+`Workspace.path` 廃止に伴い、DSH 0.4 では `workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)` からディレクトリを取得し、旧ホストの `workspace.path` およびディレクトリ未設定時の安全なフォールバックを維持しました。
+
+#### 3 バージョン公式実機検証と回帰テストを追加（#310・#311）
+
+`tests/request-finish-compat.test.mjs` およびオープン下限不変条件テストを追加し、`@deepseek-ai/dsh@0.4.0-alpha.1`・`0.3.0-rc.5`・`0.3.0-rc.4` の全 3 バージョンで隔離実機＋実 Chrome CDP 受け入れテストを通過しました（#310・#311 を報告・貢献いただいた `@Altairpaca` に感謝します）。
+
+<a id="v363-es"></a>
+
+### Español
+
+#### Eliminado el límite superior artificial de versión de DSH (#310, #312)
+
+Se actualizaron `engines.dsh` y `peerDependencies` en `package.json` para conservar solo el mínimo compatible (`>=0.1.7-rc.2`, etc.) junto a las cohortes preliminares actuales, evitando bloquear nuevas versiones de DSH que siguen siendo compatibles.
+
+#### Soporte completo para eventos de DSH 0.4.0-alpha.1 y Cordis 4.2.2 (#310, #311)
+
+La recuperación de cuota y la conmutación de cuentas se conectan a `agent/request-finish` en DSH `>=0.4.0-alpha.1` (ignorando finalizaciones exitosas y cancelaciones `aborted`) y mantienen `agent/request-error` en hosts anteriores; todos los listeners con prioridad pasan a usar `{ prepend: true }`.
+
+#### Compatibilidad con directorios de entorno de Workspace en DSH 0.4 (#310, #311)
+
+El control remoto y la clasificación de conversaciones resuelven el directorio desde `workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)` en DSH 0.4 con respaldo seguro si no hay directorio disponible.
+
+#### Aceptación real en tres versiones de DSH y pruebas de regresión (#310, #311)
+
+Se añadieron pruebas unitarias de `request-finish`, entornos de workspace y rangos abiertos, verificadas mediante aceptación oficial aislada con Chrome CDP real en `0.4.0-alpha.1`, `0.3.0-rc.5` y `0.3.0-rc.4` (gracias a `@Altairpaca` por #310 y #311).
+
+<a id="v363-fr"></a>
+
+### Français
+
+#### Suppression du plafond artificiel de version DSH (#310, #312)
+
+Mise à jour de `engines.dsh` et `peerDependencies` dans `package.json` afin de ne conserver que la borne inférieure compatible (`>=0.1.7-rc.2`, etc.) avec les cohortes préliminaires actives, empêchant tout verrouillage inutile sur les futures versions de DSH.
+
+#### Prise en charge complète de DSH 0.4.0-alpha.1 et Cordis 4.2.2 (#310, #311)
+
+Raccordement de l’attente de quota et du basculement de compte à `agent/request-finish` sous DSH `>=0.4.0-alpha.1` (sans affecter les succès ni les annulations `aborted`) tout en conservant `agent/request-error` sur les anciens hôtes, et migration de tous les écouteurs prioritaires vers `{ prepend: true }`.
+
+#### Résolution des répertoires d’environnement Workspace sous DSH 0.4 (#310, #311)
+
+Résolution des dossiers d’espace de travail via `workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)` sous DSH 0.4 tout en préservant `workspace.path` sur les versions précédentes avec repli sûr lorsque le dossier est absent.
+
+#### Acceptation réelle sur trois versions DSH et tests de régression (#310, #311)
+
+Ajout de `tests/request-finish-compat.test.mjs`, des tests d’environnement et d’invariants de bornes ouvertes, validés sur hôtes officiels isolés avec Chrome CDP réel sur `0.4.0-alpha.1`, `0.3.0-rc.5` et `0.3.0-rc.4` (merci à `@Altairpaca` pour #310 et #311).
+
+<a id="v363-de"></a>
+
+### Deutsch
+
+#### Künstliche Obergrenze für DSH-Versionen entfernt (#310, #312)
+
+`engines.dsh` und `peerDependencies` in `package.json` behalten nun nur noch die Mindestversion (`>=0.1.7-rc.2` usw.) samt aktueller Vorab-Kohorten, sodass neuere DSH-Versionen nicht mehr vorab ausgesperrt werden.
+
+#### Volle Unterstützung für DSH 0.4.0-alpha.1 und Cordis 4.2.2 (#310, #311)
+
+Kontingent-Wiederholung und Konto-Failover nutzen unter DSH `>=0.4.0-alpha.1` das neue Ereignis `agent/request-finish` (ohne Erfolge oder `aborted`-Abbrüche zu stören) und behalten `agent/request-error` für ältere Hosts bei; alle Vorrang-Listener wurden auf `{ prepend: true }` umgestellt.
+
+#### Unterstützung für Workspace-Umgebungsverzeichnisse in DSH 0.4 (#310, #311)
+
+Remote Control und Chat-Zuordnung ermitteln Workspace-Ordner unter DSH 0.4 über `workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)` und bleiben abwärtskompatibel zu `workspace.path` inklusive sicherem Fallback bei fehlendem Verzeichnis.
+
+#### Reale Akzeptanz auf drei DSH-Versionen und Regressionstests (#310, #311)
+
+Ergänzt um `tests/request-finish-compat.test.mjs`, Workspace-Umgebungstests und offene Bereichs-Invarianten; erfolgreich per isoliertem offiziellem Host + echtem Chrome CDP auf `0.4.0-alpha.1`, `0.3.0-rc.5` und `0.3.0-rc.4` verifiziert (Dank an `@Altairpaca` für #310 und #311).
+
+<a id="v363-ru"></a>
+
+### Русский
+
+#### Удалено искусственное верхнее ограничение версии DSH (#310, #312)
+
+В `package.json` для `engines.dsh` и `peerDependencies` оставлена только минимальная совместимая граница (`>=0.1.7-rc.2` и т. д.) с текущими пререлизными ветками, чтобы новые версии DSH не блокировались заранее.
+
+#### Полная поддержка событий DSH 0.4.0-alpha.1 и Cordis 4.2.2 (#310, #311)
+
+Ожидание сброса квоты и переключение аккаунтов подключены к `agent/request-finish` на DSH `>=0.4.0-alpha.1` (только для `reason.kind === 'error'`, не затрагивая успешные ответы и отмены `aborted`), с сохранением `agent/request-error` на старых хостах; все приоритетные слушатели переведены на `{ prepend: true }`.
+
+#### Поддержка каталогов окружений Workspace в DSH 0.4 (#310, #311)
+
+Пульт управления и привязка чатов к рабочим областям получают каталог через `workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)` на DSH 0.4, сохраняя поддержку `workspace.path` на старых версиях и безопасный откат при отсутствии каталога.
+
+#### Приёмочные проверки на трёх версиях DSH и регрессионные тесты (#310, #311)
+
+Добавлены `tests/request-finish-compat.test.mjs`, тесты окружений и открытых границ версий; пройдена полная изолированная приёмка с реальным Chrome CDP на `0.4.0-alpha.1`, `0.3.0-rc.5` и `0.3.0-rc.4` (спасибо `@Altairpaca` за #310 и #311).
+
+<a id="v363-pt"></a>
+
+### Português
+
+#### Removido o limite superior artificial de versão do DSH (#310, #312)
+
+`engines.dsh` e `peerDependencies` em `package.json` agora mantêm apenas o piso mínimo compatível (`>=0.1.7-rc.2`, etc.) junto às coortes pré-lançamento atuais, evitando bloquear versões futuras do DSH antes das verificações em tempo de execução.
+
+#### Suporte completo a DSH 0.4.0-alpha.1 e Cordis 4.2.2 (#310, #311)
+
+A recuperação de cota e o failover de contas passaram a usar `agent/request-finish` no DSH `>=0.4.0-alpha.1` (tratando apenas `reason.kind === 'error'` e preservando sucessos e cancelamentos `aborted`), mantendo `agent/request-error` em hosts anteriores; todos os listeners prioritários foram migrados para `{ prepend: true }`.
+
+#### Suporte aos diretórios de ambiente de Workspace no DSH 0.4 (#310, #311)
+
+O controle remoto e o arquivamento por pasta agora resolvem o diretório via `workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)` no DSH 0.4, preservando `workspace.path` em versões anteriores com fallback seguro quando ausente.
+
+#### Aceitação real em três versões do DSH e testes de regressão (#310, #311)
+
+Adicionados `tests/request-finish-compat.test.mjs`, testes de ambiente de workspace e invariantes de piso aberto, validados via aceitação oficial isolada com Chrome CDP real em `0.4.0-alpha.1`, `0.3.0-rc.5` e `0.3.0-rc.4` (agradecimento a `@Altairpaca` por #310 e #311).
 
 ## [v3.6.2](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.2)
 
