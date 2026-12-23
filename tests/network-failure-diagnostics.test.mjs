@@ -174,3 +174,40 @@ test('caller abort records cancellation, not a network failure or later success'
     assert.equal(provider.streamFailure().count, 0)
   } finally { globalThis.fetch = previous }
 })
+
+test('upstream openai-model header records reportedModel and warns only on non-snapshot mismatch (#308)', async () => {
+  const previous = globalThis.fetch
+  const body = () => 'data: {"type":"response.created","response":{"id":"fixture"}}\n\ndata: {"type":"response.done","response":{"id":"fixture","status":"completed","output":[],"usage":{"input_tokens":1,"output_tokens":0,"total_tokens":1}}}\n\n'
+  let reportedHeader = ''
+  globalThis.fetch = async () => new Response(body(), {
+    status: 200,
+    headers: { 'content-type': 'text/event-stream', 'openai-model': reportedHeader },
+  })
+  diagnosticLog.clear()
+  try {
+    const network = createCodexNetworkTransport({ env: {}, platform: 'test' })
+    const provider = openaiCodexSubscriptionProvider({ runNetwork: network.run, beginModelAttempt: network.beginModelAttempt })
+    const model = provider.getModels().find(m => m.id === 'gpt-5.6-luna') ?? provider.getModels()[0]
+
+    // Dated snapshot of the same model -> recorded cleanly, NO mismatch warning.
+    reportedHeader = `${model.id}-2026-04-01`
+    for await (const _ of provider.streamSimple(model, { messages: [] }, { apiKey, transport: 'sse', maxRetries: 0 })) {}
+    assert.equal(network.snapshot().model.reportedModel, reportedHeader)
+    assert.equal(diagnosticLog.snapshot().entries.some(e => e.message.includes('upstream reported model')), false)
+
+    // Untrusted/secret-shaped header must be ignored and never enter diagnostics or logs.
+    reportedHeader = 'jane.smith'
+    for await (const _ of provider.streamSimple(model, { messages: [] }, { apiKey, transport: 'sse', maxRetries: 0 })) {}
+    assert.equal(network.snapshot().model.reportedModel, undefined)
+    assert.equal(diagnosticLog.snapshot().entries.some(e => e.message.includes('jane.smith')), false)
+
+    // Distinct model routed by upstream -> recorded AND logged as warning.
+    reportedHeader = 'gpt-5.4-mini'
+    for await (const _ of provider.streamSimple(model, { messages: [] }, { apiKey, transport: 'sse', maxRetries: 0 })) {}
+    assert.equal(network.snapshot().model.reportedModel, 'gpt-5.4-mini')
+    assert.equal(
+      diagnosticLog.snapshot().entries.some(e => e.level === 'warn' && e.message === `upstream reported model gpt-5.4-mini for requested ${model.id}`),
+      true,
+    )
+  } finally { globalThis.fetch = previous; diagnosticLog.clear() }
+})

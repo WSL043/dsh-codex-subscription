@@ -430,7 +430,22 @@ export function openaiCodexSubscriptionProvider({
           if (!iterator) {
             producer = factory({ ...next,
               ...(fetch === undefined ? {} : { fetch }),
-              async onResponse(info, requestModel) { health.response(info); attempt.response(info?.status); retryHint?.onResponse(info); return next.onResponse?.(info, requestModel) },
+              async onResponse(info, requestModel) {
+                health.response(info); attempt.response(info?.status); retryHint?.onResponse(info)
+                const rawReported = info?.headers?.['openai-model'] ?? info?.headers?.['x-openai-model']
+                const reportedModel = typeof rawReported === 'string' ? rawReported.trim() : ''
+                const trustedModel = value => typeof value === 'string' && /^(?:gpt-|codex-|o[1-9])[a-z0-9.-]{0,63}$/u.test(value)
+                if (trustedModel(reportedModel)) {
+                  attempt.configure({ reportedModel })
+                  const requested = requestModel?.id ?? source?.model?.id
+                  const datedSnapshot = trustedModel(requested)
+                    && new RegExp(`^${requested.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')}-20\\d\\d-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\\d|3[01])$`, 'u').test(reportedModel)
+                  if (trustedModel(requested) && reportedModel !== requested && !datedSnapshot) {
+                    diagnosticLog.warn('model', `upstream reported model ${reportedModel} for requested ${requested}`)
+                  }
+                }
+                return next.onResponse?.(info, requestModel)
+              },
               onProviderStreamEvent(event) { health.providerEvent(); return next.onProviderStreamEvent?.(event) },
               async onPayload(payload, requestModel) {
                 stage = 'payload'; signal.throwIfAborted()

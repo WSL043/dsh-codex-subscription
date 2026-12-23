@@ -26,7 +26,7 @@ const CODEX_MODEL_SSE_PATH = '/backend-api/codex/responses'
 const CODEX_WEBSOCKET_LIMIT_HEADER = 'x-codex-websocket-max-message-bytes'
 export const CODEX_WEBSOCKET_MESSAGE_TOO_LARGE = 'WebSocket request exceeds the advertised message size limit'
 export const PROXY_UNAVAILABLE_CODE = 'ERR_PROXY_UNAVAILABLE'
-const PROXY_CONNECT_TIMEOUT_MS = 8_000
+const PROXY_CONNECT_TIMEOUT_MS = 15_000
 const OAUTH_REFRESH_TIMEOUT_MS = 30_000
 const redactProxyUrl = text => typeof text === 'string' ? text.replace(/([a-z][a-z0-9+.-]*:\/\/)([^/\s@]+)@/giu, '$1****@') : text
 const proxyUnavailableError = cause => Object.assign(
@@ -112,28 +112,32 @@ export function transportResponseBody(response, signal) {
 
 export function fetchThroughProxy(input, init, proxyUrl, tls = {}, options = {}) {
   const target = new URL(typeof input === 'string' || input instanceof URL ? input : input.url)
+  const method = init?.method ?? (input instanceof Request ? input.method : 'GET')
+  const signal = init?.signal ?? (input instanceof Request ? input.signal : undefined)
   const body = bodyBytes(init?.body)
-  const headers = new Headers(init?.headers)
+  const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined))
   if (body && !headers.has('content-length')) headers.set('content-length', String(body.byteLength))
   return new Promise((resolve, reject) => {
     const connectTimeoutMs = Number.isFinite(options?.connectTimeoutMs) && options.connectTimeoutMs > 0 ? options.connectTimeoutMs : 0
-    const timeoutController = connectTimeoutMs > 0 ? new AbortController() : undefined
-    const requestSignal = timeoutController
-      ? (init?.signal ? AbortSignal.any([init.signal, timeoutController.signal]) : timeoutController.signal)
-      : init?.signal
+    const connectController = connectTimeoutMs > 0 ? new AbortController() : undefined
+    const agentSignal = connectController
+      ? (signal ? AbortSignal.any([signal, connectController.signal]) : connectController.signal)
+      : signal
     let connectTimer
+    let connected = false
     const clearConnectTimer = () => { if (connectTimer !== undefined) { clearTimeout(connectTimer); connectTimer = undefined } }
+    const markConnected = () => { connected = true; clearConnectTimer() }
     let connectStatus
-    const agent = proxyUrl ? new HttpsProxyAgent(proxyUrl, { signal: requestSignal }) : undefined
+    const agent = proxyUrl ? new HttpsProxyAgent(proxyUrl, { signal: agentSignal }) : undefined
     agent?.on('proxyConnect', res => { connectStatus = res?.statusCode })
     const request = httpsRequest(target, {
-      method: init?.method ?? 'GET',
+      method,
       headers: Object.fromEntries(headers.entries()),
       agent,
-      signal: requestSignal,
+      signal,
       ...(tls.ca ? { ca: tls.ca } : {}),
     }, response => {
-      clearConnectTimer()
+      markConnected()
       if (connectStatus !== undefined && connectStatus !== 200) {
         response.resume()
         response.destroy()
@@ -146,32 +150,50 @@ export function fetchThroughProxy(input, init, proxyUrl, tls = {}, options = {})
         else if (value !== undefined) responseHeaders.set(name, value)
       }
       const status = response.statusCode ?? 500
-      const empty = init?.method === 'HEAD' || [204, 205, 304].includes(status)
+      const empty = method.toUpperCase() === 'HEAD' || [204, 205, 304].includes(status)
       if (empty) response.resume()
-      resolve(new Response(empty ? null : transportResponseBody(response, init?.signal), {
+      resolve(new Response(empty ? null : transportResponseBody(response, signal), {
         status,
         statusText: response.statusMessage,
         headers: responseHeaders,
       }))
     })
-    if (timeoutController) {
+    request.on('socket', socket => {
+      // Bound only the TCP + proxy CONNECT + TLS handshake; never abort a slow upstream response
+      // (such as image generation taking 30-120s before HTTP response headers arrive).
+      if (request.reusedSocket) {
+        markConnected()
+      } else if (socket.encrypted) {
+        socket.once('secureConnect', markConnected)
+      } else if (!socket.connecting) {
+        markConnected()
+      } else {
+        socket.once('connect', markConnected)
+      }
+    })
+    if (connectController) {
       connectTimer = setTimeout(() => {
-        timeoutController.abort(Object.assign(new Error('Proxy connection timed out'), { code: 'ETIMEDOUT' }))
-        request.destroy()
+        if (connected) return
+        const timeoutError = Object.assign(new Error('Proxy connection timed out'), { code: 'ETIMEDOUT' })
+        connectController.abort(timeoutError)
+        agent?.destroy()
+        request.destroy(timeoutError)
       }, connectTimeoutMs)
       connectTimer.unref?.()
     }
     request.on('error', error => {
       clearConnectTimer()
-      if (timeoutController?.signal.aborted && !init?.signal?.aborted) {
-        reject(transportError(timeoutController.signal.reason ?? Object.assign(new Error('Proxy connection timed out'), { code: 'ETIMEDOUT' }), init?.signal))
+      agent?.destroy()
+      if (connectController?.signal.aborted && !signal?.aborted) {
+        reject(transportError(connectController.signal.reason ?? Object.assign(new Error('Proxy connection timed out'), { code: 'ETIMEDOUT' }), signal))
         return
       }
       const cleaned = error instanceof Error && /:\/\/[^/\s@]+@/u.test(error.message)
         ? Object.assign(new Error(redactProxyUrl(error.message)), { code: error.code })
         : error
-      reject(transportError(cleaned, init?.signal))
+      reject(transportError(cleaned, signal))
     })
+    request.once('close', clearConnectTimer)
     if (body) request.write(body)
     request.end()
   })

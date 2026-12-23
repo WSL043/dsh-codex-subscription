@@ -3,6 +3,7 @@ import { once } from 'node:events'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
 import http2 from 'node:http2'
+import https from 'node:https'
 import net from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -23,7 +24,7 @@ import { createConnectorAccountRouter } from '../src/connectors.js'
 import { createCodexAuthService, DshOAuthCredentialStore } from '../src/credential-store.js'
 import { createOfficialModelCatalog } from '../src/model-catalog.js'
 import { createModelSseProxyPool } from '../src/model-sse-proxy-pool.js'
-import { createCodexNetworkTransport, PROXY_UNAVAILABLE_CODE } from '../src/oauth-network.js'
+import { createCodexNetworkTransport, fetchThroughProxy, PROXY_UNAVAILABLE_CODE } from '../src/oauth-network.js'
 import { createModels, openaiCodexSubscriptionProvider } from '../src/pi-ai-runtime.js'
 import { createSubagentTokens } from '../src/subagent-auth.js'
 import { createSubscriptionRpcHandler } from '../src/subscription-rpc.js'
@@ -717,4 +718,100 @@ test('subagent tokens pin local vault account across shared workspace switches a
   assert.equal(refreshed.accessToken, 'tok-a-v2')
   assert.ok(refreshSignalSeen instanceof AbortSignal)
   assert.equal((await vault.readAccount('acc-b')).access, 'tok-b')
+})
+
+test('fetchThroughProxy connectTimeoutMs bounds only proxy/TLS handshake, never slow upstream image generation (#309)', { timeout: 10_000 }, async t => {
+  // 1) Slow upstream TLS server (delays response headers by 450ms) behind a fast CONNECT proxy.
+  //    With connectTimeoutMs=150, request MUST succeed once CONNECT+TLS finishes.
+  let delayMs = 450
+  const slowTarget = https.createServer({ key: KEY, cert: CERT }, (req, res) => {
+    req.resume()
+    const timer = setTimeout(() => {
+      if (res.writableEnded || res.destroyed) return
+      res.writeHead(200, { 'content-type': 'text/plain' })
+      res.end('slow-image-ok')
+    }, delayMs)
+    res.on('close', () => { if (!res.writableEnded) clearTimeout(timer) })
+  })
+  slowTarget.listen(0, '127.0.0.1')
+  await once(slowTarget, 'listening')
+  t.after(() => new Promise(resolve => { slowTarget.closeAllConnections?.(); slowTarget.close(resolve) }))
+  const targetPort = slowTarget.address().port
+  const proxy = await startConnectProxy(t)
+
+  const res = await fetchThroughProxy(
+    `https://127.0.0.1:${targetPort}/backend-api/codex/images/generations`,
+    { method: 'POST', body: JSON.stringify({ prompt: 'test' }), headers: { 'content-type': 'application/json' } },
+    proxy.url,
+    { ca: CERT },
+    { connectTimeoutMs: 150 },
+  )
+  assert.equal(res.status, 200)
+  assert.equal(await res.text(), 'slow-image-ok')
+
+  // 2) Caller AbortSignal still cancels slow upstream responses after handshake completes.
+  delayMs = 2_000
+  await assert.rejects(
+    fetchThroughProxy(
+      `https://127.0.0.1:${targetPort}/backend-api/codex/images/generations`,
+      { method: 'POST', body: '{}', signal: AbortSignal.timeout(250) },
+      proxy.url,
+      { ca: CERT },
+      { connectTimeoutMs: 150 },
+    ),
+    error => error?.name === 'TimeoutError' || error?.name === 'AbortError',
+  )
+
+  // 3) Blackholed proxy that never answers CONNECT MUST still time out promptly with ETIMEDOUT.
+  const blackholeSockets = new Set()
+  const blackhole = net.createServer(socket => {
+    blackholeSockets.add(socket)
+    socket.once('close', () => blackholeSockets.delete(socket))
+  })
+  blackhole.listen(0, '127.0.0.1')
+  await once(blackhole, 'listening')
+  t.after(() => new Promise(resolve => {
+    for (const s of blackholeSockets) s.destroy()
+    blackhole.close(resolve)
+  }))
+  const startedAt = Date.now()
+  await assert.rejects(
+    fetchThroughProxy(
+      `https://127.0.0.1:${targetPort}/`,
+      { method: 'GET' },
+      `http://127.0.0.1:${blackhole.address().port}/`,
+      { ca: CERT },
+      { connectTimeoutMs: 150 },
+    ),
+    { code: 'ETIMEDOUT' },
+  )
+  assert.ok(Date.now() - startedAt < 2_000, 'blackholed CONNECT proxy must fail fast on connectTimeoutMs')
+
+  // 4) Proxy answers CONNECT 200, then upstream stalls during TLS handshake -> MUST still fail fast with ETIMEDOUT!
+  const tlsStallStarted = Date.now()
+  await assert.rejects(
+    fetchThroughProxy(
+      `https://127.0.0.1:${blackhole.address().port}/`,
+      { method: 'GET' },
+      proxy.url,
+      { ca: CERT },
+      { connectTimeoutMs: 150 },
+    ),
+    { code: 'ETIMEDOUT' },
+  )
+  assert.ok(Date.now() - tlsStallStarted < 2_000, 'TLS handshake stall after CONNECT 200 must fail fast')
+
+  // 5) Direct HTTPS without proxy stalling during TLS handshake -> MUST also fail fast with ETIMEDOUT!
+  const directStallStarted = Date.now()
+  await assert.rejects(
+    fetchThroughProxy(
+      `https://127.0.0.1:${blackhole.address().port}/`,
+      { method: 'GET' },
+      undefined,
+      { ca: CERT },
+      { connectTimeoutMs: 150 },
+    ),
+    { code: 'ETIMEDOUT' },
+  )
+  assert.ok(Date.now() - directStallStarted < 2_000, 'direct HTTPS TLS handshake stall must fail fast')
 })

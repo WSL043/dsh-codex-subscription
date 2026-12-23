@@ -34,7 +34,8 @@ export function safeAttempt(value = {}) {
     ...(Number.isSafeInteger(value.requestBytesBucket) && value.requestBytesBucket > 0 && value.requestBytesBucket <= 2 ** 31
       && Number.isInteger(Math.log2(value.requestBytesBucket)) ? { requestBytesBucket: value.requestBytesBucket } : {}),
     ...Object.fromEntries(counters.filter(key => Number.isSafeInteger(value[key]) && value[key] >= 0).map(key => [key, value[key]])),
-    ...(typeof value.model === 'string' && /^gpt-[a-z0-9][a-z0-9.-]{0,63}$/u.test(value.model) ? { model: value.model } : {}),
+    ...(typeof value.model === 'string' && /^(?:gpt-|codex-|o[1-9])[a-z0-9.-]{0,63}$/u.test(value.model) ? { model: value.model } : {}),
+    ...(typeof value.reportedModel === 'string' && /^(?:gpt-|codex-|o[1-9])[a-z0-9.-]{0,63}$/u.test(value.reportedModel) ? { reportedModel: value.reportedModel } : {}),
     ...(fetchPaths.has(value.fetchPath) ? { fetchPath: value.fetchPath } : {}),
     ...(value.requestCompression === 'zstd-decoded' ? { requestCompression: value.requestCompression } : {}),
     ...(value.failure === 'context-overflow' ? { failure: value.failure } : {}),
