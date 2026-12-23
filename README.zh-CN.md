@@ -29,8 +29,7 @@
 
 - 移除插件侧 `engines.dsh` 与 `peerDependencies` 的人为版本上限封顶（保留最低兼容下限 `>=0.1.7-rc.2` 及当前预发布线），后续 DSH 升级不再提前锁死本来可正常运行的插件（#310、#312）。
 - 完整适配 DSH `0.4.0-alpha.1`：自动额度重试与多账号故障切换接入新 `agent/request-finish` 事件（仅处理错误结束，成功与用户取消原样放行），旧版 DSH 继续使用 `agent/request-error`（#310、#311）。
-- 全部运行期监听器改为 Cordis `4.2.2+` 标准的 `{ prepend: true }`，并适配 DSH 0.4 的工作区环境目录 `environments.mainDirectory(defaultEnvironmentId)`（含空目录安全兜底）。
-- 在官方隔离 DSH `0.4.0-alpha.1`、`0.3.0-rc.5` 与 `0.3.0-rc.4` 三版本上全部通过真实 Chrome CDP 全链路实机验收（感谢 `@Altairpaca` 贡献 #311）。
+- 全部运行期监听器改为 Cordis `4.2.2+` 标准的 `{ prepend: true }`，并适配 DSH 0.4 的工作区环境目录 `environments.mainDirectory(defaultEnvironmentId)`（含空目录安全兜底，感谢 `@Altairpaca` 贡献 #311）。
 
 [更新日志](CHANGELOG.md#v363-zh) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.3)
 

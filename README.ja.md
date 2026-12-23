@@ -29,8 +29,7 @@ ChatGPT Plus / Pro でサインインすると、DSH 内で GPT-6 などの Code
 
 - `package.json` の DSH / peer 上限バージョンロックを撤廃し、最低互換下限（`>=0.1.7-rc.2`）と現行プレリリース帯の宣言に変更しました。今後の新しい DSH で動作可能なプラグインが締め出されるのを防ぎます（#310・#312）。
 - DSH `0.4.0-alpha.1` に完全対応：クォータ自動待機とアカウント切替を DSH 0.4+ の `agent/request-finish` へ接続（成功・キャンセルは透過）しつつ旧ホストの `agent/request-error` を維持しました（#310・#311）。
-- すべての実行時リスナーを Cordis `4.2.2+` 準拠の `{ prepend: true }` へ移行し、DSH 0.4 の `environments.mainDirectory(defaultEnvironmentId)` によるワークスペースディレクトリ解決に対応しました。
-- `@deepseek-ai/dsh@0.4.0-alpha.1`・`0.3.0-rc.5`・`0.3.0-rc.4` の 3 バージョンすべてで隔離公式ホスト＋実 Chrome CDP 受け入れ検証を通過しました（#311 の `@Altairpaca` に感謝します）。
+- すべての実行時リスナーを Cordis `4.2.2+` 準拠の `{ prepend: true }` へ移行し、DSH 0.4 の `environments.mainDirectory(defaultEnvironmentId)` によるワークスペースディレクトリ解決に対応しました（#311 の `@Altairpaca` に感謝します）。
 
 [変更履歴](CHANGELOG.md#v363-ja) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.3)
 

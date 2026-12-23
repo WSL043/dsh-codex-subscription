@@ -29,8 +29,7 @@ Inicia sesión con ChatGPT Plus / Pro para usar GPT-6 y otros modelos de Codex, 
 
 - Eliminado el límite superior artificial de versión de DSH y peers en `package.json` (manteniendo el piso mínimo `>=0.1.7-rc.2` junto a las cohortes preliminares actuales) para no bloquear futuras versiones compatibles de DSH (#310, #312).
 - Soporte completo para DSH `0.4.0-alpha.1`: la recuperación de cuota y el failover de cuentas usan `agent/request-finish` en DSH 0.4+ (dejando pasar éxitos y cancelaciones `aborted`) y conservan `agent/request-error` en hosts anteriores (#310, #311).
-- Migrados todos los listeners en ejecución a `{ prepend: true }` de Cordis `4.2.2+` y añadida la resolución de directorios de workspace mediante `environments.mainDirectory(defaultEnvironmentId)` con respaldo seguro.
-- Verificada la aceptación oficial aislada con Chrome CDP real en `@deepseek-ai/dsh@0.4.0-alpha.1`, `0.3.0-rc.5` y `0.3.0-rc.4` (gracias a `@Altairpaca` por #311).
+- Migrados todos los listeners en ejecución a `{ prepend: true }` de Cordis `4.2.2+` y añadida la resolución de directorios de workspace mediante `environments.mainDirectory(defaultEnvironmentId)` con respaldo seguro (gracias a `@Altairpaca` por #311).
 
 [Registro de cambios](CHANGELOG.md#v363-es) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.3)
 

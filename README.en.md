@@ -29,8 +29,7 @@ Sign in with ChatGPT Plus / Pro to use GPT-6 and other Codex models, quota, web 
 
 - Removed the artificial upper DSH/peer version ceiling in `package.json` (keeping an open `>=0.1.7-rc.2` floor alongside current prerelease cohorts) so newer DSH versions are no longer locked out before runtime checks (#310, #312).
 - Added full DSH `0.4.0-alpha.1` support: quota-reset retry and multi-account failover now wire to `agent/request-finish` on DSH 0.4+ (ignoring success and `aborted` finishes) while retaining `agent/request-error` on older hosts (#310, #311).
-- Migrated all runtime listeners to Cordis `4.2.2+` `{ prepend: true }` (`EventOptions`) and added DSH 0.4 workspace directory resolution via `environments.mainDirectory(defaultEnvironmentId)` with safe fallback when absent.
-- Verified full isolated official host + real Chrome CDP acceptance across `@deepseek-ai/dsh@0.4.0-alpha.1`, `0.3.0-rc.5`, and `0.3.0-rc.4` (thanks to `@Altairpaca` for #311).
+- Migrated all runtime listeners to Cordis `4.2.2+` `{ prepend: true }` (`EventOptions`) and added DSH 0.4 workspace directory resolution via `environments.mainDirectory(defaultEnvironmentId)` with safe fallback when absent (thanks to `@Altairpaca` for #311).
 
 [Changelog](CHANGELOG.md#v363-en) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.3)
 

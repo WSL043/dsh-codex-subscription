@@ -21,11 +21,7 @@
 
 #### 适配 DSH 0.4 工作区环境目录模型（#310、#311）
 
-在 DSH 0.4 移除 `Workspace.path` 后，手机远程控制与按工作区目录归档对话改由 `workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)` 解析目录并兼容旧版 `workspace.path`；当环境目录缺失时安全回退为默认名称与空 `roots`，不产生无效路径。
-
-#### 三版本官方实机验收与回归测试（#310、#311）
-
-新增 `tests/request-finish-compat.test.mjs`、`DSH 0.4` 工作区环境单测与开放下限形式化断言，并在官方隔离 `@deepseek-ai/dsh@0.4.0-alpha.1`、`0.3.0-rc.5` 与 `0.3.0-rc.4` 三版本宿主上全部通过真实 Chrome CDP 全链路实机验收（感谢 `@Altairpaca` 提交 #310 与 #311）。
+在 DSH 0.4 移除 `Workspace.path` 后，手机远程控制与按工作区目录归档对话改由 `workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)` 解析目录并兼容旧版 `workspace.path`；当环境目录缺失时安全回退为默认名称与空 `roots`，不产生无效路径（感谢 `@Altairpaca` 在 #310 与 #311 的贡献）。
 
 <a id="v363-en"></a>
 
@@ -42,11 +38,7 @@ Updated `engines.dsh` and `peerDependencies` (`@deepseek-ai/dsh-*`, `@deepseek-a
 
 #### DSH 0.4 workspace environment directory support (#310, #311)
 
-Resolved workspace folders via `workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)` on DSH 0.4 while preserving `workspace.path` on older hosts, with safe fallback to default project names and empty `roots` when a workspace has no active directory.
-
-#### Multi-version real-host acceptance and regression tests (#310, #311)
-
-Added `tests/request-finish-compat.test.mjs`, DSH 0.4 workspace-environment tests, and open-floor range invariants, and verified full isolated official host + real Chrome CDP acceptance across `@deepseek-ai/dsh@0.4.0-alpha.1`, `0.3.0-rc.5`, and `0.3.0-rc.4` (thanks to `@Altairpaca` for #310 and #311).
+Resolved workspace folders via `workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)` on DSH 0.4 while preserving `workspace.path` on older hosts, with safe fallback to default project names and empty `roots` when a workspace has no active directory (thanks to `@Altairpaca` for #310 and #311).
 
 <a id="v363-ja"></a>
 
@@ -62,11 +54,7 @@ DSH `>=0.4.0-alpha.1` ではクォータ自動待機とアカウント切替を�
 
 #### DSH 0.4 ワークスペース環境ディレクトリに対応（#310・#311）
 
-`Workspace.path` 廃止に伴い、DSH 0.4 では `workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)` からディレクトリを取得し、旧ホストの `workspace.path` およびディレクトリ未設定時の安全なフォールバックを維持しました。
-
-#### 3 バージョン公式実機検証と回帰テストを追加（#310・#311）
-
-`tests/request-finish-compat.test.mjs` およびオープン下限不変条件テストを追加し、`@deepseek-ai/dsh@0.4.0-alpha.1`・`0.3.0-rc.5`・`0.3.0-rc.4` の全 3 バージョンで隔離実機＋実 Chrome CDP 受け入れテストを通過しました（#310・#311 を報告・貢献いただいた `@Altairpaca` に感謝します）。
+`Workspace.path` 廃止に伴い、DSH 0.4 では `workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)` からディレクトリを取得し、旧ホストの `workspace.path` およびディレクトリ未設定時の安全なフォールバックを維持しました（#310・#311 の `@Altairpaca` に感謝します）。
 
 <a id="v363-es"></a>
 
@@ -82,11 +70,7 @@ La recuperación de cuota y la conmutación de cuentas se conectan a `agent/requ
 
 #### Compatibilidad con directorios de entorno de Workspace en DSH 0.4 (#310, #311)
 
-El control remoto y la clasificación de conversaciones resuelven el directorio desde `workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)` en DSH 0.4 con respaldo seguro si no hay directorio disponible.
-
-#### Aceptación real en tres versiones de DSH y pruebas de regresión (#310, #311)
-
-Se añadieron pruebas unitarias de `request-finish`, entornos de workspace y rangos abiertos, verificadas mediante aceptación oficial aislada con Chrome CDP real en `0.4.0-alpha.1`, `0.3.0-rc.5` y `0.3.0-rc.4` (gracias a `@Altairpaca` por #310 y #311).
+El control remoto y la clasificación de conversaciones resuelven el directorio desde `workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)` en DSH 0.4 con respaldo seguro si no hay directorio disponible (gracias a `@Altairpaca` por #310 y #311).
 
 <a id="v363-fr"></a>
 
@@ -102,11 +86,7 @@ Raccordement de l’attente de quota et du basculement de compte à `agent/reque
 
 #### Résolution des répertoires d’environnement Workspace sous DSH 0.4 (#310, #311)
 
-Résolution des dossiers d’espace de travail via `workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)` sous DSH 0.4 tout en préservant `workspace.path` sur les versions précédentes avec repli sûr lorsque le dossier est absent.
-
-#### Acceptation réelle sur trois versions DSH et tests de régression (#310, #311)
-
-Ajout de `tests/request-finish-compat.test.mjs`, des tests d’environnement et d’invariants de bornes ouvertes, validés sur hôtes officiels isolés avec Chrome CDP réel sur `0.4.0-alpha.1`, `0.3.0-rc.5` et `0.3.0-rc.4` (merci à `@Altairpaca` pour #310 et #311).
+Résolution des dossiers d’espace de travail via `workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)` sous DSH 0.4 tout en préservant `workspace.path` sur les versions précédentes avec repli sûr lorsque le dossier est absent (merci à `@Altairpaca` pour #310 et #311).
 
 <a id="v363-de"></a>
 
@@ -122,11 +102,7 @@ Kontingent-Wiederholung und Konto-Failover nutzen unter DSH `>=0.4.0-alpha.1` da
 
 #### Unterstützung für Workspace-Umgebungsverzeichnisse in DSH 0.4 (#310, #311)
 
-Remote Control und Chat-Zuordnung ermitteln Workspace-Ordner unter DSH 0.4 über `workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)` und bleiben abwärtskompatibel zu `workspace.path` inklusive sicherem Fallback bei fehlendem Verzeichnis.
-
-#### Reale Akzeptanz auf drei DSH-Versionen und Regressionstests (#310, #311)
-
-Ergänzt um `tests/request-finish-compat.test.mjs`, Workspace-Umgebungstests und offene Bereichs-Invarianten; erfolgreich per isoliertem offiziellem Host + echtem Chrome CDP auf `0.4.0-alpha.1`, `0.3.0-rc.5` und `0.3.0-rc.4` verifiziert (Dank an `@Altairpaca` für #310 und #311).
+Remote Control und Chat-Zuordnung ermitteln Workspace-Ordner unter DSH 0.4 über `workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)` und bleiben abwärtskompatibel zu `workspace.path` inklusive sicherem Fallback bei fehlendem Verzeichnis (Dank an `@Altairpaca` für #310 und #311).
 
 <a id="v363-ru"></a>
 
@@ -142,11 +118,7 @@ Ergänzt um `tests/request-finish-compat.test.mjs`, Workspace-Umgebungstests und
 
 #### Поддержка каталогов окружений Workspace в DSH 0.4 (#310, #311)
 
-Пульт управления и привязка чатов к рабочим областям получают каталог через `workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)` на DSH 0.4, сохраняя поддержку `workspace.path` на старых версиях и безопасный откат при отсутствии каталога.
-
-#### Приёмочные проверки на трёх версиях DSH и регрессионные тесты (#310, #311)
-
-Добавлены `tests/request-finish-compat.test.mjs`, тесты окружений и открытых границ версий; пройдена полная изолированная приёмка с реальным Chrome CDP на `0.4.0-alpha.1`, `0.3.0-rc.5` и `0.3.0-rc.4` (спасибо `@Altairpaca` за #310 и #311).
+Пульт управления и привязка чатов к рабочим областям получают каталог через `workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)` на DSH 0.4, сохраняя поддержку `workspace.path` на старых версиях и безопасный откат при отсутствии каталога (спасибо `@Altairpaca` за #310 и #311).
 
 <a id="v363-pt"></a>
 
@@ -162,11 +134,7 @@ A recuperação de cota e o failover de contas passaram a usar `agent/request-fi
 
 #### Suporte aos diretórios de ambiente de Workspace no DSH 0.4 (#310, #311)
 
-O controle remoto e o arquivamento por pasta agora resolvem o diretório via `workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)` no DSH 0.4, preservando `workspace.path` em versões anteriores com fallback seguro quando ausente.
-
-#### Aceitação real em três versões do DSH e testes de regressão (#310, #311)
-
-Adicionados `tests/request-finish-compat.test.mjs`, testes de ambiente de workspace e invariantes de piso aberto, validados via aceitação oficial isolada com Chrome CDP real em `0.4.0-alpha.1`, `0.3.0-rc.5` e `0.3.0-rc.4` (agradecimento a `@Altairpaca` por #310 e #311).
+O controle remoto e o arquivamento por pasta agora resolvem o diretório via `workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)` no DSH 0.4, preservando `workspace.path` em versões anteriores com fallback seguro quando ausente (agradecimento a `@Altairpaca` por #310 e #311).
 
 ## [v3.6.2](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.2)
 
@@ -189,10 +157,6 @@ Adicionados `tests/request-finish-compat.test.mjs`, testes de ambiente de worksp
 - 代理或 TLS 握手超时/出错时立即销毁关联代理 agent 与请求连接，避免遗留半开隧道或连接句柄泄漏。
 - `fetchThroughProxy` 现兼容以 `Request` 实例作为首参传入的调用方式，正确继承其 `method`、`headers` 与调用方 `signal`。
 
-#### 真实本地 TCP/TLS 代理回归测试
-
-新增覆盖 5 种真实套接字场景的回归测试（经代理慢响应生图成功、调用方显式中止仍按时取消、黑洞代理快速 `ETIMEDOUT`、代理 CONNECT 200 后 TLS 握手卡死快速 `ETIMEDOUT`、直连 TLS 握手卡死快速 `ETIMEDOUT`）及上游响应模型告警/快照豁免单测。
-
 <a id="v362-en"></a>
 
 ### English
@@ -210,10 +174,6 @@ Added zero-overhead capture of allowlist-validated `openai-model` / `x-openai-mo
 - Destroyed the per-request proxy agent alongside the request socket whenever proxy or TLS handshake times out or errors so stalled tunnels never leak handles.
 - Preserved `method`, `headers`, and caller `signal` when `fetchThroughProxy` is invoked with a `Request` instance.
 
-#### Real-socket TCP/TLS regression coverage
-
-Added a 5-case real-socket test suite covering slow proxied responses, caller timeout cancellation, blackholed proxies, CONNECT-200 TLS handshake stalls, and direct TLS handshake stalls, plus unit tests for reported-model mismatch warnings and dated-snapshot suppression.
-
 <a id="v362-ja"></a>
 
 ### 日本語
@@ -229,10 +189,6 @@ Added a 5-case real-socket test suite covering slow proxied responses, caller ti
 #### プロキシトンネル終了処理と Request 入力の堅牢化
 
 接続タイムアウトやエラー時に専用プロキシエージェントとソケットを即時破棄してハンドルリークを防ぎ、`Request` インスタンス入力時の `method`・`headers`・`signal` の継承にも対応しました。
-
-#### 実ソケットによる TCP/TLS 回帰テストを追加
-
-プロキシ経由の低速応答成功、呼び出し元タイムアウト、応答不能プロキシ、CONNECT 後の TLS 停止、直接 TLS 停止の 5 ケースの実ソケット検証とモデル不一致診断テストを追加しました。
 
 <a id="v362-es"></a>
 
@@ -250,10 +206,6 @@ Se registra sin sobrecarga el encabezado `openai-model` / `x-openai-model` valid
 
 Se destruye de inmediato el agente proxy ante errores o agotamiento del tiempo de conexión para evitar fugas de descriptores, y se preservan `method`, `headers` y `signal` al recibir una instancia `Request`.
 
-#### Pruebas de regresión con sockets TCP/TLS reales
-
-Se añadieron cinco pruebas con sockets reales (respuesta lenta tras proxy, cancelación por señal del llamador, proxy sin respuesta, bloqueo TLS tras CONNECT 200 y bloqueo TLS directo) junto con pruebas unitarias de advertencia de modelo.
-
 <a id="v362-fr"></a>
 
 ### Français
@@ -269,10 +221,6 @@ Capture sans surcoût des en-têtes validés `openai-model` / `x-openai-model` (
 #### Durcissement du cycle de vie proxy et des entrées `Request`
 
 Destruction immédiate de l’agent proxy en cas d’expiration ou d’erreur de négociation afin d’éviter toute fuite de tunnel, et préservation de `method`, `headers` et `signal` pour les instances `Request`.
-
-#### Tests de régression TCP/TLS sur vrais sockets
-
-Ajout de cinq cas sur sockets réels (réponse lente via proxy, annulation par l’appelant, proxy muet, blocage TLS après CONNECT 200 et blocage TLS direct) ainsi que de tests unitaires sur les avertissements de modèle.
 
 <a id="v362-de"></a>
 
@@ -290,10 +238,6 @@ Erfasst ohne Stream-Overhead den per Allowlist geprüften Header `openai-model` 
 
 Zerstört den Proxy-Agenten bei Handshake-Timeout oder Fehlern sofort zur Vermeidung offener Tunnel-Handles und übernimmt `method`, `headers` sowie `signal` aus `Request`-Objekten.
 
-#### Regressionstests mit echten TCP/TLS-Sockets
-
-Fünf reale Socket-Tests (langsame Antwort über Proxy, Aufrufer-Abbruch, stummer Proxy, TLS-Hänger nach CONNECT 200, direkter TLS-Hänger) sowie Unit-Tests für Modellabweichungs-Warnungen ergänzt.
-
 <a id="v362-ru"></a>
 
 ### Русский
@@ -310,10 +254,6 @@ Fünf reale Socket-Tests (langsame Antwort über Proxy, Aufrufer-Abbruch, stumme
 
 При ошибке или таймауте рукопожатия прокси-агент и сокет немедленно закрываются без утечки дескрипторов; также сохраняются `method`, `headers` и `signal` при передаче объекта `Request`.
 
-#### Регрессионные тесты на реальных TCP/TLS-сокетах
-
-Добавлены 5 тестов на реальных сокетах (медленный ответ через прокси, отмена сигналом вызывающего кода, «чёрная дыра» прокси, зависание TLS после CONNECT 200 и прямое зависание TLS) и модульные тесты предупреждений о модели.
-
 <a id="v362-pt"></a>
 
 ### Português
@@ -329,10 +269,6 @@ Captura sem sobrecarga os cabeçalhos validados `openai-model` / `x-openai-model
 #### Reforço do ciclo de vida do túnel proxy e entradas `Request`
 
 Destrói imediatamente o agente proxy em caso de timeout ou erro de handshake para evitar vazamento de sockets e preserva `method`, `headers` e `signal` ao receber uma instância `Request`.
-
-#### Testes de regressão em sockets TCP/TLS reais
-
-Adicionados 5 cenários em sockets reais (resposta lenta via proxy, cancelamento pelo chamador, proxy sem resposta, travamento TLS após CONNECT 200 e travamento TLS direto) e testes unitários de aviso de modelo.
 
 ## [v3.6.1](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.1)
 
@@ -355,10 +291,6 @@ Adicionados 5 cenários em sockets reais (resposta lenta via proxy, cancelamento
 - 模型 SSE/WebSocket、多账号用量读取、子任务刷新及远程控制现均按捕获的本地账号 ID 严格绑定代理，切号或轮换令牌时不再跨账号串用代理，隔离模式下未识别令牌与损坏/非法代理配置文件均严格 Fail-Closed。
 - `DSH_CODEX_SSE_PROXY` 不再绕过单账号隔离；语音试听与远程图片签名上传纳入账号代理路由；子任务补充小写 `https_proxy` 环境变量并修复已轮换令牌误扣减 5 分钟有效期的缺陷；SSE 代理连接池按「账号 + 代理地址」独立建池以避免主线故障时备线连接抖动。
 
-#### 实机验收与回归测试增强
-
-在官方隔离宿主验收脚本中新增过期 OAuth 令牌冷启动检查（#306），并在真实 Chrome 浏览器 UX 验收脚本中新增单图/多图中文输入布局与上传失败缩略图重试断言（#307）。
-
 <a id="v361-en"></a>
 
 ### English
@@ -376,10 +308,6 @@ Fixed vertical clipping of typed text and caret in DSH's column-flex composer ca
 - Bound model SSE/WebSocket turns, multi-account usage reads, Codex subagents, and Remote Control enrollments strictly to their captured local vault account ID so account switches never cross-route proxies; unrecognized tokens under isolation and malformed/empty entries in `account-proxies.json` now fail closed.
 - Prevented `DSH_CODEX_SSE_PROXY` from bypassing per-account isolation, routed voice preview and remote signed image uploads through account proxies, set lowercase `https_proxy`/`http_proxy`/`all_proxy` for subagents, fixed already-rotated subagent refreshes subtracting the 5-minute expiry skew, and keyed SSE proxy pools by `account + proxy URI` to avoid thrashing healthy backup tunnels.
 
-#### Hardened real-host and browser acceptance
-
-Added an expired-OAuth cold-start check (#306) to `scripts/accept-official-host.mjs` and real Chrome column-flex layout + failed-upload retry assertions (#307) to `scripts/accept-composer-ux.mjs`.
-
 <a id="v361-ja"></a>
 
 ### 日本語
@@ -395,10 +323,6 @@ v3.6.0 で期限切れ・期限間近のトークンがある状態で起動す�
 #### アカウント別プロキシ分離と並行処理の強化
 
 モデル通信・複数アカウント利用枠・サブタスク・Remote Control をローカルアカウント ID に厳格バインドし、アカウント切替時のプロキシ混線を防止しました。破損した `account-proxies.json` は Fail-Closed とし、`DSH_CODEX_SSE_PROXY` による分離バイパス・接続プールの予備回線再生成・サブタスク有効期限ズレも併せて修正しました。
-
-#### 実機受け入れテストの強化
-
-公式隔離 DSH 受け入れスクリプトに期限切れトークン起動検証（#306）を、ブラウザ UX 検証に実 Chrome レイアウトおよび失敗サムネイル透過検証（#307）を恒久追加しました。
 
 <a id="v361-es"></a>
 
@@ -416,10 +340,6 @@ Se eliminó `flex-basis: 100%` de `.codexDraftMedia` para evitar que aplaste el 
 
 Se vincularon estrictamente las peticiones de modelo, uso multi-cuenta, subtareas y Remote Control al ID local de cuenta, evitando fugas entre proxies al cambiar de cuenta, haciendo fail-closed las configuraciones de proxy dañadas e impidiendo que `DSH_CODEX_SSE_PROXY` omita el aislamiento por cuenta.
 
-#### Cobertura ampliada de aceptación real
-
-Se añadieron comprobaciones permanentes de arranque en frío con OAuth caducado (#306) y pruebas reales de maquetación en Chrome (#307) a los scripts de aceptación.
-
 <a id="v361-fr"></a>
 
 ### Français
@@ -435,10 +355,6 @@ Suppression de `flex-basis: 100%` sur `.codexDraftMedia` qui écrasait la zone d
 #### Renforcement de l’isolation proxy par compte
 
 Liaison stricte des flux modèle, relevés multi-comptes, sous-tâches et Remote Control à l’ID local du compte ; mode fail-closed strict sur `account-proxies.json` corrompu, blocage du contournement par `DSH_CODEX_SSE_PROXY` et stabilisation du pool SSE de secours.
-
-#### Tests d’acceptation renforcés
-
-Ajout permanent du test de démarrage avec jeton expiré (#306) et de la vérification de mise en page réelle dans Chrome (#307) aux scripts d’acceptation.
 
 <a id="v361-de"></a>
 
@@ -456,10 +372,6 @@ Entfernt `flex-basis: 100%` von `.codexDraftMedia`, damit das Textfeld beim Anh�
 
 Bindet Modellanfragen, Multi-Konto-Nutzung, Unteraufgaben und Remote Control strikt an die lokale Konto-ID, setzt striktes Fail-Closed für beschädigte `account-proxies.json`, verhindert eine Umgehung über `DSH_CODEX_SSE_PROXY` und stabilisiert Backup-SSE-Pools.
 
-#### Erweiterte Akzeptanzprüfungen
-
-Fügt dauerhafte Prüfungen für abgelaufene OAuth-Tokens beim Kaltstart (#306) sowie reale Chrome-Layout-Tests (#307) in die Akzeptanzskripte ein.
-
 <a id="v361-ru"></a>
 
 ### Русский
@@ -476,10 +388,6 @@ Fügt dauerhafte Prüfungen für abgelaufene OAuth-Tokens beim Kaltstart (#306) 
 
 Запросы к моделям, проверка квот, подзадачи и Remote Control жёстко привязаны к локальному ID аккаунта; повреждённый `account-proxies.json` переведён в строгий fail-closed, исключён обход через `DSH_CODEX_SSE_PROXY` и стабилизирован пул резервных SSE-соединений.
 
-#### Расширенные приёмочные проверки
-
-В приёмочные скрипты на постоянной основе добавлены проверка холодного старта с истёкшим токеном (#306) и проверка реальной вёрстки в Chrome (#307).
-
 <a id="v361-pt"></a>
 
 ### Português
@@ -495,10 +403,6 @@ Removido `flex-basis: 100%` de `.codexDraftMedia` que comprimia verticalmente o 
 #### Reforço do isolamento de proxy por conta
 
 Requisições de modelo, leitura de uso multi-conta, subtarefas e Remote Control agora ficam estritamente vinculados ao ID local da conta; `account-proxies.json` corrompido opera em fail-closed, `DSH_CODEX_SSE_PROXY` não contorna o isolamento e o pool SSE reserva foi estabilizado.
-
-#### Cobertura ampliada de aceitação
-
-Adicionados testes permanentes de inicialização com OAuth expirado (#306) e de layout real no Chrome (#307) nos scripts de aceitação.
 
 ## [v3.6.0](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.0)
 

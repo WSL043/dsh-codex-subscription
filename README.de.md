@@ -29,8 +29,7 @@ Melde dich mit ChatGPT Plus / Pro an, um GPT-6 und andere Codex-Modelle, Konting
 
 - Künstliche Obergrenze für DSH- und Peer-Versionen in `package.json` entfernt (offenes Minimum `>=0.1.7-rc.2` samt aktueller Vorab-Kohorten), sodass künftige kompatible DSH-Releases nicht mehr vorab ausgesperrt werden (#310, #312).
 - Volle Unterstützung für DSH `0.4.0-alpha.1`: Kontingent-Wiederholung und Konto-Failover nutzen unter DSH 0.4+ `agent/request-finish` (ohne Erfolge oder `aborted` zu stören) und behalten `agent/request-error` für ältere Hosts bei (#310, #311).
-- Alle Laufzeit-Listener auf Cordis `4.2.2+` `{ prepend: true }` umgestellt sowie DSH-0.4-Workspace-Verzeichnisauflösung über `environments.mainDirectory(defaultEnvironmentId)` mit sicherem Fallback ergänzt.
-- Isolierte offizielle Host- und echte Chrome-CDP-Akzeptanz auf `@deepseek-ai/dsh@0.4.0-alpha.1`, `0.3.0-rc.5` und `0.3.0-rc.4` bestanden (Dank an `@Altairpaca` für #311).
+- Alle Laufzeit-Listener auf Cordis `4.2.2+` `{ prepend: true }` umgestellt sowie DSH-0.4-Workspace-Verzeichnisauflösung über `environments.mainDirectory(defaultEnvironmentId)` mit sicherem Fallback ergänzt (Dank an `@Altairpaca` für #311).
 
 [Änderungsprotokoll](CHANGELOG.md#v363-de) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.3)
 
