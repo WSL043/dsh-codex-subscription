@@ -1,6 +1,172 @@
 # Changelog
 
-[中文](#v361-zh) · [English](#v361-en) · [日本語](#v361-ja) · [Español](#v361-es) · [Français](#v361-fr) · [Deutsch](#v361-de) · [Русский](#v361-ru) · [Português](#v361-pt)
+[中文](#v362-zh) · [English](#v362-en) · [日本語](#v362-ja) · [Español](#v362-es) · [Français](#v362-fr) · [Deutsch](#v362-de) · [Русский](#v362-ru) · [Português](#v362-pt)
+
+## [v3.6.2](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.2)
+
+[Compare with v3.6.1](https://github.com/WSL043/dsh-codex-subscription/compare/v3.6.1...v3.6.2) · [Earlier releases](https://github.com/WSL043/dsh-codex-subscription/releases)
+
+<a id="v362-zh"></a>
+
+### 中文
+
+#### 修复经代理生图等慢响应请求超过 8 秒自动断开（#309）
+
+修复 `fetchThroughProxy` 将 `PROXY_CONNECT_TIMEOUT_MS`（原 8 秒）挂在整个 HTTP 请求信号上、且仅在收到上游响应头后才取消定时器的缺陷。此前使用单账号代理或系统代理调用 `codex_image_generate` 等长耗时上游请求（通常需 20–60 秒才返回响应头）时，请求会在约 8 秒被误判超时（`ETIMEDOUT`）并断开。现已将连接超时（提升至 15 秒）严格限定在 TCP / 代理 CONNECT / TLS 握手阶段，握手完成（`secureConnect` / `connect` / 复用套接字）后立即清除，不再干扰调用方的真实请求超时（如生图 5 分钟窗口）。
+
+#### 上游实际响应模型诊断记录（#308）
+
+在零流式开销的前提下，于流式模型请求收到 HTTP 响应头时捕获经严格白名单校验的 `openai-model` / `x-openai-model` 字段（`reportedModel`）并写入诊断记录；当实际响应模型与所选模型不一致且并非所选模型的日期快照版本（`YYYY-MM-DD`）时，自动向本地 `diagnostic-log.jsonl` 写入一条 `warn` 告警便于排查路由偏差。
+
+#### 代理隧道生命周期与 Request 对象透传加固
+
+- 代理或 TLS 握手超时/出错时立即销毁关联代理 agent 与请求连接，避免遗留半开隧道或连接句柄泄漏。
+- `fetchThroughProxy` 现兼容以 `Request` 实例作为首参传入的调用方式，正确继承其 `method`、`headers` 与调用方 `signal`。
+
+#### 真实本地 TCP/TLS 代理回归测试
+
+新增覆盖 5 种真实套接字场景的回归测试（经代理慢响应生图成功、调用方显式中止仍按时取消、黑洞代理快速 `ETIMEDOUT`、代理 CONNECT 200 后 TLS 握手卡死快速 `ETIMEDOUT`、直连 TLS 握手卡死快速 `ETIMEDOUT`）及上游响应模型告警/快照豁免单测。
+
+<a id="v362-en"></a>
+
+### English
+
+#### Fixed slow proxied requests such as image generation disconnecting after 8 seconds (#309)
+
+Fixed `fetchThroughProxy` attaching `PROXY_CONNECT_TIMEOUT_MS` (previously 8s) to the entire upstream HTTP request signal and only clearing it after response headers arrived. Proxied calls to slow upstream endpoints like `codex_image_generate` (which commonly take 20–60s before sending headers) were aborted at ~8s with `ETIMEDOUT`. The connect deadline (now 15s) is now strictly scoped to TCP, proxy `CONNECT`, and TLS handshake completion (`secureConnect` / `connect` / reused sockets) and cleared immediately once connected, leaving the caller's request timeout (such as the 5-minute image window) intact.
+
+#### Upstream reported-model mismatch diagnostics (#308)
+
+Added zero-overhead capture of allowlist-validated `openai-model` / `x-openai-model` response headers (`reportedModel`) on streaming model responses. When the server-reported model differs from the requested model and is not a dated ISO snapshot (`YYYY-MM-DD`) of that model, the plugin logs a `warn` entry to local `diagnostic-log.jsonl` to aid troubleshooting.
+
+#### Proxy tunnel lifecycle and Request input hardening
+
+- Destroyed the per-request proxy agent alongside the request socket whenever proxy or TLS handshake times out or errors so stalled tunnels never leak handles.
+- Preserved `method`, `headers`, and caller `signal` when `fetchThroughProxy` is invoked with a `Request` instance.
+
+#### Real-socket TCP/TLS regression coverage
+
+Added a 5-case real-socket test suite covering slow proxied responses, caller timeout cancellation, blackholed proxies, CONNECT-200 TLS handshake stalls, and direct TLS handshake stalls, plus unit tests for reported-model mismatch warnings and dated-snapshot suppression.
+
+<a id="v362-ja"></a>
+
+### 日本語
+
+#### プロキシ経由の画像生成など応答に時間がかかる処理が 8 秒で切断される不具合を修正（#309）
+
+`fetchThroughProxy` の接続タイムアウト（旧 8 秒）がレスポンスヘッダー受信まで解除されず、画像生成（`codex_image_generate`）などの長時間処理が約 8 秒で `ETIMEDOUT` 切断されていた問題を修正しました。接続タイムアウト（15 秒へ拡張）を TCP / プロキシ CONNECT / TLS ハンドシェイク完了（`secureConnect` / `connect` / 再利用ソケット）のみに厳格限定し、呼び出し元の本来のタイムアウト（画像生成 5 分など）を妨げないようにしました。
+
+#### 応答ヘッダーの実際モデル不一致の診断記録を追加（#308）
+
+ストリーミング通信へ負荷をかけずにレスポンスヘッダーの `openai-model` / `x-openai-model`（`reportedModel`）を厳格な許可リスト検証付きで記録し、要求モデルと異なり日付スナップショット（`YYYY-MM-DD`）でもない場合に `diagnostic-log.jsonl` へ `warn` を出力するようにしました。
+
+#### プロキシトンネル終了処理と Request 入力の堅牢化
+
+接続タイムアウトやエラー時に専用プロキシエージェントとソケットを即時破棄してハンドルリークを防ぎ、`Request` インスタンス入力時の `method`・`headers`・`signal` の継承にも対応しました。
+
+#### 実ソケットによる TCP/TLS 回帰テストを追加
+
+プロキシ経由の低速応答成功、呼び出し元タイムアウト、応答不能プロキシ、CONNECT 後の TLS 停止、直接 TLS 停止の 5 ケースの実ソケット検証とモデル不一致診断テストを追加しました。
+
+<a id="v362-es"></a>
+
+### Español
+
+#### Corrección de desconexiones tras 8 segundos en solicitudes lentas con proxy como generación de imágenes (#309)
+
+Se corrigió que `fetchThroughProxy` aplicara `PROXY_CONNECT_TIMEOUT_MS` (antes 8 s) hasta recibir las cabeceras HTTP completas, abortando con `ETIMEDOUT` las llamadas largas como `codex_image_generate`. El tiempo límite de conexión (ahora 15 s) queda estrictamente acotado al establecimiento TCP, túnel `CONNECT` y apretón de manos TLS (`secureConnect` / `connect` / socket reutilizado), respetando el plazo propio del llamador.
+
+#### Diagnóstico de desajuste del modelo real devuelto por el servidor (#308)
+
+Se registra sin sobrecarga el encabezado `openai-model` / `x-openai-model` validado (`reportedModel`) en respuestas en streaming y se escribe una advertencia en `diagnostic-log.jsonl` cuando difiere del modelo solicitado y no corresponde a una instantánea fechada (`YYYY-MM-DD`).
+
+#### Endurecimiento del ciclo de vida del túnel proxy y entradas `Request`
+
+Se destruye de inmediato el agente proxy ante errores o agotamiento del tiempo de conexión para evitar fugas de descriptores, y se preservan `method`, `headers` y `signal` al recibir una instancia `Request`.
+
+#### Pruebas de regresión con sockets TCP/TLS reales
+
+Se añadieron cinco pruebas con sockets reales (respuesta lenta tras proxy, cancelación por señal del llamador, proxy sin respuesta, bloqueo TLS tras CONNECT 200 y bloqueo TLS directo) junto con pruebas unitarias de advertencia de modelo.
+
+<a id="v362-fr"></a>
+
+### Français
+
+#### Correction des déconnexions après 8 secondes sur les requêtes lentes via proxy telles que la génération d’images (#309)
+
+Correction d’un défaut où `fetchThroughProxy` maintenait `PROXY_CONNECT_TIMEOUT_MS` (auparavant 8 s) jusqu’à la réception des en-têtes HTTP, interrompant `codex_image_generate` par `ETIMEDOUT`. Le délai de connexion (porté à 15 s) est désormais strictement limité à TCP, `CONNECT` et la négociation TLS (`secureConnect` / `connect` / socket réutilisé), laissant intact le délai propre à l’appelant.
+
+#### Diagnostic d’écart du modèle effectivement renvoyé (#308)
+
+Capture sans surcoût des en-têtes validés `openai-model` / `x-openai-model` (`reportedModel`) sur les réponses en flux continu, avec journalisation d’un avertissement dans `diagnostic-log.jsonl` en cas d’écart hors instantané daté (`YYYY-MM-DD`).
+
+#### Durcissement du cycle de vie proxy et des entrées `Request`
+
+Destruction immédiate de l’agent proxy en cas d’expiration ou d’erreur de négociation afin d’éviter toute fuite de tunnel, et préservation de `method`, `headers` et `signal` pour les instances `Request`.
+
+#### Tests de régression TCP/TLS sur vrais sockets
+
+Ajout de cinq cas sur sockets réels (réponse lente via proxy, annulation par l’appelant, proxy muet, blocage TLS après CONNECT 200 et blocage TLS direct) ainsi que de tests unitaires sur les avertissements de modèle.
+
+<a id="v362-de"></a>
+
+### Deutsch
+
+#### Verbindungsabbruch nach 8 Sekunden bei langsamen Proxy-Anfragen wie Bildgenerierung behoben (#309)
+
+Behebt ein Problem in `fetchThroughProxy`, bei dem `PROXY_CONNECT_TIMEOUT_MS` (zuvor 8 s) bis zum Eintreffen der HTTP-Antwortheader aktiv blieb und langsame Aufrufe wie `codex_image_generate` mit `ETIMEDOUT` abbrach. Das Verbindungslimit (nun 15 s) gilt jetzt strikt nur für TCP, Proxy-`CONNECT` und TLS-Handshake (`secureConnect` / `connect` / wiederverwendete Sockets) und lässt das Aufrufer-Timeout unberührt.
+
+#### Diagnose für abweichende vom Upstream gemeldete Modelle (#308)
+
+Erfasst ohne Stream-Overhead den per Allowlist geprüften Header `openai-model` / `x-openai-model` (`reportedModel`) und schreibt bei Abweichungen außerhalb datierter Snapshots (`YYYY-MM-DD`) eine `warn`-Meldung in das lokale `diagnostic-log.jsonl`.
+
+#### Härtung von Proxy-Tunnel-Lebenszyklus und `Request`-Eingaben
+
+Zerstört den Proxy-Agenten bei Handshake-Timeout oder Fehlern sofort zur Vermeidung offener Tunnel-Handles und übernimmt `method`, `headers` sowie `signal` aus `Request`-Objekten.
+
+#### Regressionstests mit echten TCP/TLS-Sockets
+
+Fünf reale Socket-Tests (langsame Antwort über Proxy, Aufrufer-Abbruch, stummer Proxy, TLS-Hänger nach CONNECT 200, direkter TLS-Hänger) sowie Unit-Tests für Modellabweichungs-Warnungen ergänzt.
+
+<a id="v362-ru"></a>
+
+### Русский
+
+#### Исправлен обрыв медленных запросов через прокси (например, генерации изображений) спустя 8 секунд (#309)
+
+Исправлена ошибка в `fetchThroughProxy`, из-за которой таймер `PROXY_CONNECT_TIMEOUT_MS` (ранее 8 с) действовал до получения HTTP-заголовков ответа и прерывал долгие вызовы вроде `codex_image_generate` с ошибкой `ETIMEDOUT`. Теперь таймаут подключения (увеличен до 15 с) строго ограничен этапами TCP, прокси-`CONNECT` и TLS-рукопожатия (`secureConnect` / `connect` / переиспользованный сокет), не мешая собственному таймауту вызывающего кода.
+
+#### Диагностика несоответствия фактической модели в ответе (#308)
+
+Добавлена фиксация прошедшего проверку заголовка `openai-model` / `x-openai-model` (`reportedModel`) в потоковых ответах без накладных расходов: при расхождении с запрошенной моделью (кроме датированных снапшотов `YYYY-MM-DD`) в локальный `diagnostic-log.jsonl` записывается предупреждение.
+
+#### Усиление жизненного цикла прокси-туннеля и обработки `Request`
+
+При ошибке или таймауте рукопожатия прокси-агент и сокет немедленно закрываются без утечки дескрипторов; также сохраняются `method`, `headers` и `signal` при передаче объекта `Request`.
+
+#### Регрессионные тесты на реальных TCP/TLS-сокетах
+
+Добавлены 5 тестов на реальных сокетах (медленный ответ через прокси, отмена сигналом вызывающего кода, «чёрная дыра» прокси, зависание TLS после CONNECT 200 и прямое зависание TLS) и модульные тесты предупреждений о модели.
+
+<a id="v362-pt"></a>
+
+### Português
+
+#### Corrigida desconexão após 8 segundos em requisições lentas via proxy como geração de imagens (#309)
+
+Corrigido o defeito em `fetchThroughProxy` que mantinha `PROXY_CONNECT_TIMEOUT_MS` (antes 8 s) até o recebimento dos cabeçalhos HTTP, encerrando chamadas longas como `codex_image_generate` com `ETIMEDOUT`. O limite de conexão (agora 15 s) restringe-se estritamente a TCP, túnel `CONNECT` e handshake TLS (`secureConnect` / `connect` / socket reutilizado), preservando o tempo limite do chamador.
+
+#### Diagnóstico de divergência do modelo real retornado pelo servidor (#308)
+
+Captura sem sobrecarga os cabeçalhos validados `openai-model` / `x-openai-model` (`reportedModel`) em respostas em streaming e registra um aviso em `diagnostic-log.jsonl` quando o modelo difere do solicitado fora de snapshots datados (`YYYY-MM-DD`).
+
+#### Reforço do ciclo de vida do túnel proxy e entradas `Request`
+
+Destrói imediatamente o agente proxy em caso de timeout ou erro de handshake para evitar vazamento de sockets e preserva `method`, `headers` e `signal` ao receber uma instância `Request`.
+
+#### Testes de regressão em sockets TCP/TLS reais
+
+Adicionados 5 cenários em sockets reais (resposta lenta via proxy, cancelamento pelo chamador, proxy sem resposta, travamento TLS após CONNECT 200 e travamento TLS direto) e testes unitários de aviso de modelo.
 
 ## [v3.6.1](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.1)
 

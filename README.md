@@ -25,14 +25,14 @@
 > [!NOTE]
 > **维护频率说明**：作者日常主力已转向其他模型，近期较少使用 GPT / Codex，本项目将降低日常维护与新功能迭代频率（仍会按需跟进关键兼容性与故障修复）。欢迎提交 PR。
 
-## 本版更新 · v3.6.1
+## 本版更新 · v3.6.2
 
-- 修复 v3.6.0 过期或临期 OAuth 令牌启动时刷新发生账号队列重入死锁、阻塞 DSH 启动与 Web 登录的问题（#306）。
-- 修复开启「图片查看器」并上传图片后输入框文字与光标被纵向裁切的问题（#307），同时保留上传失败缩略图的原生重试交互。
-- 全面加固按账号代理隔离：模型 SSE/WebSocket、多账号用量、子任务与远程控制严格绑定本地账号 ID，损坏代理配置与隔离模式下未识别令牌均严格 Fail-Closed。
-- 在官方 DSH 实机与浏览器验收脚本中永久补齐过期令牌冷启动（#306）与真实 Chrome 输入框布局（#307）回归检查。
+- 修复经单账号代理或系统代理调用生图（`codex_image_generate`）等慢响应上游请求时，超过 8 秒因连接超时误伤而自动断联（`ETIMEDOUT`）的问题（#309）。
+- 将代理连接超时提升至 15 秒并严格限定在 TCP / CONNECT / TLS 握手阶段，握手完成后立即解除，不再干扰生图 5 分钟等调用方真实超时窗口，超时或出错时立即销毁代理连接。
+- 流式模型响应新增零开销上游实际模型（`openai-model` / `x-openai-model`）白名单诊断记录，遇到非日期快照的模型路由不一致时自动写入本地 `diagnostic-log.jsonl` 告警（#308）。
+- 新增 5 种真实 TCP/TLS 代理套接字回归测试（慢响应生图、调用方超时、黑洞代理、CONNECT 后 TLS 卡死、直连 TLS 卡死）与上游模型告警单测。
 
-[更新日志](CHANGELOG.md#v361-zh) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.1)
+[更新日志](CHANGELOG.md#v362-zh) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.2)
 
 ## 核心功能
 
@@ -69,7 +69,7 @@ CLI 和 Web 的 Node.js 要求见 [DSH 官方运行说明](https://github.com/de
 2. 在 **包名或地址** 输入框中粘贴下面的包名（已带版本号）：
 
    ```text
-   dsh-codex-subscription@3.6.1
+   dsh-codex-subscription@3.6.2
    ```
 
 3. 点击 **安装**，等待安装完成；按页面提示操作，需要重启时先保存工作。
@@ -86,7 +86,7 @@ CLI 和 Web 的 Node.js 要求见 [DSH 官方运行说明](https://github.com/de
 <summary>终端安装（已能运行 dsh 命令）</summary>
 
 ```sh
-dsh plugin --profile web add dsh-codex-subscription@3.6.1
+dsh plugin --profile web add dsh-codex-subscription@3.6.2
 ```
 
 安装完成后按提示重启 DSH，再到 **设置 → Codex 订阅** 登录。插件页面和终端均由 DSH 管理安装。
@@ -99,7 +99,7 @@ dsh plugin --profile web add dsh-codex-subscription@3.6.1
 先在 Web 中完成登录并选择一次 Codex 模型，再把同一个插件安装到 Headless profile：
 
 ```sh
-dsh plugin --profile headless add dsh-codex-subscription@3.6.1
+dsh plugin --profile headless add dsh-codex-subscription@3.6.2
 dsh --profile headless "只回复：ok"
 ```
 
@@ -333,7 +333,7 @@ dsh --profile headless "只回复：ok"
 <summary>终端方式</summary>
 
 ```sh
-dsh plugin --profile web update dsh-codex-subscription@3.6.1
+dsh plugin --profile web update dsh-codex-subscription@3.6.2
 ```
 
 仅在需要卸载时运行：

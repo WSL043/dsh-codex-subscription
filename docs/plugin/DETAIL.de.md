@@ -17,4 +17,4 @@ Melde dich unten unter **Start** bei ChatGPT an und wähle im Eingabefeld ein Co
 
 [Anleitung](https://github.com/WSL043/dsh-codex-subscription/blob/main/README.de.md) · [Problem melden](https://github.com/WSL043/dsh-codex-subscription/issues)
 
-[Änderungsprotokoll · v3.6.1](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v361-de)
+[Änderungsprotokoll · v3.6.2](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v362-de)

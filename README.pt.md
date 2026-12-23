@@ -25,14 +25,14 @@ Entre com o ChatGPT Plus / Pro para usar GPT-6 e outros modelos Codex, a cota, a
 > [!NOTE]
 > **Frequência de manutenção**: Como o mantenedor tem usado menos GPT / Codex no dia a dia, a manutenção rotineira e novos recursos serão menos frequentes (correções críticas e de compatibilidade continuam conforme necessário). Pull requests são bem-vindos.
 
-## Novidades · v3.6.1
+## Novidades · v3.6.2
 
-- Corrigido o deadlock da fila de contas na v3.6.0 ao renovar tokens OAuth expirados ou prestes a expirar na inicialização (#306).
-- Corrigido o recorte vertical de texto e cursor ao anexar imagens com o visualizador ativado (#307), preservando o clique nativo de nova tentativa em falhas de envio.
-- Reforçado o isolamento de proxy por conta em streams de modelo, uso multi-conta, subtarefas e Remote Control com fail-closed estrito para configurações corrompidas.
-- Adicionadas verificações permanentes de inicialização com OAuth expirado (#306) e de layout real no Chrome (#307) nos scripts de aceitação.
+- Corrigida a desconexão automática (`ETIMEDOUT`) após ~8 segundos em chamadas lentas via proxy como a geração de imagens (`codex_image_generate`) (#309).
+- Tempo limite de conexão do proxy (15 s) restrito estritamente a TCP, `CONNECT` e handshake TLS, destruindo agentes travados e preservando o prazo do chamador (como 5 min para imagens).
+- Adicionado registro diagnóstico sem sobrecarga dos cabeçalhos validados `openai-model` / `x-openai-model` (`reportedModel`) com aviso em `diagnostic-log.jsonl` em divergências fora de snapshots datados (#308).
+- Adicionados 5 testes de regressão com sockets TCP/TLS reais e testes unitários de divergência de modelo.
 
-[Histórico de alterações](CHANGELOG.md#v361-pt) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.1)
+[Histórico de alterações](CHANGELOG.md#v362-pt) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.2)
 
 <a id="highlights"></a>
 
@@ -77,7 +77,7 @@ Consulte o [guia oficial do DSH](https://github.com/deepseek-ai/deepseek-harness
 2. Cole o nome deste pacote, com a versão, no campo **Nome ou endereço do pacote**:
 
    ```text
-   dsh-codex-subscription@3.6.1
+   dsh-codex-subscription@3.6.2
    ```
 
 3. Clique em **Instalar** e aguarde a conclusão. Siga as instruções da página; salve seu trabalho antes de reiniciar, se solicitado.
@@ -94,7 +94,7 @@ Por que a versão está incluída: a página de plugins do DSH só instala vers�
 <summary>Instalação pelo terminal (com um comando dsh existente)</summary>
 
 ```sh
-dsh plugin --profile web add dsh-codex-subscription@3.6.1
+dsh plugin --profile web add dsh-codex-subscription@3.6.2
 ```
 
 Siga as instruções para reiniciar e entre em **Configurações → Codex**. Tanto a página Plugins quanto o terminal usam o gerenciamento de instalações do DSH.
@@ -107,7 +107,7 @@ Siga as instruções para reiniciar e entre em **Configurações → Codex**. Ta
 Depois de entrar e selecionar um modelo Codex na versão Web, instale o mesmo plugin no perfil Headless:
 
 ```sh
-dsh plugin --profile headless add dsh-codex-subscription@3.6.1
+dsh plugin --profile headless add dsh-codex-subscription@3.6.2
 dsh --profile headless "Reply with only the word: ok"
 ```
 
@@ -354,7 +354,7 @@ Encontre este plugin na página **Plugins** do DSH e use a opção de atualizaç
 <summary>Comandos do terminal</summary>
 
 ```sh
-dsh plugin --profile web update dsh-codex-subscription@3.6.1
+dsh plugin --profile web update dsh-codex-subscription@3.6.2
 ```
 
 Execute somente quando quiser desinstalar:
