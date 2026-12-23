@@ -141,7 +141,7 @@ test('Cordis prepend actually vetoes an earlier installed unlimited retry handle
   let retries = 0
   ctx.on('agent/request-error', () => { retries++; return { kind: 'retry' } })
   const handler = createCodexQuotaRetryHandler({ usageReader: { read() { throw Error('must not read') } }, enabled: () => false })
-  ctx.on('agent/request-error', handler, true)
+  ctx.on('agent/request-error', handler, { prepend: true })
   for (const message of [DEVICE_LIMIT, PURCHASE_LIMIT]) assert.equal(await ctx.waterfall('agent/request-error', { provider: 'openai-codex', failure: { code: 'AUTH', message } }, () => undefined), undefined)
   assert.equal(retries, 0)
   assert.deepEqual(await ctx.waterfall('agent/request-error', { provider: 'openai-codex', failure: { code: 'SERVER', message: 'temporary' } }, () => undefined), { kind: 'retry' })

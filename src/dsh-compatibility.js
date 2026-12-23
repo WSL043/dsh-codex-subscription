@@ -66,34 +66,40 @@ function compileRange(range) {
   if (compiled) return compiled
   const exact = new Set()
   const intervals = []
+  const floors = []
   for (const term of range.split('||')) {
     const clause = term.trim()
     if (!clause) continue
     const interval = /^>=(\S+) <(\S+)$/u.exec(clause)
+    const floor = /^>=(\S+)$/u.exec(clause)
     if (interval !== null && VERSION_RE.test(interval[1]) && VERSION_RE.test(interval[2])) {
       intervals.push([parseVersionCached(interval[1]), parseVersionCached(interval[2])])
+    } else if (floor !== null && VERSION_RE.test(floor[1])) {
+      floors.push(parseVersionCached(floor[1]))
     } else if (VERSION_RE.test(clause)) {
       exact.add(clause)
     }
   }
-  compiled = { exact, intervals }
+  compiled = { exact, intervals, floors }
   if (RANGE_CACHE.size >= 64) RANGE_CACHE.delete(RANGE_CACHE.keys().next().value)
   RANGE_CACHE.set(range, compiled)
   return compiled
 }
 
-// Published manifests use exact versions and bounded intervals. Interpret only
-// those forms so unknown declarations cannot silently skip an acceptance run.
+// Published manifests use exact versions, bounded intervals, or open lower bounds (`>=x.y.z`).
 export function declaresDshCompatibility(manifest, version) {
   if (typeof version !== 'string' || !VERSION_RE.test(version)) return false
   const range = dshCompatibilityRange(manifest)
   if (!range) return false
-  const { exact, intervals } = compileRange(range)
+  const { exact, intervals, floors } = compileRange(range)
   if (exact.has(version)) return true
-  if (intervals.length === 0) return false
+  if (intervals.length === 0 && floors.length === 0) return false
   const parsed = parseVersionCached(version)
   for (let i = 0; i < intervals.length; i += 1) {
     if (compareParsed(parsed, intervals[i][0]) >= 0 && compareParsed(parsed, intervals[i][1]) < 0) return true
+  }
+  for (let i = 0; i < floors.length; i += 1) {
+    if (compareParsed(parsed, floors[i]) >= 0) return true
   }
   return false
 }

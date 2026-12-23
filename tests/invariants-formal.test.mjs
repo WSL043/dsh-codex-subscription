@@ -44,6 +44,11 @@ test('F1 (Total Order Proof): compareVersions satisfies reflexivity, antisymmetr
     const expected = core[0] === 0 && core[1] === 2 && core[2] === 3 && compareVersions(v, '0.2.3-alpha.2') >= 0
     assert.equal(declaresDshCompatibility(manifest, v), expected, `dshReleaseRange mismatch at ${v}`)
   }
+  // Open lower-bound soundness: >=floor admits floor and every higher version without an upper lock
+  const openManifest = { engines: { dsh: '>=0.1.7-rc.2' } }
+  for (const v of domain) {
+    assert.equal(declaresDshCompatibility(openManifest, v), compareVersions(v, '0.1.7-rc.2') >= 0, `open lower bound mismatch at ${v}`)
+  }
 })
 
 test('F2 (Normal Distribution Math Proof): normalCdf & normalInv satisfy monotonicity, symmetry, inversion, and NaN-safety', () => {

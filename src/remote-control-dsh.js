@@ -225,7 +225,7 @@ export function createDshRemoteControl({ controller, modelController, agents, pe
   /** Folders of DSH workspaces and conversations: the only places the phone may search or run git. */
   const conversationFolders = async () => {
     const items = (await service().list({}).catch(() => ({ items: [] }))).items ?? []
-    return [...workspaceList().map(entry => entry.path), ...items.map(item => item.cwd)].filter(folder => typeof folder === 'string' && folder !== '')
+    return [...workspaceFolders(), ...items.map(item => item.cwd)].filter(folder => typeof folder === 'string' && folder !== '')
   }
 
   /** DSH's token and context-window projections as the phone's token-usage ring. */
@@ -246,6 +246,20 @@ export function createDshRemoteControl({ controller, modelController, agents, pe
 
   // DSH workspaces are the phone's projects: a named folder with its conversations.
   const workspaceList = () => { try { return workspaces()?.list?.() ?? [] } catch { return [] } }
+  // DSH 0.4 moved a workspace's directory into its default environment
+  // (`registry.environments.mainDirectory(workspace.defaultEnvironmentId)`);
+  // older hosts keep `workspace.path`. Read whichever the running host offers.
+  const workspaceDirectory = (entry, registry = workspaces()) => {
+    if (typeof entry?.path === 'string' && entry.path !== '') return entry.path
+    const environments = registry?.environments
+    const environmentId = entry?.defaultEnvironmentId
+    if (typeof environments?.mainDirectory !== 'function' || typeof environmentId !== 'string' || environmentId === '') return undefined
+    try {
+      const directory = environments.mainDirectory(environmentId)
+      return typeof directory === 'string' && directory !== '' ? directory : undefined
+    } catch { return undefined }
+  }
+  const workspaceFolders = () => workspaceList().map(entry => workspaceDirectory(entry)).filter(folder => typeof folder === 'string' && folder !== '')
   const projectIdOf = sessionId => workspaceList().find(entry => entry.sessionIds?.includes(sessionId))?.id ?? null
 
   /** Data URLs for the images in a conversation (newest first, bounded), so the phone can show them. */
@@ -770,7 +784,7 @@ export function createDshRemoteControl({ controller, modelController, agents, pe
     'modelProvider/capabilities/read': () => ({ imageGeneration: false, namespaceTools: false, webSearch: false }),
     'modelProvider/list': () => ({ data: [{ id: 'dsh', name: 'DSH', canEdit: false, baseUrl: null, settings: { type: 'openai' } }], defaultProviderId: 'dsh', canChangeDefault: false }),
     'model/list': () => listModels(),
-    'environment/info': () => ({ cwd: workspaceList()[0]?.path ?? null }),
+    'environment/info': () => ({ cwd: workspaceFolders()[0] ?? null }),
     'configRequirements/read': () => ({ requirements: { allowedSandboxModes: ['workspace-write', 'danger-full-access'], allowedApprovalPolicies: ['on-request', 'never'], allowRemoteControl: true } }),
     'thread/settings/update': async params => {
       const agent = await agentFor(params?.threadId)
@@ -907,7 +921,7 @@ export function createDshRemoteControl({ controller, modelController, agents, pe
     'plugin/list': () => ({ marketplaces: [], marketplaceLoadErrors: [], featuredPluginIds: [] }),
     'plugin/installed': () => ({ marketplaceLoadErrors: [], marketplaces: [] }),
     'hooks/list': params => ({
-      data: (Array.isArray(params?.cwds) && params.cwds.length > 0 ? params.cwds : [workspaceList()[0]?.path ?? ''])
+      data: (Array.isArray(params?.cwds) && params.cwds.length > 0 ? params.cwds : [workspaceFolders()[0] ?? ''])
         .filter(cwd => typeof cwd === 'string')
         .map(cwd => ({ cwd, hooks: [], warnings: [], errors: [] })),
     }),
@@ -923,7 +937,7 @@ export function createDshRemoteControl({ controller, modelController, agents, pe
     },
     'fs/readFile': (params, { notify }) => imageUploads.read(notify, params?.path),
     'fs/remove': (params, { notify } = {}) => imageUploads.remove(notify, params?.path),
-    'fs/watch': params => ({ path: typeof params?.path === 'string' && params.path !== '' ? params.path : (workspaceList()[0]?.path ?? defaultCodexHome) }),
+    'fs/watch': params => ({ path: typeof params?.path === 'string' && params.path !== '' ? params.path : (workspaceFolders()[0] ?? defaultCodexHome) }),
     'fs/unwatch': () => ({}),
     'fs/getMetadata': (params, { notify } = {}) => imageUploads.metadata(notify, params?.path) ?? realMetadata(params?.path) ?? ({ isDirectory: true, isFile: false, isSymlink: false, createdAtMs: Date.now(), modifiedAtMs: Date.now() }),
     'fs/readDirectory': params => ({ entries: readFolder(params?.path) }),
@@ -1047,12 +1061,12 @@ export function createDshRemoteControl({ controller, modelController, agents, pe
       const { data, nextCursor } = page(found, params)
       return { data, nextCursor }
     },
-    'project/list': (params) => page(workspaceList().map(projectOf), params),
+    'project/list': (params) => page(workspaceList().map((entry, position) => projectOf(entry, position, workspaceDirectory(entry))), params),
     'project/read': async params => {
       const list = workspaceList()
       const index = list.findIndex(entry => String(entry.id) === params?.projectId)
       if (index < 0) throw new RpcError(-32602, `Project not found: ${String(params?.projectId).slice(0, 80)}`)
-      return { project: projectOf(list[index], index) }
+      return { project: projectOf(list[index], index, workspaceDirectory(list[index])) }
     },
     // The same personal usage figures the official /usage dashboard shows, from the account's usage profile.
     'account/usage/read': async params => {
@@ -1097,7 +1111,7 @@ export function createDshRemoteControl({ controller, modelController, agents, pe
     // DSH skills the person may invoke (a /name gesture), listed per folder the way the phone asks.
     'skills/list': async (params, { signal }) => {
       const registry = skills()
-      const folders = Array.isArray(params?.cwds) && params.cwds.length > 0 ? params.cwds : [workspaceList()[0]?.path ?? '']
+      const folders = Array.isArray(params?.cwds) && params.cwds.length > 0 ? params.cwds : [workspaceFolders()[0] ?? '']
       return { data: await Promise.all(folders.map(async cwd => {
         try {
           const found = (await registry?.list?.({ cwd: cwd || undefined, signal }) ?? []).filter(skill => skill?.invocation?.userInvocable !== false)
@@ -1149,7 +1163,7 @@ export function createDshRemoteControl({ controller, modelController, agents, pe
       const cwd = localFolder(params?.cwd)
       const project = typeof params?.projectId === 'string' ? workspaceList().find(entry => String(entry.id) === params.projectId) : undefined
       // A phone that names only the folder of a workspace still files the chat under that workspace (the folder itself, not one inside it).
-      const workspace = !project && cwd ? workspaceList().find(entry => samePath(entry.path, cwd)) : undefined
+      const workspace = !project && cwd ? workspaceList().find(entry => samePath(workspaceDirectory(entry), cwd)) : undefined
       let created
       if (project) created = await service().create({ workspaceId: project.id })
       else if (workspace) {

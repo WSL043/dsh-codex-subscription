@@ -55,11 +55,11 @@ test('normal installation does not pull the optional Codex executable runtime', 
   assert.equal(manifest.dependencies?.[runtime], undefined)
   assert.equal(manifest.optionalDependencies?.[runtime], undefined)
   assert.equal(manifest.peerDependenciesMeta?.[runtime]?.optional, true)
-  // The host provides React to client bundles; keep both the pre-alpha and
-  // React 19 DSH cohorts declared so a dependency audit cannot disable the plugin.
+  // The host provides React to client bundles; keep an open lower bound so
+  // newer DSH releases and React cohorts are never artificially locked out.
   for (const name of ['react', 'react-dom']) {
     assert.equal(manifest.peerDependenciesMeta?.[name]?.optional, true, name)
-    assert.equal(manifest.peerDependencies[name], '^18.2.0 || ^19.3.1', name)
+    assert.equal(manifest.peerDependencies[name], '>=18.2.0', name)
   }
   // The compatibility autopilot widens this range and the runtime list together.
   assert.equal(manifest.peerDependencies[runtime], manifest.engines.dsh)
@@ -127,15 +127,15 @@ test('release is a prebuilt, documented, removable DSH bundle', () => {
   assert.equal('prepare' in pkg.scripts, false, 'GitHub installs use committed build output')
   assert.equal(pkg.dependencies?.['@earendil-works/pi-ai'], undefined)
   const supportedDshReleases = new Set([...compatibility.supported, ...compatibility.previews])
+  assert.ok(pkg.engines.dsh.split('||').some(clause => clause.trim() === '>=0.1.7-rc.2'), 'engines.dsh keeps an open >=0.1.7-rc.2 floor and never locks out newer DSH versions')
   for (const [name, version] of Object.entries(pkg.peerDependencies)) {
     if (name.startsWith('@deepseek-ai/dsh-') && !pkg.peerDependenciesMeta?.[name]?.optional) assert.equal(version, pkg.engines.dsh, name)
   }
   for (const version of supportedDshReleases) assert.ok(declaresDshCompatibility(pkg, version), version)
-  assert.ok(declaresDshCompatibility(pkg, '0.2.2-rc.3'))
-  for (const version of ['0.2.3-alpha.3', '0.2.3-rc.1', '0.2.3-rc.20', '0.2.3', '0.3.0-rc.1', '0.3.0']) {
+  for (const version of ['0.1.7-rc.2', '0.2.2-rc.3', '0.3.0-rc.5', '0.4.0-alpha.1', '0.4.0', '0.5.0-alpha.1', '1.0.0']) {
     assert.ok(declaresDshCompatibility(pkg, version), version)
   }
-  for (const version of ['0.2.3-alpha.1', '0.2.4-alpha.1', '0.2.4-rc.1', '0.2.4']) {
+  for (const version of ['0.1.6', '0.1.7-rc.1']) {
     assert.ok(!declaresDshCompatibility(pkg, version), version)
   }
   assert.equal(pkg.devDependencies['@deepseek-ai/dsh-llm-pi-ai'], compatibility.latestTested)
@@ -151,8 +151,9 @@ test('release is a prebuilt, documented, removable DSH bundle', () => {
   assert.equal(pkg.dsh.client.inject.includes('@deepseek-ai/dsh-api-remotes'), true)
   assert.equal(pkg.devDependencies['@deepseek-ai/cordis'], '4.0.4')
   assert.equal(pkg.devDependencies['@deepseek-ai/schemastery'], '3.18.4')
-  assert.equal(pkg.peerDependencies['@deepseek-ai/schemastery'], '3.18.1 || ^3.18.2 || 3.18.6-alpha.1 || ~3.20.0-alpha.1 || ~3.20.0')
-  assert.equal(pkg.peerDependencies['@earendil-works/pi-ai'], '0.82.1 || 0.85.1 || 0.87.1 || ^1.1.0')
+  assert.ok(pkg.peerDependencies['@deepseek-ai/cordis'].startsWith('>=4.0.4'))
+  assert.ok(pkg.peerDependencies['@deepseek-ai/schemastery'].startsWith('>=3.18.1'))
+  assert.equal(pkg.peerDependencies['@earendil-works/pi-ai'], '>=0.82.1')
   assert.doesNotMatch(text('lib/index.js'), /@earendil-works\/pi-ai\/utils\/overflow/u)
   assert.equal(pkg.packageManager, 'pnpm@11.26.0')
   assert.equal(existsSync(new URL('../lib/index.js', import.meta.url)), true)

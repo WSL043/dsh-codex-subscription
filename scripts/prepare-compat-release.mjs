@@ -68,10 +68,12 @@ function previousDocumentedPluginVersion(version, documented) {
 const SUBAGENT_RUNTIME = '@deepseek-ai/dsh-subagent-codex'
 
 // Add one compatibility clause to a peer list, keeping existing entries.
+// Preserve open lower-bound peer ranges (`>=x.y.z`) without appending upper-bounded pins.
 function widenPeer(manifest, name, version) {
   const current = manifest.peerDependencies?.[name]
   if (version === undefined || typeof current !== 'string') return
   const versions = current.split('||').map(entry => entry.trim()).filter(Boolean)
+  if (versions.some(entry => /^>=\S+$/u.test(entry))) return
   if (!versions.includes(version)) manifest.peerDependencies[name] = [...versions, version].join(' || ')
 }
 
@@ -118,16 +120,21 @@ export function planCompatibilityUpdate(state, candidate) {
   const testedVersions = [...compatibility.supported, ...compatibility.previews].sort(compareVersions)
   const existingRange = manifest.engines?.dsh ?? Object.entries(manifest.peerDependencies ?? {})
     .find(([name]) => name.startsWith('@deepseek-ai/dsh-') && !manifest.peerDependenciesMeta?.[name]?.optional)?.[1] ?? ''
-  const previewFloors = new Map()
-  for (const version of testedVersions.filter(isPreviewVersion)) {
-    const release = parseVersion(version).core.join('.')
-    if (!previewFloors.has(release)) previewFloors.set(release, version)
+  const existingDeclared = { engines: { dsh: existingRange } }
+  const openLowerBound = existingRange.split('||').some(term => /^>=\S+$/u.test(term.trim()))
+  let supportedRange = existingRange
+  if (!openLowerBound || !testedVersions.every(version => declaresDshCompatibility(existingDeclared, version))) {
+    const previewFloors = new Map()
+    for (const version of testedVersions.filter(isPreviewVersion)) {
+      const release = parseVersion(version).core.join('.')
+      if (!previewFloors.has(release)) previewFloors.set(release, version)
+    }
+    const clauses = existingRange.split('||').map(term => term.trim()).filter(Boolean)
+    const forwardRange = [...new Set([...clauses, ...[...previewFloors.values()].map(dshReleaseRange)])].join(' || ')
+    const declared = { engines: { dsh: forwardRange } }
+    const additions = testedVersions.filter(version => !declaresDshCompatibility(declared, version))
+    supportedRange = [forwardRange, ...additions].filter(Boolean).join(' || ')
   }
-  const clauses = existingRange.split('||').map(term => term.trim()).filter(Boolean)
-  const forwardRange = [...new Set([...clauses, ...[...previewFloors.values()].map(dshReleaseRange)])].join(' || ')
-  const declared = { engines: { dsh: forwardRange } }
-  const additions = testedVersions.filter(version => !declaresDshCompatibility(declared, version))
-  const supportedRange = [forwardRange, ...additions].filter(Boolean).join(' || ')
   if (manifest.engines?.dsh !== undefined) manifest.engines.dsh = supportedRange
   for (const name of Object.keys(manifest.peerDependencies ?? {})) {
     if (name.startsWith('@deepseek-ai/dsh-') && (!manifest.peerDependenciesMeta?.[name]?.optional

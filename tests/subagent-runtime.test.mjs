@@ -91,6 +91,8 @@ test('preparation checks the dedicated CLI without shell or PATH and supports re
     await writeFile(provider,JSON.stringify({version:'9.9.9'}))
     assert.deepEqual(inspectSubagentRuntime(resolve,cli),{installed:false,present:true})
     await writeFile(host,JSON.stringify({version:'9.9.9'}))
+    assert.equal(matchingSubagentRuntimeVersion(resolve),'9.9.9')
+    await writeFile(host,JSON.stringify({version:'0.1.6'}))
     assert.equal(matchingSubagentRuntimeVersion(resolve),undefined)
   } finally { await rm(root,{recursive:true,force:true}) }
 })

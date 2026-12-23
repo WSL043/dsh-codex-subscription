@@ -57,8 +57,11 @@ export function permissionPresetFromParams(params) {
   return undefined
 }
 
-export const projectOf = (entry, position) => ({
-  id: String(entry.id), name: entry.title || String(entry.path).split(/[\\/]/u).filter(Boolean).at(-1) || 'Workspace',
-  roots: [{ path: entry.path }], metadata: {}, position, createdAt: seconds(entry.createdAt), updatedAt: seconds(entry.updatedAt),
-  recencyAt: entry.sessionIds?.length ? seconds(entry.updatedAt) : null,
-})
+export const projectOf = (entry, position, directory = entry.path) => {
+  const rootPath = typeof directory === 'string' && directory !== '' ? directory : undefined
+  return {
+    id: String(entry.id), name: entry.title || (rootPath ? rootPath.split(/[\\/]/u).filter(Boolean).at(-1) : '') || 'Workspace',
+    roots: rootPath ? [{ path: rootPath }] : [], metadata: {}, position, createdAt: seconds(entry.createdAt), updatedAt: seconds(entry.updatedAt),
+    recencyAt: entry.sessionIds?.length ? seconds(entry.updatedAt) : null,
+  }
+}
