@@ -1,12 +1,38 @@
 import { createAccountFailover } from './account-failover.js'
 import { applyAccountTransition } from './account-transition.js'
+import { compareVersions } from './dsh-compatibility.js'
 import { catalogModelsReady, createCodexQuotaRetryHandler } from './quota-retry.js'
+import { hostDshVersion } from './subagent-runtime.js'
 import {
   ACCOUNT_FAILOVER_FIELD,
   AUTO_QUOTA_RETRY_FIELD,
   normalizeAccountFailover,
   normalizeAutoQuotaRetry,
 } from './settings-contract.js'
+
+// DSH 0.4.0-alpha.1 replaced the failure-only `agent/request-error` waterfall
+// with `agent/request-finish`, which runs for every finished attempt and carries
+// `reason` and `config` instead of `failure` and `provider`. Older hosts only
+// emit request-error; newer hosts only emit request-finish. Register on exactly
+// one of them so a host that keeps both contracts can never recover an attempt
+// twice.
+const VERSION_PATTERN = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/u
+
+export function hostUsesRequestFinish(ctx, resolveVersion = hostDshVersion) {
+  const fromProfile = ctx?.get?.('profileContext')?.runtimeVersion
+  const version = typeof fromProfile === 'string' && VERSION_PATTERN.test(fromProfile) ? fromProfile : resolveVersion()
+  return typeof version === 'string' && VERSION_PATTERN.test(version) && compareVersions(version, '0.4.0-alpha.1') >= 0
+}
+
+export function failureFromRequestFinish(payload) {
+  // Only a failed attempt may recover. Success reasons and user cancellation
+  // (`aborted`) must pass through to the rest of the waterfall untouched; failing
+  // to call next() here would also veto compaction's own finish handling.
+  if (payload?.reason?.kind !== 'error') return undefined
+  const failure = payload.reason.failure
+  if (typeof payload?.config?.provider !== 'string' || failure === null || typeof failure !== 'object') return undefined
+  return { ...payload, provider: payload.config.provider, failure }
+}
 
 export function registerPluginFailoverWiring({
   tasks,
@@ -35,7 +61,13 @@ export function registerPluginFailoverWiring({
     enabled: () => normalizeAutoQuotaRetry(settings.get()[AUTO_QUOTA_RETRY_FIELD]),
     modelsReady: catalogModelsReady(modelCatalog),
   })
-  const disposeQuotaRetry = ctx.on('agent/request-error', (payload, next) => {
+  const requestEvent = hostUsesRequestFinish(ctx) ? 'agent/request-finish' : 'agent/request-error'
+  const recoverFailedAttempt = (payload, next, recover) => {
+    if (requestEvent === 'agent/request-error') return recover(payload, next)
+    const failure = failureFromRequestFinish(payload)
+    return failure === undefined ? next() : recover(failure, next)
+  }
+  const runQuotaRetry = (payload, next) => {
     if (quotaRetryLifetime.signal.aborted) return Promise.resolve(undefined)
     const signal = payload.signal === undefined
       ? quotaRetryLifetime.signal
@@ -44,7 +76,10 @@ export function registerPluginFailoverWiring({
     const tracked = operation.finally(() => activeQuotaRetries.delete(tracked))
     activeQuotaRetries.add(tracked)
     return tracked
-  }, true)
+  }
+  // `{ prepend: true }` is the Cordis 4.2.2+/DSH 0.4 EventOptions form and is
+  // also accepted by every older supported Cordis, unlike the removed boolean.
+  const disposeQuotaRetry = ctx.on(requestEvent, (payload, next) => recoverFailedAttempt(payload, next, runQuotaRetry), { prepend: true })
   ctx.effect(() => async () => {
     disposeQuotaRetry()
     quotaRetryLifetime.abort(new Error('codex-subscription quota retry disposed'))
@@ -138,7 +173,7 @@ export function registerPluginFailoverWiring({
     requestAccountBySession.delete(session.id)
     accountFailover.disposeSession(session.id)
   })
-  const disposeFailover = ctx.on('agent/request-error', (payload, next) => {
+  const runFailover = (payload, next) => {
     const snapshots = payload.agent !== null && typeof payload.agent === 'object'
       ? requestAccountSnapshots.get(payload.agent)
       : undefined
@@ -158,7 +193,8 @@ export function registerPluginFailoverWiring({
     const tracked = operation.finally(() => activeFailovers.delete(tracked))
     activeFailovers.add(tracked)
     return tracked
-  }, true)
+  }
+  const disposeFailover = ctx.on(requestEvent, (payload, next) => recoverFailedAttempt(payload, next, runFailover), { prepend: true })
   ctx.effect(() => async () => {
     disposeRequestAccount()
     disposeRequestSnapshots()

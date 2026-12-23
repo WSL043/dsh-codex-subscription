@@ -256,11 +256,11 @@ function fakeContext({ connection = true, webServer = true, fetchRouting = true 
     inject(services, callback) {
       if (services.every(service => ctx[service] !== undefined)) callback(ctx)
     },
-    on(event, listener, prepend = false) {
+    on(event, listener, options = {}) {
       // The host runs a prepended listener before the ones already registered, so
       // mirroring that here is what makes the failover ordering assertion real.
-      const entry = { event, listener }
-      if (prepend) listeners.unshift(entry)
+      const entry = { event, listener, options }
+      if (options === true || options?.prepend === true) listeners.unshift(entry)
       else listeners.push(entry)
       return () => {
         const index = listeners.indexOf(entry)
@@ -660,6 +660,7 @@ test('plugin registers one Codex route, subscription image tool, and DSH-trusted
   // (prepended) and the quota-reset wait.
   assert.equal(host.listeners.filter(listener => listener.event === 'agent/request').length, 1)
   assert.equal(host.listeners.filter(listener => listener.event === 'agent/request-error').length, 2)
+  assert.equal(host.listeners.filter(listener => listener.event === 'agent/request-finish').length, 0, 'an old host registers only its own recovery event')
   assert.equal(host.registered[0].adapter.providerRetryPolicy(), undefined)
   const models = await host.registered[0].adapter.listModels('openai-codex')
   assert.deepEqual(models, [], 'signed out there is no account catalog to advertise')
@@ -1285,6 +1286,90 @@ test('committed native assistant success clears the actual account capacity stre
   success(agent.session, { type: 'assistant/message', data: { turn, step: 1, message: { source: { kind: 'model', provider: 'openai-codex' } } } })
   assert.equal((await fail()).kind, 'downstream')
   assert.equal((await fail()).kind, 'retry')
+})
+
+test('the DSH 0.4 request-finish contract drives failover and never retries success or cancellation', async () => {
+  const host = fakeContext()
+  host.ctx.provide('profileContext', { runtimeVersion: '0.4.0-alpha.1' })
+  host.records.set('codex-subscription/accounts', failoverVault())
+  host.config.accountFailover = true
+  host.config.autoQuotaRetry = true
+  let sentinelCalls = 0
+  const sentinel = (_payload, next) => { sentinelCalls += 1; return next() }
+  host.ctx.on('agent/request-finish', sentinel)
+  applyPlugin(host.ctx, host.config)
+  await host.settleEffects()
+
+  const legacy = host.listeners.filter(entry => entry.event === 'agent/request-error')
+  const finish = host.listeners.filter(entry => entry.event === 'agent/request-finish')
+  assert.equal(legacy.length, 0, 'a 0.4 host registers only its own recovery event, never both')
+  assert.equal(finish.length, 3, 'failover, quota retry, and the earlier sentinel')
+  for (const entry of finish.slice(0, 2)) assert.deepEqual(entry.options, { prepend: true }, 'Cordis 4.2.2 requires the EventOptions object; booleans no longer prepend')
+  assert.equal(finish.at(-1).listener, sentinel, 'prepended recovery runs ahead of listeners installed before the plugin')
+
+  const signal = new AbortController().signal
+  const accountBefore = await host.request('status', {}, signal)
+  const activeBefore = accountBefore.value.accounts.find(account => account.active)
+  const appended = []
+  const agent = { session: { id: 'finish-session', append: (type, data) => appended.push({ type, data }) } }
+  const prepare = host.listeners.find(entry => entry.event === 'agent/request').listener
+  await prepare({ agent, turn: 1, step: 1, signal }, async () => ({ provider: 'openai-codex' }))
+
+  const dispatch = async (reason, dispatchSignal = signal) => {
+    const payload = { agent, turn: 1, step: 1, attemptId: 'attempt-1', config: { provider: 'openai-codex', model: 'gpt-6' }, reason, startTime: 1, endTime: 2, retryPolicy: undefined, signal: dispatchSignal }
+    const listeners = host.listeners.filter(entry => entry.event === 'agent/request-finish').map(entry => entry.listener)
+    let index = 0
+    const next = () => {
+      const listener = listeners[index++]
+      return listener === undefined ? Promise.resolve({ kind: 'downstream' }) : listener(payload, next)
+    }
+    return next()
+  }
+
+  // A successful attempt never triggers recovery, and still reaches the rest of the waterfall.
+  for (const reason of [{ kind: 'stop' }, { kind: 'tool-calls' }, { kind: 'max-tokens', maxTokens: 4096 }]) {
+    assert.deepEqual(await dispatch(reason), { kind: 'downstream' })
+  }
+  // Cancellation never rotates accounts or waits for quota, even if the reason carries a retryable-looking failure.
+  assert.deepEqual(await dispatch({ kind: 'aborted', failure: { code: 'ABORTED', message: 'cancelled' } }), { kind: 'downstream' })
+  assert.deepEqual(await dispatch({ kind: 'aborted', failure: { code: 'RATE_LIMIT', message: 'rate limited' } }), { kind: 'downstream' })
+  const cancelled = AbortSignal.abort()
+  assert.notEqual((await dispatch({ kind: 'error', failure: { code: 'RATE_LIMIT', message: 'rate limited' } }, cancelled))?.kind, 'retry')
+  assert.ok(sentinelCalls >= 5, 'non-failing finishes continue through the rest of the waterfall')
+  assert.deepEqual(appended, [], 'no retry surface event was published for successful or cancelled attempts')
+  assert.equal((await host.request('status', {}, signal)).value.accounts.find(account => account.active).id, activeBefore.id, 'a successful or cancelled attempt never switches accounts')
+
+  // The failed finish now moves the live turn to the other signed-in account, exactly like the legacy event.
+  const sentinelBeforeFailure = sentinelCalls
+  await prepare({ agent, turn: 1, step: 1, signal }, async () => ({ provider: 'openai-codex' }))
+  const failed = await dispatch({ kind: 'error', failure: { code: 'PI_AI_ERROR', message: 'You have hit your ChatGPT usage limit (plus plan). Try again in ~51 min.' } })
+  assert.deepEqual(failed, { kind: 'retry' })
+  assert.equal(sentinelCalls, sentinelBeforeFailure, 'a handled failure completes the recovery before downstream retry handlers')
+  assert.equal(appended.length, 1)
+  assert.equal(appended[0].type, 'llm/retry')
+  assert.match(appended[0].data.failure.message, /retrying on another signed-in account/u)
+  const activeAfter = (await host.request('status', {}, signal)).value.accounts.find(account => account.active)
+  assert.notEqual(activeAfter.id, activeBefore.id, 'the turn really moved to the other account')
+})
+
+test('request-finish recovery only handles failures of the configured provider', async () => {
+  const host = fakeContext()
+  host.ctx.provide('profileContext', { runtimeVersion: '0.4.0-alpha.1' })
+  host.records.set('codex-subscription/accounts', failoverVault())
+  host.config.accountFailover = true
+  applyPlugin(host.ctx, host.config)
+  await host.settleEffects()
+  const signal = new AbortController().signal
+  const before = (await host.request('status', {}, signal)).value.accounts.find(account => account.active)
+  const appended = []
+  const agent = { session: { id: 'other-provider-session', append: (type, data) => appended.push({ type, data }) } }
+  const listeners = host.listeners.filter(entry => entry.event === 'agent/request-finish').map(entry => entry.listener)
+  const payload = { agent, turn: 1, step: 1, config: { provider: 'deepseek-official' }, reason: { kind: 'error', failure: { code: 'PI_AI_ERROR', message: 'You have hit your ChatGPT usage limit.' } }, signal }
+  let index = 0
+  const next = () => { const listener = listeners[index++]; return listener === undefined ? Promise.resolve({ kind: 'downstream' }) : listener(payload, next) }
+  assert.deepEqual(await next(), { kind: 'downstream' })
+  assert.deepEqual(appended, [])
+  assert.equal((await host.request('status', {}, signal)).value.accounts.find(account => account.active).id, before.id)
 })
 
 test('plugin wires SSE proxy pool disposal and account-transition draining cleanly', async () => {

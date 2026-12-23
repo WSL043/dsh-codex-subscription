@@ -763,6 +763,45 @@ test('a new chat in the folder of a workspace is filed under it, but not one in 
   } finally { await rm(root, { recursive: true, force: true }) }
 })
 
+test('DSH 0.4 workspaces resolve their directory from the default environment instead of workspace.path', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'dsh-rc-workspace-env-'))
+  try {
+    const app = join(root, 'app')
+    const empty = join(root, 'empty')
+    await mkdir(app)
+    await mkdir(empty)
+    const created = []
+    const made = fakeControl()
+    // DSH 0.4 Workspace entities expose defaultEnvironmentId and no path/status().
+    const registry = {
+      archivedSessionIds: [],
+      environments: { mainDirectory: id => ({ env1: app, env2: empty })[id] },
+      list: () => [
+        { id: 'w1', title: 'App', defaultEnvironmentId: 'env1', sessionIds: ['s1'], createdAt: 1_000, updatedAt: 2_000 },
+        { id: 'w2', title: '', defaultEnvironmentId: 'env2', sessionIds: [], createdAt: 1_000, updatedAt: 1_500 },
+      ],
+    }
+    const bridge = createDshRemoteControl({
+      controller: () => ({
+        resolveAgent: async id => ({ agent: { session: { ...made.session, id }, options: { provider: 'openai-codex', model: 'gpt-6' } } }),
+        list: async () => ({ items: [{ sessionId: 's1', updatedAt: 2_000_000, blank: false, cwd: app }] }),
+        modelCatalog: async () => ({ groups: [] }), selectModel: async () => {},
+        create: async request => { created.push(request); return { sessionId: 's1' } },
+      }),
+      workspaces: () => registry, userAgent: 'x/1',
+    })
+    const projects = await bridge.methods['project/list']({}, {})
+    assert.deepEqual(projects.data.map(project => [project.id, project.name, project.roots[0].path]), [['w1', 'App', app], ['w2', 'empty', empty]])
+    assert.equal((await bridge.methods['project/read']({ projectId: 'w1' }, {})).project.roots[0].path, app)
+    assert.equal((await bridge.methods['environment/info']({}, {})).cwd, app)
+    assert.equal((await bridge.methods['hooks/list']({}, {})).data[0].cwd, app)
+    assert.equal((await bridge.methods['fs/watch']({}, {})).path, app)
+    assert.equal((await bridge.methods['thread/list']({}, {})).data.find(entry => entry.id === 's1').projectId, 'w1')
+    await bridge.methods['thread/start']({ cwd: app }, { notify: async () => {} })
+    assert.deepEqual(created, [{ workspaceId: 'w1' }], 'a phone chat started in the workspace folder is filed under that workspace')
+  } finally { await rm(root, { recursive: true, force: true }) }
+})
+
 test('thread/list filters by folder and excluded ids and pages with a cursor', async () => {
   const { bridge } = bridgeWithWorkspaces()
   assert.deepEqual((await bridge.methods['thread/list']({ cwd: 'C:/other' }, {})).data.map(entry => entry.id), ['s2', 's3'])
