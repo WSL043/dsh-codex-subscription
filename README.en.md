@@ -25,13 +25,12 @@ Sign in with ChatGPT Plus / Pro to use GPT-6 and other Codex models, quota, web 
 > [!NOTE]
 > **Maintenance cadence**: The maintainer has largely moved away from GPT / Codex in daily use, so routine maintenance and new feature updates will be less frequent (critical compatibility and bug fixes will still be handled as needed). Pull requests are welcome.
 
-## What’s new · v3.6.3
+## What’s new · v3.6.4
 
-- Removed the artificial upper DSH/peer version ceiling in `package.json` (keeping an open `>=0.1.7-rc.2` floor alongside current prerelease cohorts) so newer DSH versions are no longer locked out before runtime checks (#310, #312).
-- Added full DSH `0.4.0-alpha.1` support: quota-reset retry and multi-account failover now wire to `agent/request-finish` on DSH 0.4+ (ignoring success and `aborted` finishes) while retaining `agent/request-error` on older hosts (#310, #311).
-- Migrated all runtime listeners to Cordis `4.2.2+` `{ prepend: true }` (`EventOptions`) and added DSH 0.4 workspace directory resolution via `environments.mainDirectory(defaultEnvironmentId)` with safe fallback when absent (thanks to `@Altairpaca` for #311).
+- Fixed a bug where triggering two or more Codex account retries within the same step emitted a new `policyKey` with an incremented attempt number, causing DSH v4 to fail reopening the conversation log (#313, #314; thanks to `@Drivpe` and `@Altairpaca`).
+- Account retries within one step now reuse a single `(retryId, policyKey)` chain and increment published attempt numbers only after appending cleanly, preventing sequence gaps on cancelled or rejected writes (prevents new corrupt logs; does not rewrite existing logs).
 
-[Changelog](CHANGELOG.md#v363-en) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.3)
+[Changelog](CHANGELOG.md#v364-en) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.4)
 
 <a id="highlights"></a>
 
@@ -76,7 +75,7 @@ See the [official DSH run guide](https://github.com/deepseek-ai/deepseek-harness
 2. Paste this package name, with its version, into the **Package name or address** field:
 
    ```text
-   dsh-codex-subscription@3.6.3
+   dsh-codex-subscription@3.6.4
    ```
 
 3. Click **Install** and wait for completion. Follow the page instructions; save your work before restarting if requested.
@@ -93,7 +92,7 @@ Why the version is included: DSH's plugin page only installs versions that are a
 <summary>Terminal installation (with an existing dsh command)</summary>
 
 ```sh
-dsh plugin --profile web add dsh-codex-subscription@3.6.3
+dsh plugin --profile web add dsh-codex-subscription@3.6.4
 ```
 
 Follow the restart instructions, then sign in under **Settings → Codex**. Both the Plugins page and the terminal use DSH's installation management.
@@ -106,7 +105,7 @@ Follow the restart instructions, then sign in under **Settings → Codex**. Both
 After signing in and selecting a Codex model in Web, install the same plugin in the Headless profile:
 
 ```sh
-dsh plugin --profile headless add dsh-codex-subscription@3.6.3
+dsh plugin --profile headless add dsh-codex-subscription@3.6.4
 dsh --profile headless "Reply with only the word: ok"
 ```
 
@@ -353,7 +352,7 @@ Find this plugin on the DSH **Plugins** page and use its update or uninstall act
 <summary>Terminal commands</summary>
 
 ```sh
-dsh plugin --profile web update dsh-codex-subscription@3.6.3
+dsh plugin --profile web update dsh-codex-subscription@3.6.4
 ```
 
 Run only when you want to uninstall:

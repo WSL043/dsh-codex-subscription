@@ -1,6 +1,74 @@
 # Changelog
 
-[中文](#v363-zh) · [English](#v363-en) · [日本語](#v363-ja) · [Español](#v363-es) · [Français](#v363-fr) · [Deutsch](#v363-de) · [Русский](#v363-ru) · [Português](#v363-pt)
+[中文](#v364-zh) · [English](#v364-en) · [日本語](#v364-ja) · [Español](#v364-es) · [Français](#v364-fr) · [Deutsch](#v364-de) · [Русский](#v364-ru) · [Português](#v364-pt)
+
+## [v3.6.4](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.4)
+
+[Compare with v3.6.3](https://github.com/WSL043/dsh-codex-subscription/compare/v3.6.3...v3.6.4) · [Earlier releases](https://github.com/WSL043/dsh-codex-subscription/releases)
+
+<a id="v364-zh"></a>
+
+### 中文
+
+#### 修复同一步骤多次切号重试导致 DSH v4 历史会话损坏无法加载（#313、#314）
+
+修复同一 `(turn, step)` 内连续触发 2 次及以上 Codex 账号切换或原地重试时，每次均生成全新 `retryId` / `policyKey` 却递增 `retry` 序号、导致重新打开历史对话时报 `SessionFormatError: llm/retry skips its policy attempt sequence` 无法加载的问题。现在同一步骤内的多次重试复用同一条 `(retryId, policyKey)` 链，并仅在事件成功写入会话日志后才递增已发布序号，避免中途取消或写入拒绝造成序号断层（本修复防止新会话继续产生损坏记录，不会自动改写既有损坏日志；感谢 `@Drivpe` 详尽定位 #313 与 `@Altairpaca` 提交修复 PR #314）。
+
+<a id="v364-en"></a>
+
+### English
+
+#### Fixed DSH v4 session log corruption after multiple account retries in one step (#313, #314)
+
+Fixed an issue where triggering two or more Codex account rotations (or a rotation plus in-place retry) within the same `(turn, step)` emitted a fresh `retryId` / `policyKey` with an incremented `retry` count, causing DSH v4 to fail reopening the conversation with `SessionFormatError: llm/retry skips its policy attempt sequence`. Account retries within a step now share one `(retryId, policyKey)` chain and increment published attempt numbers only after the event appends cleanly so aborted or rejected writes never leave sequence gaps (prevents new corrupt logs; does not rewrite already-corrupted logs; thanks to `@Drivpe` for reporting #313 and `@Altairpaca` for fixing it in #314).
+
+<a id="v364-ja"></a>
+
+### 日本語
+
+#### 同一ステップで複数回アカウント切替リトライすると DSH v4 会話履歴が破損して開けなくなる不具合を修正（#313・#314）
+
+同じ `(turn, step)` 内で 2 回以上のアカウント切替または同一アカウント再試行が発生した際、毎回新しい `retryId` / `policyKey` を発行しつつ `retry` 番号だけ増加させてしまい、後から履歴を開くと `SessionFormatError: llm/retry skips its policy attempt sequence` で読み込み失敗する不具合を修正しました。同一ステップ内では 1 つの `(retryId, policyKey)` チェーンを共有し、ログ追記成功時のみ番号を進めるようにしました（新規破損の防止であり既存破損ログは書き換えません。報告いただいた `@Drivpe` と修正 PR の `@Altairpaca` に感謝します）。
+
+<a id="v364-es"></a>
+
+### Español
+
+#### Corregida la corrupción del registro DSH v4 tras múltiples reintentos de cuenta en un mismo paso (#313, #314)
+
+Se corrigió un error por el cual realizar dos o más rotaciones de cuenta Codex (o una rotación seguida de un reintento en el sitio) dentro del mismo `(turn, step)` emitía un nuevo `retryId` / `policyKey` con `retry` incrementado, provocando que DSH v4 fallara al reabrir la conversación con `SessionFormatError: llm/retry skips its policy attempt sequence`. Los reintentos del mismo paso ahora comparten una sola cadena `(retryId, policyKey)` y solo incrementan el contador cuando el evento se registra correctamente (previene nuevos registros corruptos sin reescribir historiales anteriores; gracias a `@Drivpe` por #313 y `@Altairpaca` por #314).
+
+<a id="v364-fr"></a>
+
+### Français
+
+#### Correction de la corruption du journal DSH v4 après plusieurs changements de compte dans une même étape (#313, #314)
+
+Correction d’un bogue où deux rotations de compte Codex ou plus dans un même `(turn, step)` émettaient un nouveau `retryId` / `policyKey` tout en incrémentant `retry`, empêchant ensuite la réouverture de la conversation sous DSH v4 (`SessionFormatError: llm/retry skips its policy attempt sequence`). Les tentatives d’une même étape partagent désormais une unique chaîne `(retryId, policyKey)` et n’incrémentent le numéro qu’après écriture effective dans le journal (évite toute nouvelle corruption sans réécrire les journaux existants ; merci à `@Drivpe` pour #313 et `@Altairpaca` pour #314).
+
+<a id="v364-de"></a>
+
+### Deutsch
+
+#### Beschädigung von DSH-v4-Sitzungsprotokollen nach mehreren Kontowechseln in einem Schritt behoben (#313, #314)
+
+Behebt ein Problem, bei dem zwei oder mehr Codex-Kontowechsel (bzw. ein Wechsel samt In-Place-Wiederholung) im selben `(turn, step)` eine neue `retryId` / `policyKey` mit erhöhtem `retry`-Zähler schrieben, sodass DSH v4 den Verlauf beim erneuten Öffnen mit `SessionFormatError: llm/retry skips its policy attempt sequence` ablehnte. Wiederholungen innerhalb eines Schritts teilen nun eine gemeinsame `(retryId, policyKey)`-Kette und zählen nur nach erfolgreichem Schreiben hoch (verhindert neue fehlerhafte Einträge, ändert bestehende Protokolle nicht; Dank an `@Drivpe` für #313 und `@Altairpaca` für #314).
+
+<a id="v364-ru"></a>
+
+### Русский
+
+#### Исправлено повреждение журнала сессии DSH v4 после нескольких переключений аккаунта за один шаг (#313, #314)
+
+Исправлена ошибка, из-за которой два и более переключения аккаунта Codex (или переключение и повтор на текущем аккаунте) в одном `(turn, step)` записывали новый `retryId` / `policyKey` с увеличенным номером `retry`, из-за чего DSH v4 отказывался повторно открывать диалог с ошибкой `SessionFormatError: llm/retry skips its policy attempt sequence`. Повторы в рамках одного шага теперь используют единую цепочку `(retryId, policyKey)` и увеличивают номер только после успешной записи (предотвращает новые повреждения, не переписывает старые журналы; спасибо `@Drivpe` за #313 и `@Altairpaca` за #314).
+
+<a id="v364-pt"></a>
+
+### Português
+
+#### Corrigida corrupção do log DSH v4 após múltiplas trocas de conta no mesmo passo (#313, #314)
+
+Corrigido um problema em que duas ou mais rotações de conta Codex (ou rotação seguida de nova tentativa na mesma conta) dentro do mesmo `(turn, step)` emitiam um novo `retryId` / `policyKey` com `retry` incrementado, fazendo o DSH v4 falhar ao reabrir a conversa com `SessionFormatError: llm/retry skips its policy attempt sequence`. As tentativas do mesmo passo agora compartilham uma única cadeia `(retryId, policyKey)` e só incrementam o contador após gravação bem-sucedida (evita novos registros corrompidos sem reescrever logs anteriores; obrigado a `@Drivpe` por #313 e `@Altairpaca` por #314).
 
 ## [v3.6.3](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.3)
 

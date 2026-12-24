@@ -17,4 +17,4 @@
 
 [Руководство](https://github.com/WSL043/dsh-codex-subscription/blob/main/README.ru.md) · [Сообщить о проблеме](https://github.com/WSL043/dsh-codex-subscription/issues)
 
-[История изменений · v3.6.3](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v363-ru)
+[История изменений · v3.6.4](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v364-ru)

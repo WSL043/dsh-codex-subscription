@@ -25,13 +25,12 @@ Connectez-vous avec ChatGPT Plus / Pro pour utiliser GPT-6 et d’autres modèle
 > [!NOTE]
 > **Fréquence de maintenance** : L'auteur utilisant moins GPT / Codex au quotidien, la maintenance courante et les nouvelles fonctionnalités seront moins fréquentes (les correctifs critiques et de compatibilité restent suivis selon les besoins). Les PR sont les bienvenus.
 
-## Nouveautés · v3.6.3
+## Nouveautés · v3.6.4
 
-- Suppression du plafond artificiel de version DSH et peers dans `package.json` (seul le plancher `>=0.1.7-rc.2` et les cohortes préliminaires actives sont conservés) afin de ne plus bloquer les futures versions compatibles de DSH (#310, #312).
-- Prise en charge complète de DSH `0.4.0-alpha.1` : reprise de quota et basculement de compte raccordés à `agent/request-finish` sur DSH 0.4+ (sans perturber les succès ni `aborted`) tout en gardant `agent/request-error` sur les anciens hôtes (#310, #311).
-- Migration de tous les écouteurs d’exécution vers `{ prepend: true }` pour Cordis `4.2.2+` et résolution des répertoires d’espace de travail via `environments.mainDirectory(defaultEnvironmentId)` avec repli sûr (merci à `@Altairpaca` pour #311).
+- Correction d’un bogue où deux tentatives de bascule de compte Codex ou plus dans une même étape écrivaient un nouveau `policyKey` avec un numéro incrémenté, empêchant la réouverture de la conversation sous DSH v4 (#313, #314 ; merci à `@Drivpe` et `@Altairpaca`).
+- Les tentatives d’une même étape partagent désormais une unique chaîne `(retryId, policyKey)` et n’incrémentent le numéro qu’après écriture réussie dans le journal (évite toute nouvelle corruption sans réécrire les journaux existants).
 
-[Journal des modifications](CHANGELOG.md#v363-fr) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.3)
+[Journal des modifications](CHANGELOG.md#v364-fr) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.4)
 
 <a id="highlights"></a>
 
@@ -76,7 +75,7 @@ Consultez le [guide officiel de DSH](https://github.com/deepseek-ai/deepseek-har
 2. Collez ce nom de package, avec sa version, dans le champ **Nom ou adresse du package** :
 
    ```text
-   dsh-codex-subscription@3.6.3
+   dsh-codex-subscription@3.6.4
    ```
 
 3. Cliquez sur **Installer** et attendez la fin de l’installation. Suivez les instructions de la page ; enregistrez votre travail avant de redémarrer si cela vous est demandé.
@@ -93,7 +92,7 @@ Pourquoi inclure la version : la page des plugins de DSH n’installe que des ve
 <summary>Installation dans le terminal (avec une commande dsh déjà installée)</summary>
 
 ```sh
-dsh plugin --profile web add dsh-codex-subscription@3.6.3
+dsh plugin --profile web add dsh-codex-subscription@3.6.4
 ```
 
 Suivez les instructions de redémarrage, puis connectez-vous dans **Paramètres → Codex**. La page Plugins et le terminal utilisent tous deux le système de gestion des installations de DSH.
@@ -106,7 +105,7 @@ Suivez les instructions de redémarrage, puis connectez-vous dans **Paramètres 
 Après vous être connecté et avoir sélectionné un modèle Codex dans Web, installez le même plugin dans le profil Headless :
 
 ```sh
-dsh plugin --profile headless add dsh-codex-subscription@3.6.3
+dsh plugin --profile headless add dsh-codex-subscription@3.6.4
 dsh --profile headless "Reply with only the word: ok"
 ```
 
@@ -353,7 +352,7 @@ Trouvez ce plugin sur la page **Plugins** de DSH et utilisez l’action de mise 
 <summary>Commandes de terminal</summary>
 
 ```sh
-dsh plugin --profile web update dsh-codex-subscription@3.6.3
+dsh plugin --profile web update dsh-codex-subscription@3.6.4
 ```
 
 À exécuter uniquement si vous souhaitez désinstaller :

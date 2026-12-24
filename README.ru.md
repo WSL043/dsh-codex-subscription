@@ -25,13 +25,12 @@
 > [!NOTE]
 > **Частота обновлений**: Автор сейчас редко использует GPT / Codex в повседневной работе, поэтому регулярные обновления и новые функции будут выходить реже (критические исправления и совместимость продолжат поддерживаться по мере необходимости). Приветствуются PR.
 
-## Что нового · v3.6.3
+## Что нового · v3.6.4
 
-- Удалено искусственное верхнее ограничение версий DSH и peer-зависимостей в `package.json` (оставлена открытая нижняя граница `>=0.1.7-rc.2` и текущие пререлизные ветки), чтобы новые совместимые версии DSH больше не блокировались заранее (#310, #312).
-- Полная поддержка DSH `0.4.0-alpha.1`: ожидание квоты и переключение аккаунтов подключены к `agent/request-finish` на DSH 0.4+ (не затрагивая успешные ответы и `aborted`), а на старых хостах сохранён `agent/request-error` (#310, #311).
-- Все приоритетные слушатели переведены на `{ prepend: true }` для Cordis `4.2.2+`, добавлено определение каталогов рабочих областей DSH 0.4 через `environments.mainDirectory(defaultEnvironmentId)` с безопасным откатом (спасибо `@Altairpaca` за #311).
+- Исправлена ошибка, из-за которой два и более переключения аккаунта Codex в одном шаге записывали новый `policyKey` с увеличенным номером попытки, мешая повторно открыть диалог в DSH v4 (#313, #314; спасибо `@Drivpe` и `@Altairpaca`).
+- Повторы внутри одного шага теперь используют общую цепочку `(retryId, policyKey)` и увеличивают счётчик только после успешной записи (предотвращает новые повреждения, не переписывает старые журналы).
 
-[История изменений](CHANGELOG.md#v363-ru) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.3)
+[История изменений](CHANGELOG.md#v364-ru) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.4)
 
 <a id="highlights"></a>
 
@@ -76,7 +75,7 @@
 2. Вставьте имя этого пакета вместе с его версией в поле **Package name or address**:
 
    ```text
-   dsh-codex-subscription@3.6.3
+   dsh-codex-subscription@3.6.4
    ```
 
 3. Нажмите **Install** и дождитесь завершения. Следуйте инструкциям на странице; если будет предложено перезапустить приложение, перед этим сохраните свою работу.
@@ -93,7 +92,7 @@
 <summary>Установка через терминал (если команда dsh уже установлена)</summary>
 
 ```sh
-dsh plugin --profile web add dsh-codex-subscription@3.6.3
+dsh plugin --profile web add dsh-codex-subscription@3.6.4
 ```
 
 Следуйте инструкциям по перезапуску, затем войдите в систему в разделе **Настройки → Codex**. И страница «Плагины», и терминал используют систему управления установками DSH.
@@ -106,7 +105,7 @@ dsh plugin --profile web add dsh-codex-subscription@3.6.3
 Войдите в систему и выберите модель Codex в Web, затем установите тот же плагин в профиле Headless:
 
 ```sh
-dsh plugin --profile headless add dsh-codex-subscription@3.6.3
+dsh plugin --profile headless add dsh-codex-subscription@3.6.4
 dsh --profile headless "Reply with only the word: ok"
 ```
 
@@ -353,7 +352,7 @@ DSH управляет диалогами, подтверждениями инс
 <summary>Команды терминала</summary>
 
 ```sh
-dsh plugin --profile web update dsh-codex-subscription@3.6.3
+dsh plugin --profile web update dsh-codex-subscription@3.6.4
 ```
 
 Запускайте только в том случае, если хотите удалить плагин:

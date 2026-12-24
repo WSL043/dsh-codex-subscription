@@ -70,9 +70,9 @@ test('each README links to a complete localized changelog entry', () => {
     const anchor = '<a id="' + entry + '"></a>'
     assert.ok(changelog.includes(anchor), name)
     const section = changelog.split(anchor)[1].split('<a id=')[0]
-    assert.ok((section.match(/^#### /gmu)?.length ?? 0) >= 2, name)
-    assert.match(section, /#310/u, name)
-    assert.match(section, /#311/u, name)
+    assert.ok((section.match(/^#### /gmu)?.length ?? 0) >= 1, name)
+    assert.match(section, /#313/u, name)
+    assert.match(section, /#314/u, name)
   }
 })
 

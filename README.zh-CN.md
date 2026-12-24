@@ -25,13 +25,12 @@
 > [!NOTE]
 > **维护频率说明**：作者日常主力已转向其他模型，近期较少使用 GPT / Codex，本项目将降低日常维护与新功能迭代频率（仍会按需跟进关键兼容性与故障修复）。欢迎提交 PR。
 
-## 本版更新 · v3.6.3
+## 本版更新 · v3.6.4
 
-- 移除插件侧 `engines.dsh` 与 `peerDependencies` 的人为版本上限封顶（保留最低兼容下限 `>=0.1.7-rc.2` 及当前预发布线），后续 DSH 升级不再提前锁死本来可正常运行的插件（#310、#312）。
-- 完整适配 DSH `0.4.0-alpha.1`：自动额度重试与多账号故障切换接入新 `agent/request-finish` 事件（仅处理错误结束，成功与用户取消原样放行），旧版 DSH 继续使用 `agent/request-error`（#310、#311）。
-- 全部运行期监听器改为 Cordis `4.2.2+` 标准的 `{ prepend: true }`，并适配 DSH 0.4 的工作区环境目录 `environments.mainDirectory(defaultEnvironmentId)`（含空目录安全兜底，感谢 `@Altairpaca` 贡献 #311）。
+- 修复同一步骤内连续触发 2 次及以上 Codex 账号切换或原地重试时，`llm/retry` 写入全新 `policyKey` 导致 DSH v4 历史会话损坏无法重新加载的问题（#313、#314，感谢 `@Drivpe` 报告与 `@Altairpaca` 提交修复）。
+- 仅在重试事件成功写入会话日志后才递增序号，避免中途取消或写入被拒在日志中留下序号断层（防止新对话产生损坏记录，不改写既有日志）。
 
-[更新日志](CHANGELOG.md#v363-zh) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.3)
+[更新日志](CHANGELOG.md#v364-zh) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.4)
 
 ## 核心功能
 
@@ -68,7 +67,7 @@ CLI 和 Web 的 Node.js 要求见 [DSH 官方运行说明](https://github.com/de
 2. 在 **包名或地址** 输入框中粘贴下面的包名（已带版本号）：
 
    ```text
-   dsh-codex-subscription@3.6.3
+   dsh-codex-subscription@3.6.4
    ```
 
 3. 点击 **安装**，等待安装完成；按页面提示操作，需要重启时先保存工作。
@@ -85,7 +84,7 @@ CLI 和 Web 的 Node.js 要求见 [DSH 官方运行说明](https://github.com/de
 <summary>终端安装（已能运行 dsh 命令）</summary>
 
 ```sh
-dsh plugin --profile web add dsh-codex-subscription@3.6.3
+dsh plugin --profile web add dsh-codex-subscription@3.6.4
 ```
 
 安装完成后按提示重启 DSH，再到 **设置 → Codex 订阅** 登录。插件页面和终端均由 DSH 管理安装。
@@ -98,7 +97,7 @@ dsh plugin --profile web add dsh-codex-subscription@3.6.3
 先在 Web 中完成登录并选择一次 Codex 模型，再把同一个插件安装到 Headless profile：
 
 ```sh
-dsh plugin --profile headless add dsh-codex-subscription@3.6.3
+dsh plugin --profile headless add dsh-codex-subscription@3.6.4
 dsh --profile headless "只回复：ok"
 ```
 
@@ -332,7 +331,7 @@ dsh --profile headless "只回复：ok"
 <summary>终端方式</summary>
 
 ```sh
-dsh plugin --profile web update dsh-codex-subscription@3.6.3
+dsh plugin --profile web update dsh-codex-subscription@3.6.4
 ```
 
 仅在需要卸载时运行：

@@ -25,13 +25,12 @@ ChatGPT Plus / Pro でサインインすると、DSH 内で GPT-6 などの Code
 > [!NOTE]
 > **メンテナンス頻度について**：作者の普段使いが他モデルへ移行し GPT / Codex の利用頻度が下がっているため、今後の更新・新機能追加の頻度を下げます（重要な互換性対応や不具合修正は必要に応じて継続します）。PR は歓迎します。
 
-## 主な変更点 · v3.6.3
+## 主な変更点 · v3.6.4
 
-- `package.json` の DSH / peer 上限バージョンロックを撤廃し、最低互換下限（`>=0.1.7-rc.2`）と現行プレリリース帯の宣言に変更しました。今後の新しい DSH で動作可能なプラグインが締め出されるのを防ぎます（#310・#312）。
-- DSH `0.4.0-alpha.1` に完全対応：クォータ自動待機とアカウント切替を DSH 0.4+ の `agent/request-finish` へ接続（成功・キャンセルは透過）しつつ旧ホストの `agent/request-error` を維持しました（#310・#311）。
-- すべての実行時リスナーを Cordis `4.2.2+` 準拠の `{ prepend: true }` へ移行し、DSH 0.4 の `environments.mainDirectory(defaultEnvironmentId)` によるワークスペースディレクトリ解決に対応しました（#311 の `@Altairpaca` に感謝します）。
+- 同一ステップ内で 2 回以上の Codex アカウント切替または再試行が発生すると、`llm/retry` に新しい `policyKey` が書かれて DSH v4 会話履歴が破損し再読み込みできなくなる不具合を修正しました（#313・#314、報告の `@Drivpe` と修正の `@Altairpaca` に感謝します）。
+- 同一ステップでは 1 つの `(retryId, policyKey)` チェーンを共有し、ログ追記に成功したときのみ番号を進めることで、中断や拒否時の連番欠落を防止しました（新規破損の防止であり既存ログは書き換えません）。
 
-[変更履歴](CHANGELOG.md#v363-ja) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.3)
+[変更履歴](CHANGELOG.md#v364-ja) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.4)
 
 <a id="highlights"></a>
 
@@ -76,7 +75,7 @@ CLI と Web の Node.js 要件は [DSH の公式手順](https://github.com/deeps
 2. バージョンを含めた以下のパッケージ名を、**パッケージ名またはアドレス**欄に貼り付けます。
 
    ```text
-   dsh-codex-subscription@3.6.3
+   dsh-codex-subscription@3.6.4
    ```
 
 3. **インストール**をクリックし、完了するまで待ちます。ページの指示に従ってください。再起動を求められた場合は、その前に作業内容を保存してください。
@@ -93,7 +92,7 @@ CLI と Web の Node.js 要件は [DSH の公式手順](https://github.com/deeps
 <summary>ターミナルからインストール（dsh コマンドがすでにある場合）</summary>
 
 ```sh
-dsh plugin --profile web add dsh-codex-subscription@3.6.3
+dsh plugin --profile web add dsh-codex-subscription@3.6.4
 ```
 
 再起動の指示に従い、その後 **設定 → Codex** でサインインしてください。プラグインページとターミナルのどちらからインストールしても、DSH のインストール管理機能が使用されます。
@@ -106,7 +105,7 @@ dsh plugin --profile web add dsh-codex-subscription@3.6.3
 Web でサインインし、Codex モデルを選択した後、Headless プロファイルにも同じプラグインをインストールします。
 
 ```sh
-dsh plugin --profile headless add dsh-codex-subscription@3.6.3
+dsh plugin --profile headless add dsh-codex-subscription@3.6.4
 dsh --profile headless "Reply with only the word: ok"
 ```
 
@@ -353,7 +352,7 @@ DSH の **プラグイン** ページでこのプラグインを見つけ、更�
 <summary>ターミナルコマンド</summary>
 
 ```sh
-dsh plugin --profile web update dsh-codex-subscription@3.6.3
+dsh plugin --profile web update dsh-codex-subscription@3.6.4
 ```
 
 アンインストールする場合にのみ実行してください：
