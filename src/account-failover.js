@@ -311,7 +311,7 @@ export function createAccountFailover({
     if (known !== undefined) return known
     // Never evict a live budget: re-admitting it would reset a running step's cap.
     if (recoveries.size >= maxRecoveries) return undefined
-    const slot = { retriedInPlace: false, abandoned: new Set(), retries: 0, inFlight: false }
+    const slot = { retriedInPlace: false, abandoned: new Set(), retries: 0, publishedRetries: 0, inFlight: false }
     recoveries.set(key, slot)
     return slot
   }
@@ -324,7 +324,7 @@ export function createAccountFailover({
     if (!slot || slot.retriedInPlace || slot.retries >= MAX_FAILOVER_RETRIES) return undefined
     slot.retriedInPlace = true
     slot.retries++
-    const scheduled = publishAccountRetry({ agent, turn, step, provider: requestProvider, failure, family, inPlace: true, retry: slot.retries })
+    const scheduled = publishAccountRetry({ agent, turn, step, provider: requestProvider, failure, family, inPlace: true, slot })
     if (scheduled === false) return undefined
     try { onRetry?.(sessionId, false, family) } catch {}
     return { kind: 'retry' }
@@ -413,7 +413,7 @@ export function createAccountFailover({
     }
     if (!allowed()) return undefined
 
-    const scheduled = publishAccountRetry({ agent, turn, step, provider: requestProvider, failure, family, retry: slot.retries })
+    const scheduled = publishAccountRetry({ agent, turn, step, provider: requestProvider, failure, family, slot })
     if (scheduled === false) return undefined
     try { onRetry?.(sessionId, true, family) } catch {}
     return { kind: 'retry' }
@@ -460,9 +460,12 @@ export function createAccountFailover({
  * @returns {boolean} false when the host rejected the event, so the caller can
  *   fall back to the original failure instead of retrying invisibly.
  */
-export function publishAccountRetry({ agent, turn, step, provider, failure, family, inPlace = false, retry = 1 }) {
+export function publishAccountRetry({ agent, turn, step, provider, failure, family, inPlace = false, slot }) {
   if (typeof agent?.session?.append !== 'function' || !Number.isSafeInteger(turn) || !Number.isSafeInteger(step)) return false
-  const retryId = `codex-account-${randomUUID()}`
+  // V4 replay requires one id and contiguous attempts per step policy. A cancelled
+  // switch or rejected append spends budget without adding an event to the log.
+  const retryId = slot.retryId ??= `codex-account-${randomUUID()}`
+  const retry = slot.publishedRetries + 1
   const reason = inPlace
     ? 'Codex asked for this request to be retried; retrying on the current account.'
     : family === 'capacity'
@@ -481,6 +484,7 @@ export function publishAccountRetry({ agent, turn, step, provider, failure, fami
       delayMs: 0,
       failure: { ...failureForNotice(failure), message: reason },
     })
+    slot.publishedRetries = retry
     return true
   } catch {
     return false
