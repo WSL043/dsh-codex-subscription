@@ -460,12 +460,19 @@ export function createAccountFailover({
  * @returns {boolean} false when the host rejected the event, so the caller can
  *   fall back to the original failure instead of retrying invisibly.
  */
-export function publishAccountRetry({ agent, turn, step, provider, failure, family, inPlace = false, slot }) {
+export function publishAccountRetry({ agent, turn, step, provider, failure, family, inPlace = false, slot, retry: fallbackRetry = 1 }) {
   if (typeof agent?.session?.append !== 'function' || !Number.isSafeInteger(turn) || !Number.isSafeInteger(step)) return false
   // V4 replay requires one id and contiguous attempts per step policy. A cancelled
   // switch or rejected append spends budget without adding an event to the log.
-  const retryId = slot.retryId ??= `codex-account-${randomUUID()}`
-  const retry = slot.publishedRetries + 1
+  const hasSlot = slot !== null && typeof slot === 'object'
+  const published = hasSlot
+    ? (Number.isSafeInteger(slot.publishedRetries) && slot.publishedRetries >= 0 ? slot.publishedRetries : 0)
+    : 0
+  const retry = hasSlot ? published + 1 : fallbackRetry
+  if (!Number.isSafeInteger(retry) || retry < 1 || retry > MAX_FAILOVER_RETRIES) return false
+  const retryId = hasSlot
+    ? (typeof slot.retryId === 'string' && slot.retryId.length > 0 ? slot.retryId : (slot.retryId = `codex-account-${randomUUID()}`))
+    : `codex-account-${randomUUID()}`
   const reason = inPlace
     ? 'Codex asked for this request to be retried; retrying on the current account.'
     : family === 'capacity'
@@ -484,7 +491,7 @@ export function publishAccountRetry({ agent, turn, step, provider, failure, fami
       delayMs: 0,
       failure: { ...failureForNotice(failure), message: reason },
     })
-    slot.publishedRetries = retry
+    if (hasSlot) slot.publishedRetries = retry
     return true
   } catch {
     return false

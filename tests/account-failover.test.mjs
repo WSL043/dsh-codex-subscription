@@ -6,6 +6,7 @@ import {
   createAccountFailover,
   createCapacityStreaks,
   orderAccountCandidates,
+  publishAccountRetry,
   usageLimitParkMs,
   MAX_FAILOVER_RETRIES,
 } from '../src/account-failover.js'
@@ -169,6 +170,20 @@ test('unpublished retries spend budget but do not skip a policy attempt (#313)',
     assert.deepEqual(events.map(event => event.retry), [1, 2])
     assert.equal(events[0].retryId, events[1].retryId)
   }
+})
+
+test('publishAccountRetry validates missing, empty, and exhausted slots safely (#313)', () => {
+  const appended = []
+  const agent = { session: { append: (_type, data) => appended.push(data) } }
+  const base = { agent, turn: 1, step: 1, provider: 'openai-codex', failure: { code: 'QUOTA' }, family: 'quota' }
+  assert.equal(publishAccountRetry(base), true)
+  assert.equal(appended[0].retry, 1)
+  const emptySlot = {}
+  assert.equal(publishAccountRetry({ ...base, slot: emptySlot }), true)
+  assert.equal(emptySlot.publishedRetries, 1)
+  assert.equal(appended[1].retry, 1)
+  assert.equal(publishAccountRetry({ ...base, slot: { retryId: 'codex-account-x', publishedRetries: MAX_FAILOVER_RETRIES } }), false)
+  assert.equal(appended.length, 2)
 })
 
 test('a confirmed usage limit moves the turn to the next signed-in account', async () => {
