@@ -126,6 +126,51 @@ test('turn cancellation and switching the feature off while queued cannot change
   }
 })
 
+test('rotations and an in-place retry share one replayable policy chain (#313)', async () => {
+  const { run, events, switched } = harness()
+  const exhausted = payload({ message: USAGE_LIMIT, status: 429 })
+  const invited = payload({ message: UPSTREAM_ASKED_RETRY })
+  for (const failure of [exhausted, exhausted, invited]) {
+    assert.deepEqual(await run(failure), { kind: 'retry' })
+  }
+  assert.equal(await run(invited), undefined)
+  assert.deepEqual(switched, ['account-b', 'account-c'])
+  const { retryId } = events[0].data
+  assert.match(retryId, /^codex-account-/u)
+  assert.deepEqual(events.map(event => event.data.retry), [1, 2, 3])
+  for (const { data } of events) {
+    assert.equal(data.retryId, retryId)
+    assert.equal(data.policyKey, retryId)
+    assert.equal(data.maxRetries, MAX_FAILOVER_RETRIES)
+  }
+})
+
+test('unpublished retries spend budget but do not skip a policy attempt (#313)', async () => {
+  for (const stop of ['abort', 'reject']) {
+    const controller = new AbortController()
+    const events = []
+    const pool = Array.from({ length: 5 }, (_, i) => ({ id: `a${i}` }))
+    let current = 'a0'
+    const handler = createAccountFailover({
+      listAccounts: async () => pool,
+      activeAccountId: async () => current,
+      switchAccount: async id => { current = id },
+      modelsReady: async () => { if (stop === 'abort' && current === 'a2') controller.abort() },
+    })
+    const agent = { session: { id: 'unpublished', append(type, data) {
+      if (stop === 'reject' && current === 'a2') throw new Error('rejected')
+      events.push(data)
+    } } }
+    const run = signal => handler({ agent, turn: 1, step: 1, provider: 'openai-codex', failure: { code: 'QUOTA' }, signal }, async () => assert.fail())
+    assert.equal((await run()).kind, 'retry')
+    assert.equal(await run(controller.signal), undefined)
+    assert.equal((await run()).kind, 'retry')
+    assert.equal(await run(), undefined)
+    assert.deepEqual(events.map(event => event.retry), [1, 2])
+    assert.equal(events[0].retryId, events[1].retryId)
+  }
+})
+
 test('a confirmed usage limit moves the turn to the next signed-in account', async () => {
   const { run, switched, events } = harness()
   assert.deepEqual(await run(payload({ message: USAGE_LIMIT })), { kind: 'retry' })
@@ -497,7 +542,7 @@ test('with one account an invited retry is spent in place, exactly once', async 
 
 test('the in-place budget is per step, so the next step still gets its own retry', async () => {
   const events = []
-  const agent = { session: { id: 'session-1', append: () => events.push(1) } }
+  const agent = { session: { id: 'session-1', append: (type, data) => events.push(data) } }
   const failover = createAccountFailover({
     listAccounts: async () => [{ id: 'account-a' }],
     activeAccountId: async () => 'account-a',
@@ -511,6 +556,10 @@ test('the in-place budget is per step, so the next step still gets its own retry
   assert.deepEqual(await run(1), { kind: 'retry' })
   assert.deepEqual(await run(1), undefined)
   assert.deepEqual(await run(2), { kind: 'retry' }, 'a new step is a new request boundary')
+  agent.session.id = 'session-2'
+  assert.deepEqual(await run(2), { kind: 'retry' })
+  assert.deepEqual(events.map(event => event.retry), [1, 1, 1])
+  assert.equal(new Set(events.map(event => event.retryId)).size, 3)
 })
 
 test('an invited retry with several accounts does not silently reuse the spent one', async () => {
