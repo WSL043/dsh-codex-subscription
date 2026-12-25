@@ -701,6 +701,7 @@ export const en = {
   "failed_callback": "The browser did not send the authorization back. Try again, or use device code sign-in.",
   "accountRetry": "Retry",
   "accountRetrying": "Retrying account status…",
+  "accountLockTimeout": "Account switch timed out waiting for the DSH credential lock. Retry later. If this persists, check the DSH credential lock file.",
   "accountCredentialUnavailable": "The saved sign-in credentials are temporarily unavailable. Retry; saved sign-in information will not be deleted.",
   "accountCredentialMalformed": "The saved sign-in credentials are malformed, so account status cannot be read. Retrying will not delete saved sign-in information.",
   "accountStatusTimeout": "Reading account status timed out. Retry.",

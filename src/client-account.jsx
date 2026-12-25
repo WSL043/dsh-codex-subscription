@@ -126,7 +126,7 @@ export function AccountCard({ rpc, t, account, setAccount, onSignedOut, active =
     setBusy(true); setError(undefined)
     void call('account/select', { id }).then(next => {
       setAccount(next); onSignedOut(); notifyQuickQuota()
-    }).catch(() => setError(t('failed'))).finally(() => setBusy(false))
+    }).catch(error => setError(t(error?.code === 'credential-lock-timeout' ? 'accountLockTimeout' : 'failed'))).finally(() => setBusy(false))
   }
   const removeAccount = id => {
     if (removeId !== id) { setRemoveId(id); return }

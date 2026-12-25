@@ -686,6 +686,7 @@ export default {
   "failed_callback": "Der Browser hat die Autorisierung nicht zurückgegeben. Versuche es erneut oder melde dich mit einem Gerätecode an.",
   "accountRetry": "Erneut versuchen",
   "accountRetrying": "Kontostatus wird erneut geprüft…",
+  "accountLockTimeout": "Zeitüberschreitung beim Kontowechsel. DSH konnte die Anmeldedaten nicht zum Schreiben sperren. Versuche es später erneut. Prüfe bei anhaltenden Problemen die Sperrdatei der DSH-Anmeldedaten.",
   "accountCredentialUnavailable": "Die gespeicherten Anmeldedaten sind vorübergehend nicht verfügbar. Versuche es erneut; gespeicherte Anmeldedaten werden nicht gelöscht.",
   "accountCredentialMalformed": "Die gespeicherten Anmeldedaten sind fehlerhaft, daher kann der Kontostatus nicht gelesen werden. Ein erneuter Versuch löscht keine gespeicherten Anmeldedaten.",
   "accountStatusTimeout": "Zeitüberschreitung beim Lesen des Kontostatus. Erneut versuchen.",

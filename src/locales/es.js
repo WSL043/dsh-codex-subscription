@@ -686,6 +686,7 @@ export default {
   "failed_callback": "El navegador no devolvió la autorización. Inténtalo de nuevo o usa el inicio de sesión con código de dispositivo.",
   "accountRetry": "Reintentar",
   "accountRetrying": "Volviendo a consultar el estado de la cuenta…",
+  "accountLockTimeout": "Se agotó el tiempo de espera del bloqueo de credenciales de DSH al cambiar de cuenta. Inténtalo más tarde. Si persiste, revisa el archivo de bloqueo de credenciales de DSH.",
   "accountCredentialUnavailable": "Las credenciales de inicio de sesión guardadas no están disponibles temporalmente. Reintenta; la información de inicio de sesión guardada no se eliminará.",
   "accountCredentialMalformed": "Las credenciales de inicio de sesión guardadas tienen un formato incorrecto, por lo que no se puede consultar el estado de la cuenta. Reintentar no eliminará la información guardada.",
   "accountStatusTimeout": "Se agotó el tiempo de espera al consultar el estado de la cuenta. Reintenta.",

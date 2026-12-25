@@ -683,6 +683,7 @@ export const zh = {
   "failed_callback": "没有收到浏览器的授权回调。请重试，或改用设备码登录。",
   "accountRetry": "重试",
   "accountRetrying": "正在重试账户状态…",
+  "accountLockTimeout": "切换账户超时。DSH 无法取得凭据写入锁。请稍后重试，若持续失败，请检查 DSH 凭据库的锁文件。",
   "accountCredentialUnavailable": "登录凭据暂时不可用。请重试；不会删除已保存的登录信息。",
   "accountCredentialMalformed": "登录凭据格式异常，无法读取账户状态。重试不会删除已保存的登录信息。",
   "accountStatusTimeout": "读取账户状态超时，请重试。",

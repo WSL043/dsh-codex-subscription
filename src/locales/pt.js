@@ -686,6 +686,7 @@ export default {
   "failed_callback": "O navegador não enviou a autorização de volta. Tente novamente ou use o login com código do dispositivo.",
   "accountRetry": "Tentar novamente",
   "accountRetrying": "Tentando ler o status da conta novamente…",
+  "accountLockTimeout": "O tempo de espera pelo bloqueio das credenciais do DSH expirou ao trocar de conta. Tente novamente mais tarde. Se o problema persistir, verifique o arquivo de bloqueio das credenciais do DSH.",
   "accountCredentialUnavailable": "As credenciais de login salvas estão temporariamente indisponíveis. Tente novamente; as informações de login salvas não serão excluídas.",
   "accountCredentialMalformed": "As credenciais de login salvas estão malformadas, então não é possível ler o status da conta. Tentar novamente não excluirá as informações de login salvas.",
   "accountStatusTimeout": "A leitura do status da conta expirou. Tente novamente.",

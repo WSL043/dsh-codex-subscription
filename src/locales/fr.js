@@ -686,6 +686,7 @@ export default {
   "failed_callback": "Le navigateur n’a pas renvoyé l’autorisation. Réessayez ou utilisez la connexion par code d’appareil.",
   "accountRetry": "Réessayer",
   "accountRetrying": "Nouvelle tentative de lecture de l’état du compte…",
+  "accountLockTimeout": "Le délai d’attente du verrou des identifiants DSH a expiré lors du changement de compte. Réessayez plus tard. Si le problème persiste, vérifiez le fichier de verrouillage des identifiants DSH.",
   "accountCredentialUnavailable": "Les identifiants de connexion enregistrés sont temporairement indisponibles. Réessayez ; les informations de connexion enregistrées ne seront pas supprimées.",
   "accountCredentialMalformed": "Les identifiants de connexion enregistrés sont mal formés ; l’état du compte ne peut pas être lu. Une nouvelle tentative ne supprimera pas les informations de connexion enregistrées.",
   "accountStatusTimeout": "La lecture de l’état du compte a expiré. Réessayez.",
