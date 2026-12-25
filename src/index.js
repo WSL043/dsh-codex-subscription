@@ -149,9 +149,21 @@ const settingsFields = {
 export const Config = z.object(Object.fromEntries(Object.entries(settingsFields).map(([key, field]) => [key, field.extra('volatile', true)])))
 
 export function apply(ctx, config = {}) {
+  const hostVersion = hostDshVersion()
+  // rc.4 can activate the provider without publishing its settings client.
+  // Only this release's registry internals have been verified.
+  if (hostVersion === '0.3.0-rc.4') {
+    void ctx.loader.await().then(() => {
+      if (ctx.fiber.state !== 2 /* FiberState.ACTIVE */) return
+      const modules = ctx.get('clientModules')
+      if (!modules || modules.clientPath('dsh-codex-subscription')) return
+      modules.dirty.add(ctx.fiber.entry.options.name)
+      modules.flush(error => ctx.logger.warn(error))
+    }).catch(error => ctx.logger.warn(error))
+  }
   const settings = createSettingsAdapter(ctx, config)
   if (!process.env.NODE_TEST_CONTEXT) diagnosticLog.attach(dshHomePath('state', 'codex-subscription', 'diagnostic-log.jsonl'))
-  diagnosticLog.info('plugin', `loaded ${PACKAGE_VERSION}`, `DSH ${hostDshVersion() ?? 'unknown'}, node ${process.version}, ${process.platform}`)
+  diagnosticLog.info('plugin', `loaded ${PACKAGE_VERSION}`, `DSH ${hostVersion ?? 'unknown'}, node ${process.version}, ${process.platform}`)
   setAuthFailureLogger((message, detail) => diagnosticLog.error('auth', message, detail))
   const profileDir = ctx.get?.('profileContext')?.dir
   const settingsPath = ctx.settings.documentPath
@@ -486,7 +498,7 @@ export function apply(ctx, config = {}) {
     const switcher = createSubagentBackendSwitcher({
       entries: () => [...scoped.loader.entries(), ...presetEntries(scoped)],
       prepare: instance.prepare,
-      hostVersion: hostDshVersion(),
+      hostVersion,
       persist: mode => settings.update({ subagentBackend: mode }),
     })
     // Web presets mount their scoped tool rows lazily, after the settings page.
