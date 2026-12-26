@@ -27,7 +27,7 @@ function read(file) {
 
 // New records must not replace another opener's snapshot. Updates publish the
 // full pair atomically; read/modify/write does not yield within the Host.
-function stage(file, value) {
+export function stage(file, value) {
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
   const temporary = file + '.' + randomUUID() + '.tmp'
   const fd = openSync(temporary, 'wx', 0o600)

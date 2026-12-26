@@ -190,6 +190,7 @@ export function createSubscriptionRpcHandler({
   accountProxyStore,
   accountVault,
   inferenceAccounts,
+  accountAliases,
   authHandler,
   usageReader,
   accountUsageReader,
@@ -555,6 +556,8 @@ export function createSubscriptionRpcHandler({
       ? publicError('internal', 'Codex model catalog refresh timed out')
       : publicError('internal', 'Could not refresh Codex model catalog')),
 
+    'account/alias': (payload, signal) => rpcAction(signal, async () => ok(await accountAliases.update(payload, signal)),
+      () => publicError('invalid-input', 'Could not save account alias; check the name or refresh accounts')),
     'account/routing': (payload, signal) => rpcAction(signal, async () => ok(await inferenceAccounts.menu(payload, signal)),
       () => publicError('invalid-input', 'Could not read or save the inference account')),
     'preferences/status': (payload, signal) => handlePreferences('preferences/status', payload, signal),
@@ -587,7 +590,16 @@ export function createSubscriptionRpcHandler({
     }
     const handler = Object.hasOwn(endpoints, endpoint) ? endpoints[endpoint] : undefined
     if (handler) return handler(payload, signal)
-    const result = await authHandler(endpoint, payload, signal)
+    let result = await authHandler(endpoint, payload, signal)
+    if (result.ok && accountAliases) {
+      try {
+        if (endpoint === 'account/remove') accountAliases.remove(payload?.id)
+        if (endpoint === 'logout') accountAliases.clear()
+      } catch { onCleanupFailure?.() }
+      if (Array.isArray(result.value?.accounts)) {
+        result = ok({ ...result.value, accounts: result.value.accounts.map(accountAliases.decorate) })
+      }
+    }
     if (endpoint === 'status' && result.ok && Array.isArray(result.value?.accounts)) {
       const previous = previousAccount?.()
       const accounts = result.value.accounts

@@ -1,3 +1,4 @@
+import { accountNames } from './account-names.js'
 import { previewBudget } from './context-budget.js'
 import { MagnifyingGlassIcon, PhotoIcon, SpeakerWaveIcon } from '@heroicons/react/24/outline'
 import { Hint, SettingsLabel } from './client-hint.jsx'
@@ -15,7 +16,7 @@ import { Button, IconChevronDownOutline14, Input, Menu, Switch } from './client-
 import { effectiveInputImageDetail, ACCOUNT_FAILOVER_FIELD, AUTO_QUOTA_RETRY_FIELD, CONNECTORS_FIELD, CONNECTOR_ACCOUNT_FIELD, CONNECTOR_MODES, REASONING_SUMMARY_FIELD, REASONING_SUMMARIES, RETRY_POLICY_FIELD, RETRY_POLICIES, CONTEXT_MODE_CUSTOM, CONTEXT_MODE_EXTENDED, CONTEXT_MODE_FIELD, CONTEXT_MODE_STANDARD, DISABLED_MODELS_FIELD, clampModelContext, INPUT_IMAGE_DETAIL_FIELD, INPUT_IMAGE_DETAILS, STREAM_IDLE_TIMEOUT_MINUTES_FIELD, STREAM_IDLE_TIMEOUT_MINUTES, MIN_CUSTOM_CONTEXT_WINDOW, formatContextWindow, parseContextWindow, QUICK_QUOTA_MODE_BAR, QUICK_QUOTA_MODE_FORECAST, QUICK_QUOTA_MODE_FIELD, QUICK_QUOTA_MODE_OFF, QUICK_QUOTA_MODE_PERCENT, SEARCH_PROVIDER_AUTO, SEARCH_PROVIDER_CODEX, SEARCH_PROVIDER_DSH, SEARCH_PROVIDER_FIELD } from './settings-contract.js'
 import { reconcileContextDrafts } from './context-draft-state.js'
 import { draftStep, toggleModelId } from './picker-draft.js'
-import { accountStatusErrorText, fill, maskEmail, usePreferenceSnapshot } from './client-shared.js'
+import { accountStatusErrorText, fill, usePreferenceSnapshot } from './client-shared.js'
 export function QuickQuotaPreference({ preference, t }) {
   const snapshot = usePreferenceSnapshot(preference)
   const writable = snapshot.status === 'ready' && snapshot.writable === true
@@ -133,14 +134,10 @@ function ConnectorAccountPreference({ preference, t, value, accountSnapshot, ret
   const account = accountSnapshot.status === 'ready' ? accountSnapshot.account : undefined
   const hasRoster = Array.isArray(account?.accounts)
   const accounts = hasRoster ? account.accounts.filter(candidate => typeof candidate?.id === 'string' && candidate.id !== '') : []
-  const labels = accounts.map(candidate => candidate.label || t('connectorAccountUnknown'))
-  const counts = new Map()
-  for (const label of labels) counts.set(label, (counts.get(label) ?? 0) + 1)
-  const choices = accounts.map((candidate, index) => {
-    const label = labels[index]
-    const name = counts.get(label) > 1 ? t('connectorAccountOrdinal').replace('{number}', String(index + 1)).replace('{label}', () => label) : label
-    return { id: candidate.id, active: candidate.active === true, label: candidate.email ? `${name} · ${maskEmail(candidate.email)}` : name }
-  })
+  const labels = accountNames(accounts, t)
+  const choices = accounts.map((candidate, index) => ({
+    id: candidate.id, active: candidate.active === true, label: labels[index],
+  }))
   const activeAccount = choices.find(candidate => candidate.active)
   const fixedAccount = value === '' ? undefined : choices.find(candidate => candidate.id === value)
   const missing = value !== '' && !fixedAccount && (hasRoster || account?.authenticated === false)

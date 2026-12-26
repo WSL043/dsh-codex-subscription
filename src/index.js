@@ -90,6 +90,7 @@ import { createSubscriptionPreferencesTool } from './subscription-preferences-to
 import { createReasoningBridge } from './subscription-reasoning.js'
 import { createSubscriptionRpcHandler } from './subscription-rpc.js'
 import { inferenceAccounts } from './inference-account.js'
+import { createAccountAliases } from './account-aliases.js'
 import { registerSubscriptionTransport } from './subscription-transport.js'
 import { createUltraExecutionPreset } from './ultra-execution.js'
 import { createPersistentPreset } from './persistent-execution.js'
@@ -159,6 +160,8 @@ export function apply(ctx, config = {}) {
   const preferencesRoot = typeof profileDir === 'string' && isAbsolute(profileDir) ? profileDir
     : typeof settingsPath === 'string' && isAbsolute(settingsPath) ? dirname(settingsPath) : undefined
   const accountVault = new DshOAuthAccountVault(ctx.credentials, { key: ACCOUNT_VAULT_KEY, legacyRef: CREDENTIAL_REF, legacyRefs: [LEGACY_CREDENTIAL_REF] })
+  const accountAliases = createAccountAliases(preferencesRoot && join(preferencesRoot, 'state', 'codex-subscription', 'aliases'),
+    accountVault, () => ctx.settings.writable !== false)
   let onProxyChanged = () => {}
   const accountProxyStore = createAccountProxyStore({
     file: preferencesRoot
@@ -355,6 +358,7 @@ export function apply(ctx, config = {}) {
   }
   ctx.effect(() => () => clearBindings())
   const inference = inferenceAccounts({
+    aliases: accountAliases,
     directory: preferencesRoot && join(preferencesRoot, 'state', 'codex-subscription', 'inference-accounts'),
     live: liveSession, resolve: resolvePreferenceSession, vault: accountVault, writable: () => ctx.settings.writable !== false,
     onAttempt(id, pin) {
@@ -912,6 +916,7 @@ export function apply(ctx, config = {}) {
     },
     accountProxyStore,
     accountVault,
+    accountAliases,
     inferenceAccounts: inference,
     authHandler: createCodexRpcHandler(coordinator, { openExternal: openCodexAuthUrl }),
     usageReader,

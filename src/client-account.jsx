@@ -1,3 +1,4 @@
+import { accountNames } from './account-names.js'
 import { Hint } from './client-hint.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { Button, Input } from './client-primitives.jsx'
@@ -32,8 +33,10 @@ export function AccountCard({ rpc, t, account, setAccount, onSignedOut, active =
   const accountFlow = adding || renewId !== undefined
   const [removeId, setRemoveId] = useState()
   const [confirmSignOut, setConfirmSignOut] = useState(false)
-  const [emailVisible, setEmailVisible] = useState(false)
+  const [emailVisible, setEmailVisible] = useState(true)
   const accounts = account?.accounts ?? []
+  const [editing, setEditing] = useState()
+  const names = accountNames(accounts.map(({ id, alias, label }) => ({ id, alias, label })), t)
   const accountVisibilityKey = `${account?.authenticated === true ? 'signed-in' : 'signed-out'}:${accounts.map(candidate => `${candidate.id ?? ''}:${candidate.active === true}:${candidate.email ?? ''}`).join('|')}`
   const [emailVisibilityKey, setEmailVisibilityKey] = useState(accountVisibilityKey)
   const [busy, setBusy] = useState(false)
@@ -43,7 +46,7 @@ export function AccountCard({ rpc, t, account, setAccount, onSignedOut, active =
 
   useEffect(() => {
     if (emailVisibilityKey === accountVisibilityKey) return
-    setEmailVisible(false)
+    setEmailVisible(true)
     setEmailVisibilityKey(accountVisibilityKey)
   }, [accountVisibilityKey, emailVisibilityKey])
 
@@ -74,7 +77,7 @@ export function AccountCard({ rpc, t, account, setAccount, onSignedOut, active =
           onSignedOut()
           setAdding(false)
           setRenewId(undefined)
-          setEmailVisible(false)
+          setEmailVisible(true)
           setFlow(undefined)
           notifyQuickQuota()
         }
@@ -135,6 +138,17 @@ export function AccountCard({ rpc, t, account, setAccount, onSignedOut, active =
       setAccount(next); setRemoveId(undefined); onSignedOut(); notifyQuickQuota()
     }).catch(() => setError(t('failed'))).finally(() => setBusy(false))
   }
+  const saveAlias = async value => {
+    if (!editing || busy) return
+    setBusy(true); setError(undefined)
+    try {
+      const { id, alias } = await call('account/alias', { id: editing.id, expected: editing.expected, alias: value })
+      setAccount({ ...account, accounts: accounts.map(item => item.id === id ? { ...item, alias } : item) })
+      window.dispatchEvent(new Event('codex-subscription:alias'))
+      setEditing(undefined)
+    } catch { setError(t('aliasFailure')) }
+    finally { setBusy(false) }
+  }
   const signedIn = account?.authenticated === true
   const accountReady = account !== undefined
   const loginVisible = flow !== undefined && !['authenticated', 'failed', 'cancelled'].includes(flow.phase)
@@ -143,7 +157,7 @@ export function AccountCard({ rpc, t, account, setAccount, onSignedOut, active =
     setEmailVisibilityKey(accountVisibilityKey)
     setEmailVisible(value => emailVisibilityKey === accountVisibilityKey ? !value : true)
   }
-  const emailVisibleForAccount = emailVisible && emailVisibilityKey === accountVisibilityKey
+  const emailVisibleForAccount = emailVisibilityKey !== accountVisibilityKey || emailVisible
   const loginContent = <>
     {flow?.phase === 'waiting_device' ? <div className="codexSubscriptionFlow"><p>{t('deviceHint')}</p><code className="codexSubscriptionCode">{flow.deviceCode?.userCode}</code><a href={flow.deviceCode?.verificationUri} target="_blank" rel="noreferrer">{t('openLogin')}</a><p>{t('waiting')}</p><Button type="button" variant="outline" disabled={busy} onClick={cancel}>{t('cancel')}</Button></div> : null}
     {flow?.phase === 'waiting_input' ? <form className="codexSubscriptionFlow" onSubmit={submit}><p>{t('manualCode')}</p><Input className="codexSubscriptionInput" value={manualCode} onChange={event => setManualCode(event.currentTarget.value)} autoComplete="off" spellCheck={false} /><div className="codexSubscriptionActions"><Button type="submit" variant="primary" disabled={busy || manualCode.trim() === ''}>{t('submit')}</Button><Button type="button" variant="outline" disabled={busy} onClick={cancel}>{t('cancel')}</Button></div></form> : null}
@@ -168,16 +182,20 @@ export function AccountCard({ rpc, t, account, setAccount, onSignedOut, active =
         <span>{t('event_accountSwitch')} · {t(account.autoSwitch.cause === 'capacity' ? 'serviceBusy' : 'quotaExhausted')} · {new Date(account.autoSwitch.time).toLocaleTimeString()} · {t('scopeSessions')}</span>
         <span>#{accounts.findIndex(a=>a.id === account.autoSwitch.from)+1} → #{accounts.findIndex(a=>a.active)+1}</span>
       </div>}
-      {accounts.map(candidate => {
+      {accounts.map((candidate, index) => {
         const entry = quotas.entries[candidate.id]
         const disabled = busy || loginVisible
         return <div key={candidate.id}>
           <div className="codexSubscriptionAccount" data-active={candidate.active}>
             <div className="codexSubscriptionAccountMain">
-              <AccountEmail candidate={candidate} fallback={candidate.label} t={t} emailVisible={emailVisibleForAccount} onClick={toggleEmail} />
+              <strong style={{ overflowWrap: 'anywhere' }}>{names[index]}</strong>
+              {candidate.email && <AccountEmail candidate={candidate} t={t} emailVisible={emailVisibleForAccount} onClick={toggleEmail} />}
               <AccountQuota entry={entry} loading={quotas.busy} showQuota={accounts.length > 1} t={t} />
             </div>
             <div className="codexSubscriptionActions">
+              <Button type="button" variant="outline" disabled={disabled || candidate.aliasUnavailable} onClick={() => {
+                setError(undefined); setEditing({ id: candidate.id, expected: candidate.alias ?? '', value: candidate.alias ?? '' })
+              }}>{t('aliasEdit')}</Button>
               {entry?.error === SIGN_IN_RENEW ? <Button type="button" variant="outline" disabled={disabled} onClick={() => {
                 setAdding(false)
                 setRenewId(candidate.id)
@@ -188,6 +206,17 @@ export function AccountCard({ rpc, t, account, setAccount, onSignedOut, active =
               {removeId === candidate.id ? <Button type="button" variant="outline" disabled={busy} onClick={() => setRemoveId(undefined)}>{t('removeCancel')}</Button> : null}
             </div>
           </div>
+          {candidate.aliasUnavailable && <Hint>{t('aliasFailure')}</Hint>}
+          {editing?.id === candidate.id && <form className="codexSubscriptionFlow" onSubmit={event => { event.preventDefault(); void saveAlias(editing.value) }}>
+            <Hint>{t('aliasHint')}</Hint>
+            <Input aria-label={t('aliasEdit')} autoFocus autoComplete="off" maxLength={256} value={editing.value} disabled={disabled}
+              onChange={event => setEditing({ ...editing, value: event.currentTarget.value })} />
+            <div className="codexSubscriptionActions">
+              <Button type="submit" variant="primary" disabled={disabled}>{t('aliasSave')}</Button>
+              <Button type="button" variant="outline" disabled={disabled || !editing.expected} onClick={() => void saveAlias('')}>{t('aliasClear')}</Button>
+              <Button type="button" variant="outline" disabled={busy} onClick={() => setEditing(undefined)}>{t('cancel')}</Button>
+            </div>
+          </form>}
           {renewId === candidate.id ? loginContent : null}
         </div>
       })}

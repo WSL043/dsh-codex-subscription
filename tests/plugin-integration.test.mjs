@@ -1206,7 +1206,8 @@ test('a fixed attempt cannot rotate the vault even when global failover is enabl
   const signal = new AbortController().signal
   const saved = await host.request('account/routing', { sessionId: session.id, account: grant.payload.accounts[1].id }, signal)
   assert.equal(saved.ok, true)
-  assert.ok(saved.value.accounts.every(a => !('email' in a) && !('credential' in a)))
+  assert.equal(saved.value.accounts[1].email, 'account2@example.com')
+  assert.ok(saved.value.accounts.every(a => Object.keys(a).every(k => ['id','label','active','number','alias','email'].includes(k))))
   const event = { agent, turn: 1, step: 1, provider: 'openai-codex', signal }
   await host.listeners.find(l => l.event === 'agent/request').listener(event, async () => {})
   // Revoking the pin after selection must fail before dispatch, not use active A.

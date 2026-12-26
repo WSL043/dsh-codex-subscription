@@ -43,7 +43,7 @@ test('direct and prepared streams freeze the selected identity across five overl
   const streams = await Promise.all(['a','b','b','a','b'].map(async (account, index) => {
     const sessionId = session(`chat-${index}`).id
     const result = await accounts.menu({ sessionId, account })
-    assert.ok(!JSON.stringify(result).includes('private label'))
+    assert.ok(result.accounts.every(item => item.label === 'private label' && !('credential' in item)))
     const call = index % 2 ? await adapter.prepareCall() : adapter
     const stream = call.stream({ sessionId })
     assert.equal((await stream.next()).value, `token-${account}`)
