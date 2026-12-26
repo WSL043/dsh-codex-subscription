@@ -17,4 +17,4 @@
 
 [使用指南](https://github.com/WSL043/dsh-codex-subscription/blob/main/README.zh-CN.md) · [反馈问题](https://github.com/WSL043/dsh-codex-subscription/issues)
 
-[更新日志 · v3.6.4](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v364-zh)
+[更新日志 · v3.6.5](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v365-zh)

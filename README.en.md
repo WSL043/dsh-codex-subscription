@@ -25,12 +25,14 @@ Sign in with ChatGPT Plus / Pro to use GPT-6 and other Codex models, quota, web 
 > [!NOTE]
 > **Maintenance cadence**: The maintainer has largely moved away from GPT / Codex in daily use, so routine maintenance and new feature updates will be less frequent (critical compatibility and bug fixes will still be handled as needed). Pull requests are welcome.
 
-## What’s new · v3.6.4
+## What’s new · v3.6.5
 
-- Fixed a bug where triggering two or more Codex account retries within the same step emitted a new `policyKey` with an incremented attempt number, causing DSH v4 to fail reopening the conversation log (#313, #314; thanks to `@Drivpe` and `@Altairpaca`).
-- Account retries within one step now reuse a single `(retryId, policyKey)` chain and increment published attempt numbers only after appending cleanly, preventing sequence gaps on cancelled or rejected writes (prevents new corrupt logs; does not rewrite existing logs).
+- Pin an inference account in the composer’s model menu or follow the global selection. Set a separate default account for subtasks. (#319, #321)
+- Connectors can use a separate account and access policy. Subagents inherit the parent’s permission ceiling. Identity is checked again if accounts change during approval. (#324, #325)
+- Revoked credentials prompt a new sign-in and are skipped during bulk quota refresh. Account switches report credential lock timeouts. The subscription settings page is restored on DSH 0.3.0-rc.4. (#315, #316, #317)
+- Persistent mode sends a short reminder when only the clock changes. Input prediction ignores toolbar changes and batches editor updates once per frame. (#318, #320, #322)
 
-[Changelog](CHANGELOG.md#v364-en) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.4)
+[Changelog](CHANGELOG.md#v365-en) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.5)
 
 <a id="highlights"></a>
 
@@ -75,7 +77,7 @@ See the [official DSH run guide](https://github.com/deepseek-ai/deepseek-harness
 2. Paste this package name, with its version, into the **Package name or address** field:
 
    ```text
-   dsh-codex-subscription@3.6.4
+   dsh-codex-subscription@3.6.5
    ```
 
 3. Click **Install** and wait for completion. Follow the page instructions; save your work before restarting if requested.
@@ -92,7 +94,7 @@ Why the version is included: DSH's plugin page only installs versions that are a
 <summary>Terminal installation (with an existing dsh command)</summary>
 
 ```sh
-dsh plugin --profile web add dsh-codex-subscription@3.6.4
+dsh plugin --profile web add dsh-codex-subscription@3.6.5
 ```
 
 Follow the restart instructions, then sign in under **Settings → Codex**. Both the Plugins page and the terminal use DSH's installation management.
@@ -105,7 +107,7 @@ Follow the restart instructions, then sign in under **Settings → Codex**. Both
 After signing in and selecting a Codex model in Web, install the same plugin in the Headless profile:
 
 ```sh
-dsh plugin --profile headless add dsh-codex-subscription@3.6.4
+dsh plugin --profile headless add dsh-codex-subscription@3.6.5
 dsh --profile headless "Reply with only the word: ok"
 ```
 
@@ -364,7 +366,7 @@ Find this plugin on the DSH **Plugins** page and use its update or uninstall act
 <summary>Terminal commands</summary>
 
 ```sh
-dsh plugin --profile web update dsh-codex-subscription@3.6.4
+dsh plugin --profile web update dsh-codex-subscription@3.6.5
 ```
 
 Run only when you want to uninstall:

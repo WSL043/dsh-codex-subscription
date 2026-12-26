@@ -17,4 +17,4 @@ Connectez-vous à ChatGPT dans **Démarrage**, puis choisissez un modèle Codex 
 
 [Guide d’utilisation](https://github.com/WSL043/dsh-codex-subscription/blob/main/README.fr.md) · [Signaler un problème](https://github.com/WSL043/dsh-codex-subscription/issues)
 
-[Journal des modifications · v3.6.4](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v364-fr)
+[Journal des modifications · v3.6.5](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v365-fr)

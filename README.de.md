@@ -25,12 +25,14 @@ Melde dich mit ChatGPT Plus / Pro an, um GPT-6 und andere Codex-Modelle, Konting
 > [!NOTE]
 > **Wartungsfrequenz**: Da der Maintainer GPT / Codex im Alltag kaum noch nutzt, werden reguläre Updates und neue Funktionen seltener erscheinen (wichtige Kompatibilitäts- und Fehlerbehebungen erfolgen weiterhin nach Bedarf). Pull Requests sind willkommen.
 
-## Neu in dieser Version · v3.6.4
+## Neu in dieser Version · v3.6.5
 
-- Behebt einen Fehler, bei dem zwei oder mehr Codex-Kontowechsel im selben Schritt einen neuen `policyKey` mit erhöhtem Zähler schrieben und das erneute Laden des DSH-v4-Verlaufs verhinderten (#313, #314; Dank an `@Drivpe` und `@Altairpaca`).
-- Wiederholungen innerhalb eines Schritts teilen nun eine gemeinsame `(retryId, policyKey)`-Kette und erhöhen den Zähler erst nach erfolgreichem Schreiben (verhindert neue fehlerhafte Einträge, ändert bestehende Protokolle nicht).
+- Im Modellmenü des Eingabefelds können Sie ein Inferenzkonto festlegen oder der globalen Auswahl folgen. Für Teilaufgaben lässt sich ein eigenes Standardkonto wählen. (#319, #321)
+- Für Connectors können Sie Konto und Zugriffsrechte separat festlegen. Unteragenten erhalten höchstens die Rechte des übergeordneten Agenten. Bei einem Kontowechsel während der Freigabe wird die Identität erneut geprüft. (#324, #325)
+- Widerrufene Zugangsdaten erfordern eine erneute Anmeldung und werden bei der gemeinsamen Kontingentabfrage übersprungen. Zeitüberschreitungen bei der Zugangsdaten-Sperre werden angezeigt. Die Abo-Einstellungen sind unter DSH 0.3.0-rc.4 wieder sichtbar. (#315, #316, #317)
+- Ändert sich nur die Uhrzeit, sendet der Persistent-Modus einen kurzen Hinweis. Die Eingabevorhersage ignoriert Änderungen an der Symbolleiste und bündelt Editoränderungen pro Bild. (#318, #320, #322)
 
-[Änderungsprotokoll](CHANGELOG.md#v364-de) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.4)
+[Änderungsprotokoll](CHANGELOG.md#v365-de) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.5)
 
 <a id="highlights"></a>
 
@@ -75,7 +77,7 @@ Die Node.js-Anforderungen für CLI und Web findest du in der [offiziellen DSH-An
 2. Füge diesen Paketnamen einschließlich Version in das Feld **Paketname oder Adresse** ein:
 
    ```text
-   dsh-codex-subscription@3.6.4
+   dsh-codex-subscription@3.6.5
    ```
 
 3. Klicke auf **Installieren** und warte, bis der Vorgang abgeschlossen ist. Folge den Anweisungen auf der Seite; speichere deine Arbeit, bevor du neu startest, falls du dazu aufgefordert wirst.
@@ -92,7 +94,7 @@ Warum die Version angegeben ist: Auf der Plugin-Seite von DSH werden nur Version
 <summary>Installation über das Terminal (mit einem vorhandenen dsh-Befehl)</summary>
 
 ```sh
-dsh plugin --profile web add dsh-codex-subscription@3.6.4
+dsh plugin --profile web add dsh-codex-subscription@3.6.5
 ```
 
 Folge den Anweisungen zum Neustart und melde dich anschließend unter **Einstellungen → Codex** an. Sowohl die Plugins-Seite als auch das Terminal verwenden die Installationsverwaltung von DSH.
@@ -105,7 +107,7 @@ Folge den Anweisungen zum Neustart und melde dich anschließend unter **Einstell
 Melde dich an und wähle in Web ein Codex-Modell aus. Installiere anschließend dasselbe Plugin im Headless-Profil:
 
 ```sh
-dsh plugin --profile headless add dsh-codex-subscription@3.6.4
+dsh plugin --profile headless add dsh-codex-subscription@3.6.5
 dsh --profile headless "Reply with only the word: ok"
 ```
 
@@ -356,7 +358,7 @@ Suche dieses Plugin auf der DSH-Seite **Plugins** und verwende dort die Aktion z
 <summary>Terminalbefehle</summary>
 
 ```sh
-dsh plugin --profile web update dsh-codex-subscription@3.6.4
+dsh plugin --profile web update dsh-codex-subscription@3.6.5
 ```
 
 Nur ausführen, wenn du deinstallieren möchtest:

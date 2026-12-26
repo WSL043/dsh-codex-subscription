@@ -1,6 +1,98 @@
 # Changelog
 
-[中文](#v364-zh) · [English](#v364-en) · [日本語](#v364-ja) · [Español](#v364-es) · [Français](#v364-fr) · [Deutsch](#v364-de) · [Русский](#v364-ru) · [Português](#v364-pt)
+[中文](#v365-zh) · [English](#v365-en) · [日本語](#v365-ja) · [Español](#v365-es) · [Français](#v365-fr) · [Deutsch](#v365-de) · [Русский](#v365-ru) · [Português](#v365-pt)
+
+## [v3.6.5](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.5)
+
+[Compare with v3.6.4](https://github.com/WSL043/dsh-codex-subscription/compare/v3.6.4...v3.6.5) · [Earlier releases](https://github.com/WSL043/dsh-codex-subscription/releases)
+
+<a id="v365-zh"></a>
+
+### 中文
+
+#### 会话账号与连接器权限
+
+- 在输入框的模型菜单中为当前会话固定推理账号，或跟随全局选择。可单独设置子任务的默认账号。 (#319, #321)
+- 连接器可使用独立账号和访问权限。子代理不能超出上级授权，审批期间切换账号后会重新核对身份。 (#324, #325)
+- 已撤销的凭据会提示重新登录，批量刷新额度时会跳过该账号。切号遇到凭据锁超时会显示原因，并修复了 DSH 0.3.0-rc.4 中订阅设置页缺失的问题。 (#315, #316, #317)
+- Persistent 模式仅在时间变化时发送简短提醒。输入预测会忽略工具栏变化，并在每帧合并编辑器更新。 (#318, #320, #322)
+
+<a id="v365-en"></a>
+
+### English
+
+#### Conversation accounts and connector permissions
+
+- Pin an inference account in the composer’s model menu or follow the global selection. Set a separate default account for subtasks. (#319, #321)
+- Connectors can use a separate account and access policy. Subagents inherit the parent’s permission ceiling. Identity is checked again if accounts change during approval. (#324, #325)
+- Revoked credentials prompt a new sign-in and are skipped during bulk quota refresh. Account switches report credential lock timeouts. The subscription settings page is restored on DSH 0.3.0-rc.4. (#315, #316, #317)
+- Persistent mode sends a short reminder when only the clock changes. Input prediction ignores toolbar changes and batches editor updates once per frame. (#318, #320, #322)
+
+<a id="v365-ja"></a>
+
+### 日本語
+
+#### 会話ごとのアカウントとコネクタ権限
+
+- 入力欄のモデルメニューで推論用アカウントを会話ごとに固定するか、全体の設定に従うかを選べます。サブタスクの既定のアカウントも指定できます。 (#319, #321)
+- コネクタ用のアカウントと権限を個別に設定できます。サブエージェントの権限は親の範囲内に制限され、承認中にアカウントが変わると実行前に再確認します。 (#324, #325)
+- 認証情報が失効した場合は再ログインを案内し、利用枠の一括更新から除外します。切り替え時のロック待ちタイムアウトを表示し、DSH 0.3.0-rc.4 で購読設定が消える問題を修正しました。 (#315, #316, #317)
+- Persistent モードでは時刻だけが変わった場合に短い通知を送ります。入力予測はツールバーの変更を無視し、エディタの更新をフレーム単位でまとめます。 (#318, #320, #322)
+
+<a id="v365-es"></a>
+
+### Español
+
+#### Cuentas por conversación y permisos de conectores
+
+- Fija una cuenta de inferencia en el menú de modelos del editor o usa la selección global. Puedes elegir otra cuenta predeterminada para las subtareas. (#319, #321)
+- Los conectores admiten una cuenta y permisos propios. Los subagentes quedan limitados por los permisos del agente principal. Si la cuenta cambia durante la aprobación, se vuelve a comprobar la identidad. (#324, #325)
+- Las credenciales revocadas requieren iniciar sesión de nuevo y se omiten al actualizar las cuotas en bloque. Se avisa si expira la espera del bloqueo de credenciales al cambiar de cuenta. Se recupera el panel de suscripción en DSH 0.3.0-rc.4. (#315, #316, #317)
+- El modo Persistent envía un aviso breve si solo cambia la hora. La predicción ignora los cambios en la barra de herramientas y agrupa las actualizaciones del editor por fotograma. (#318, #320, #322)
+
+<a id="v365-fr"></a>
+
+### Français
+
+#### Comptes par conversation et droits des connecteurs
+
+- Dans le menu des modèles de la zone de saisie, fixez le compte d’inférence ou suivez le choix global. Vous pouvez définir un autre compte par défaut pour les sous-tâches. (#319, #321)
+- Les connecteurs peuvent avoir leur propre compte et leurs propres droits. Les droits des sous-agents restent limités à ceux du parent. Un changement de compte pendant l’approbation déclenche une nouvelle vérification de l’identité. (#324, #325)
+- Les comptes dont les identifiants sont révoqués invitent à se reconnecter et sont ignorés lors de l’actualisation groupée des quotas. Un délai d’attente dépassé sur le verrou des identifiants est signalé. Le panneau d’abonnement est rétabli sous DSH 0.3.0-rc.4. (#315, #316, #317)
+- Le mode Persistent envoie un bref rappel si seule l’heure change. La prédiction de saisie ignore les changements de la barre d’outils et regroupe les mises à jour de l’éditeur par image. (#318, #320, #322)
+
+<a id="v365-de"></a>
+
+### Deutsch
+
+#### Konten pro Unterhaltung und Connector-Berechtigungen
+
+- Im Modellmenü des Eingabefelds können Sie ein Inferenzkonto festlegen oder der globalen Auswahl folgen. Für Teilaufgaben lässt sich ein eigenes Standardkonto wählen. (#319, #321)
+- Für Connectors können Sie Konto und Zugriffsrechte separat festlegen. Unteragenten erhalten höchstens die Rechte des übergeordneten Agenten. Bei einem Kontowechsel während der Freigabe wird die Identität erneut geprüft. (#324, #325)
+- Widerrufene Zugangsdaten erfordern eine erneute Anmeldung und werden bei der gemeinsamen Kontingentabfrage übersprungen. Zeitüberschreitungen bei der Zugangsdaten-Sperre werden angezeigt. Die Abo-Einstellungen sind unter DSH 0.3.0-rc.4 wieder sichtbar. (#315, #316, #317)
+- Ändert sich nur die Uhrzeit, sendet der Persistent-Modus einen kurzen Hinweis. Die Eingabevorhersage ignoriert Änderungen an der Symbolleiste und bündelt Editoränderungen pro Bild. (#318, #320, #322)
+
+<a id="v365-ru"></a>
+
+### Русский
+
+#### Аккаунты для отдельных диалогов и права коннекторов
+
+- В меню моделей поля ввода можно закрепить аккаунт для диалога или использовать общий выбор. Для подзадач доступен отдельный аккаунт по умолчанию. (#319, #321)
+- Для коннекторов можно отдельно выбрать аккаунт и права доступа. Права субагента ограничены правами родительского агента. При смене аккаунта во время согласования система повторно проверяет его перед выполнением. (#324, #325)
+- При отзыве учётных данных появится предложение войти снова. При общей проверке квот такой аккаунт пропускается. При переключении отображается ошибка ожидания блокировки. В DSH 0.3.0-rc.4 восстановлена панель подписки. (#315, #316, #317)
+- Если изменилось только время, режим Persistent отправляет краткое напоминание. Подсказки ввода игнорируют изменения панели инструментов и объединяют обновления редактора в пределах одного кадра. (#318, #320, #322)
+
+<a id="v365-pt"></a>
+
+### Português
+
+#### Contas por conversa e permissões dos conectores
+
+- Fixe uma conta de inferência no menu de modelos do campo de entrada ou siga a seleção global. Defina uma conta padrão separada para subtarefas. (#319, #321)
+- Os conectores podem usar uma conta e permissões próprias. Os subagentes ficam limitados às permissões do agente principal. Se a conta mudar durante a aprovação, a identidade será verificada novamente. (#324, #325)
+- Contas com credenciais revogadas solicitam um novo login e são ignoradas na atualização conjunta das cotas. A troca de conta avisa quando a espera pelo bloqueio das credenciais expira. O painel de assinatura foi restaurado no DSH 0.3.0-rc.4. (#315, #316, #317)
+- O modo Persistent envia um lembrete curto quando apenas a hora muda. A previsão de entrada ignora alterações na barra de ferramentas e agrupa atualizações do editor por quadro. (#318, #320, #322)
 
 ## [v3.6.4](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.4)
 

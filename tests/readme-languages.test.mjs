@@ -71,8 +71,7 @@ test('each README links to a complete localized changelog entry', () => {
     assert.ok(changelog.includes(anchor), name)
     const section = changelog.split(anchor)[1].split('<a id=')[0]
     assert.ok((section.match(/^#### /gmu)?.length ?? 0) >= 1, name)
-    assert.match(section, /#313/u, name)
-    assert.match(section, /#314/u, name)
+    for (const id of [315, 316, 317, 318, 319, 320, 321, 322, 324, 325]) assert.ok(section.includes("#" + id), name)
   }
 })
 
