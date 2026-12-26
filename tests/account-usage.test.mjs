@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
+import { SIGN_IN_RENEW } from '../src/http-failure.js'
 import { DshOAuthAccountVault } from '../src/account-vault.js'
 import { accountCredentialStore, createAccountUsageReader } from '../src/account-usage.js'
 
@@ -34,6 +35,24 @@ async function twoAccounts() {
 const usageBody = used => JSON.stringify({
   plan_type: 'pro',
   rate_limit: { primary_window: { used_percent: used, limit_window_seconds: 18_000, reset_at: 1_900_000_000 }, secondary_window: { used_percent: 10, limit_window_seconds: 604_800, reset_at: 1_900_100_000 } },
+})
+
+test('bulk quota refresh skips revoked credentials until the account signs in again', async () => {
+  const { vault, first, second } = await twoAccounts()
+  vault.noteRevoked('access-two')
+  const calls = []
+  const reader = createAccountUsageReader({
+    vault,
+    createModels: store => ({ getAuth: async () => ({ apiKey: (await store.read('openai-codex')).access }) }),
+    runForAccount: (id, run) => { calls.push(id); return run() },
+    fetch: async () => new Response(usageBody(20)),
+  })
+  const entries = await reader.readAll({ force: true })
+  assert.deepEqual(calls, [first.id])
+  assert.deepEqual(entries.find(entry => entry.id === second.id), { id: second.id, error: SIGN_IN_RENEW })
+  await vault.modifyAccount(second.id, async current => ({ ...current, access: 'replacement' }))
+  await reader.readAll({ force: true })
+  assert.ok(calls.includes(second.id))
 })
 
 test('the vault reads and updates one account without changing the active one', async () => {

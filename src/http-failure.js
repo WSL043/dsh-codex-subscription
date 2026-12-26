@@ -32,7 +32,7 @@ export function restrictionMessage(value) {
   return undefined
 }
 
-async function responseRestrictionMessage(response) {
+async function readFailureBody(response) {
   if (typeof response?.clone !== 'function') return undefined
   if (!/json|text\/plain/iu.test(response.headers?.get?.('content-type') ?? '')) return undefined
   let reader
@@ -43,13 +43,25 @@ async function responseRestrictionMessage(response) {
     let text = '', size = 0
     while (true) {
       const { done, value } = await reader.read()
-      if (done) return restrictionMessage(text + decoder.decode())
+      if (done) return text + decoder.decode()
       size += value.byteLength
       if (size > 8192) return undefined
       text += decoder.decode(value, { stream: true })
     }
   } catch { return undefined }
   finally { void reader?.cancel().catch(() => {}) }
+}
+// Remember only a fixed classification. A generic 401 is not evidence of revocation.
+const revoked = new WeakMap()
+export function tokenRevoked(response) {
+  if (response?.status !== 401) return false
+  if (!revoked.has(response)) revoked.set(response, readFailureBody(response).then(text => {
+    try {
+      const body = JSON.parse(text)
+      return (body?.error?.code ?? body?.code) === 'token_revoked' && !restrictionMessage(text)
+    } catch { return false }
+  }))
+  return revoked.get(response)
 }
 export const REQUEST_BLOCKED = 'ChatGPT blocked this request before it reached your account (HTTP 403); your sign-in is fine, try again later or check your network, proxy or VPN'
 
@@ -74,7 +86,7 @@ export async function isBlockedByNetwork(response) {
 /** Known restrictions take precedence over status-based authentication advice. */
 export async function authFailureMessage(response) {
   if (!response || response.ok || response.status < 400) return undefined
-  const restriction = await responseRestrictionMessage(response)
+  const restriction = restrictionMessage(await readFailureBody(response))
   if (restriction !== undefined) return restriction
   if (response.status !== 401 && response.status !== 403) return undefined
   const blocked = response.status === 403 && await isBlockedByNetwork(response)
@@ -86,7 +98,7 @@ export async function authFailureMessage(response) {
 async function noteAuthFailure(response, blocked) {
   if (typeof logAuthFailure !== 'function') return
   try {
-    const text = blocked || typeof response.clone !== 'function' ? '' : (await response.clone().text()).slice(0, 400)
-    logAuthFailure?.(blocked ? 'HTTP 403 from the network layer in front of ChatGPT' : `ChatGPT answered HTTP ${response.status}`, text === '' ? undefined : text)
+    const reason = await tokenRevoked(response) ? 'token_revoked' : undefined
+    logAuthFailure?.(blocked ? 'HTTP 403 from the network layer in front of ChatGPT' : `ChatGPT answered HTTP ${response.status}`, reason)
   } catch { /* the log is best effort */ }
 }

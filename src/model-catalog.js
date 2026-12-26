@@ -4,7 +4,7 @@ import { loadModelCatalogCache, saveModelCatalogCache } from './model-catalog-ca
 import { CODEX_CLIENT_VERSION, USER_AGENT } from './version.js'
 import { ultraCatalogPreset } from './ultra-effort.js'
 import { effectiveContextPercent } from './context-budget.js'
-import { authFailureMessage, isRestrictionFailureMessage } from './http-failure.js'
+import { authFailureMessage, isRestrictionFailureMessage, tokenRevoked } from './http-failure.js'
 
 export const CODEX_MODELS_URL = `https://chatgpt.com/backend-api/codex/models?client_version=${encodeURIComponent(CODEX_CLIENT_VERSION)}`
 
@@ -392,7 +392,11 @@ export function createOfficialModelCatalog(options = {}) {
         headers: { authorization: `Bearer ${credentials.access}`, 'chatgpt-account-id': id, ...fedrampHeaders(credentials.access), accept: 'application/json', originator: nativeVersion === undefined ? 'pi' : 'codex_cli_rs', 'user-agent': USER_AGENT, ...(etag === undefined ? {} : { 'if-none-match': etag }) },
       })
       if (!current(flight) || accountId !== id) return false
-      if (response.status !== 304 && !response.ok) throw new Error(await authFailureMessage(response) ?? `Codex model catalog failed (HTTP ${response.status})`)
+      if (response.status !== 304 && !response.ok) {
+        const error = new Error(await authFailureMessage(response) ?? `Codex model catalog failed (HTTP ${response.status})`)
+        if (await tokenRevoked(response)) error.code = 'token-revoked'
+        throw error
+      }
       const raw = response.status === 304 ? rawCatalog : await response.json()
       if (!current(flight) || accountId !== id) return false
       if (raw === undefined) throw new Error('Codex returned HTTP 304 without a cached model catalog')
@@ -430,7 +434,7 @@ export function createOfficialModelCatalog(options = {}) {
     }, error => {
       if (flight.generation === generation) {
         refreshStatus = signal?.aborted ? 'idle' : 'failed'
-        if (!signal?.aborted && !isRestrictionFailureMessage(error?.message)) scheduleRetry(flight.generation)
+        if (!signal?.aborted && error?.code !== 'token-revoked' && !isRestrictionFailureMessage(error?.message)) scheduleRetry(flight.generation)
       }
       throw error
     }).finally(() => { if (refreshing === flight) refreshing = undefined })

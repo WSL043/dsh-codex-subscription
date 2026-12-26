@@ -287,8 +287,9 @@ export function createAccountFailover({
       && !abandoned.has(candidate.id))
     if (target === undefined) return undefined
     if (signal?.aborted || !enabled()) return undefined
-    try { if (await switchAccount(target.id, { expectedActiveId: failingId, signal }) === false) return undefined } catch {
-      try { log.warn?.('account-failover', 'could not switch the Codex account') } catch {}
+    try { if (await switchAccount(target.id, { expectedActiveId: failingId, signal }) === false) return undefined } catch (error) {
+      const reason = error?.code === 'FILE_LOCK_TIMEOUT' ? ' (credential-lock-timeout)' : ''
+      try { log.warn?.('account-failover', `could not switch the Codex account${reason}`) } catch {}
       return undefined
     }
     try { onSwitched(failingId, target.id, classifyFailoverFailure(failure)) } catch {}

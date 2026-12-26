@@ -216,6 +216,29 @@ test('catalog commit and account clearing notify host observers, failed and unch
   assert.equal(notices, 2)
 })
 
+test('catalog keeps the last good models on 401 and stops scheduled retries only for confirmed revocation (#315)', async () => {
+  for (const code of ['unauthorized','token_revoked']) {
+    let calls = 0, scheduled = 0
+    const catalog = createOfficialModelCatalog({
+      baseModels: () => base,
+      getAuth: async () => ({ auth: { apiKey: 'test' } }),
+      readCredential: async () => ({ type: 'oauth', access: 'test', accountId: 'test' }),
+      fetch: async () => ++calls === 1 ? Response.json({ models: [remote()] }) : Response.json({error:{code}}, {status:401}),
+      retryDelaysMs:[5000], setTimeout(fn,ms) {
+        if (ms === 5000) scheduled++
+        return {unref(){}}
+      }, clearTimeout() {},
+    })
+    await catalog.refresh()
+    const initial = catalog.getModels()
+    assert.ok(initial.length)
+    await assert.rejects(catalog.refresh(), /renewed/)
+    assert.deepEqual(catalog.getModels(), initial)
+    assert.equal(scheduled, code === 'token_revoked' ? 0 : 1)
+    catalog.clear()
+  }
+})
+
 test('unsupported catalog capabilities are diagnostic-only and follow catalog lifetime', async () => {
   let unchanged = false
   const catalog = createOfficialModelCatalog({

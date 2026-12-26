@@ -1,4 +1,5 @@
 import { createDiagnosticEvents } from './diagnostic-events.js'
+import { tokenRevoked } from './http-failure.js'
 import { createModelAttempt } from './model-attempt.js'
 import { diagnosticLog } from './diagnostic-log.js'
 import { createModelSseProxyPool } from './model-sse-proxy-pool.js'
@@ -335,6 +336,11 @@ async function fetchInCodexScope(scope, fetchBeforeScope, input, init) {
     throw error
   }
   if (hostModelFetch || dedicatedProxy) scopedOptions.onModelHttpStatus?.(response.status)
+  if (response.status === 401 && target.origin === `https://${CODEX_SUBSCRIPTION_HOST}` && scopedOptions.onTokenRevoked) {
+    const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined))
+    const token = /^Bearer\s+(\S+)$/iu.exec(headers.get('authorization') ?? '')?.[1]
+    if (token && await tokenRevoked(response)) scopedOptions.onTokenRevoked(token)
+  }
   return scopedOptions.transformResponse?.(response, target) ?? response
 }
 

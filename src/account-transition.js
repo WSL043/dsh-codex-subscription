@@ -43,7 +43,7 @@ export async function applyAccountTransition({
   refreshCatalog = true,
 } = {}) {
   const tasks = [
-    () => closeConnections?.(),
+    () => closeConnections?.(endpoint),
     () => usageReader?.clearCache?.(),
     () => planHistoryReader?.clear?.(),
     () => usageProfileReader?.clear?.(),

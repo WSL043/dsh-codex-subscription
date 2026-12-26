@@ -66,8 +66,10 @@ try {
   assert.equal(await run(() => window.viewerOpened), 1, 'failed-upload thumbnail must NOT open image viewer')
   assert.equal(await run(() => window.retryClicked), 1, 'failed-upload thumbnail must reach native retry handler')
   await run(() => prefs.set({ draftAttachmentCount: 1 }))
-  assert.deepEqual(await run(()=>[...document.querySelector('#menu').children].map(n=>n.getAttribute('role'))),['menuitem','menuitem'])
-  assert.deepEqual(await run(()=>calls),['activity/status'])
+  assert.deepEqual(await run(()=>[...document.querySelector('#menu').children].map(n=>n.getAttribute('role'))),['menuitem','menuitem','menuitem'])
+  assert.equal(await run(()=>document.querySelector('[data-codex-model-option="inferenceAccount"] .codexModelSelectCellValue').textContent),'Work')
+  const initialCalls = ['account/routing','activity/status']
+  assert.deepEqual(await run(()=>calls),initialCalls)
   await run(()=>document.querySelector('.codexSubscriptionContextTrigger').click())
   assert.equal(await run(()=>document.querySelectorAll('select,input[type=checkbox],.codexSessionSummary,.codexActivityButton').length),0)
   assert.equal(await run(()=>document.querySelectorAll('.codexSubscriptionPickerModel').length),3)
@@ -86,7 +88,7 @@ try {
   await run(()=>document.querySelector('.codexModelTools button').click())
   assert.deepEqual(await run(()=>prefs.getSnapshot().disabledModels),[])
   await run(()=>document.querySelector('.codexSkydiveCheck button').click())
-  assert.deepEqual(await run(()=>calls),['activity/status','skydive/check'])
+  assert.deepEqual(await run(()=>calls),[...initialCalls,'skydive/check'])
   assert.match(await run(()=>document.querySelector('.codexSkydiveCheck').innerText),/空の入力欄/)
   await run(()=>document.querySelectorAll('.codexSkydiveGuide input')[1].click())
   assert.match(await run(()=>document.querySelector('.codexSkydiveSteps').innerText),/12/)
@@ -103,9 +105,9 @@ try {
     assert.equal(await run(()=>document.documentElement.scrollWidth<=innerWidth),true,locale)
     assert.doesNotMatch(await run(()=>document.body.innerText),/skydiveHow_|skydiveResult_|undefined|NaN/)
   }
-  assert.deepEqual(await run(()=>calls),['activity/status','skydive/check'])
+  assert.deepEqual(await run(()=>calls),[...initialCalls,'skydive/check'])
   assert.deepEqual(page.problems,[])
-  console.log('PASS: two native rows, idle session, visibility filters, local check, permission guide, 8 locales at 340px')
+  console.log('PASS: speed, verbosity and inference account, idle session, visibility filters, local check, permission guide, 8 locales at 340px')
 } finally {
   await page?.close()
   server.close()

@@ -19,6 +19,41 @@ export function predictionAnchor(editor) {
   return anchor && scroll.contains(anchor) ? anchor : null
 }
 
+// Bind immediately on mount. Only editor changes need another card-wide lookup.
+export function observePredictionEditor(card, onChange) {
+  const selector = '[data-composer-input][contenteditable="true"]'
+  let editor, frame, disposed = false
+  function resolve() {
+    frame = undefined
+    if (disposed) return
+    editor = card.querySelector(selector)
+    onChange(editor, editor && predictionAnchor(editor))
+  }
+  function relevant(record) {
+    if (record.type === 'attributes') {
+      if (record.attributeName === 'data-input-scroll') return !!editor && record.target.contains(editor)
+      return record.target === editor || record.target.matches(selector)
+    }
+    // The same editor can be moved to a new anchor within a single batch.
+    for (const node of record.addedNodes) {
+      if (node.nodeType === 1 && (node.matches(selector) || (node.childElementCount && node.querySelector(selector)))) return true
+    }
+    return false
+  }
+  const observer = new MutationObserver(records => {
+    if (disposed || frame !== undefined) return
+    if ((editor && !card.contains(editor)) || records.some(relevant)) frame = requestAnimationFrame(resolve)
+  })
+  observer.observe(card, { childList: true, subtree: true, attributes: true,
+    attributeFilter: ['contenteditable', 'data-composer-input', 'data-input-scroll'] })
+  resolve()
+  return () => {
+    disposed = true
+    observer.disconnect()
+    if (frame !== undefined) cancelAnimationFrame(frame)
+  }
+}
+
 function ownStyle(element, property) {
   const read = () => ({ value: element.style.getPropertyValue(property), priority: element.style.getPropertyPriority(property) })
   let previous = read()

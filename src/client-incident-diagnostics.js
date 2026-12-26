@@ -1,6 +1,6 @@
 import { RPC_ENDPOINTS } from './rpc-contract.js'
 
-const knownCodes = new Set(['unavailable', 'invalid-input', 'not-found', 'internal', 'operation-error', 'timeout'])
+const knownCodes = new Set(['unavailable', 'invalid-input', 'not-found', 'internal', 'operation-error', 'timeout', 'credential-lock-timeout'])
 const packageName = /^(?:@[a-z0-9_.-]+\/)?[a-z0-9][a-z0-9_.-]{0,99}$/u
 const slotName = /^[a-z0-9][a-z0-9_.-]{0,99}$/u
 

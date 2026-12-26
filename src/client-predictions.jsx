@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { composerPredictionAccountKey, composerPredictionContext, createComposerPredictionController } from './composer-prediction-controller.js'
-import { attachPredictionLayout, predictionAnchor } from './composer-prediction-layout.js'
+import { attachPredictionLayout, observePredictionEditor } from './composer-prediction-layout.js'
 
 export const PREDICTION_CSS = `
 .codex-composer-prediction{position:absolute;z-index:1;display:block;box-sizing:border-box;border-style:solid;border-color:transparent;pointer-events:none;user-select:none;color:color-mix(in srgb,var(--codex-prediction-ink,#888) 55%,transparent);visibility:hidden;min-width:0}
@@ -53,7 +53,8 @@ function ActiveComposerPrediction({ sessionId, rpc, t, directory, accountStatus,
   const accept = () => {
     const prediction = layer.current
     const activeEditor = dom.current?.editor
-    if (!prediction?.isConnected || !activeEditor || activeEditor.offsetParent !== prediction.parentElement
+    if (!prediction?.isConnected || !activeEditor?.matches('[data-composer-input][contenteditable="true"]')
+      || !dom.current.card.contains(activeEditor) || activeEditor.offsetParent !== prediction.parentElement
       || !prediction.getClientRects().length || getComputedStyle(prediction).visibility !== 'visible') return false
     return controller.accept(inputActions, environment())
   }
@@ -61,15 +62,9 @@ function ActiveComposerPrediction({ sessionId, rpc, t, directory, accountStatus,
   useLayoutEffect(() => {
     const card = marker.current?.closest('[data-composer-card]')
     if (!card) return
-    const resolve = () => {
-      const editor = card.querySelector('[data-composer-input][contenteditable="true"]')
-      const anchor = editor && predictionAnchor(editor)
+    return observePredictionEditor(card, (editor, anchor) => {
       setTarget(previous => previous?.editor === editor && previous?.anchor === anchor ? previous : anchor ? { card, editor, anchor } : null)
-    }
-    const observer = new MutationObserver(resolve)
-    observer.observe(card, { childList: true, subtree: true, attributes: true, attributeFilter: ['contenteditable'] })
-    resolve()
-    return () => observer.disconnect()
+    })
   }, [sessionId])
   useLayoutEffect(() => {
     if (!snapshot.prediction || !focused || !accountKey || !target?.anchor || !layer.current) return

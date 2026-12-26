@@ -12,7 +12,7 @@ const actions = Object.freeze({
 })
 import { diagnosticLog } from './diagnostic-log.js'
 const QUIET = new Set(['usage', 'storage/status', 'preferences/models', 'predictions/generate'])
-const RPC_FAILURES = new Set(['internal', 'invalid-input', 'not-found', 'operation-error', 'unavailable', 'voice-native-unavailable'])
+const RPC_FAILURES = new Set(['internal', 'invalid-input', 'not-found', 'operation-error', 'unavailable', 'voice-native-unavailable', 'credential-lock-timeout', 'token-revoked'])
 export function safeOperations(raw) {
   if (!Array.isArray(raw?.events)) return undefined
   return { scope: 'plugin-process', capacity: 32,
@@ -32,7 +32,7 @@ export function createDiagnosticOperations({ now = Date.now } = {}) {
     if (!Object.hasOwn(actions, action) || !['completed', 'failed', 'cancelled'].includes(status) || !['rpc', 'tool'].includes(source)) return
     events.push({ sequence: ++sequence, capability: actions[action], action, source, status, observedAt: now(),
       ...(status === 'failed' && RPC_FAILURES.has(code) ? { code } : {}) })
-    if (status === 'failed') diagnosticLog.error(actions[action], `${action} failed`)
+    if (status === 'failed') diagnosticLog.error(actions[action], `${action} failed${RPC_FAILURES.has(code) ? ' (' + code + ')' : ''}`)
     else if (status === 'completed' && !QUIET.has(action)) diagnosticLog.info(actions[action], `${action} completed`)
     else if (status === 'cancelled' && action === 'predictions/generate') diagnosticLog.info('predictions', 'predictions/generate cancelled')
     if (events.length > 32) { events.shift(); dropped++ }

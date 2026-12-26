@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 
 const VERSION = 1
 const DEFAULT_LABEL = 'Account 1'
@@ -161,6 +161,17 @@ export class PendingOAuthCredentialStore {
 export class DshOAuthAccountVault {
   #tail = Promise.resolve()
   #activeModify = new AsyncLocalStorage()
+  // Scope a revocation to the exact credential, including late responses after
+  // renewal. Never persist the token or mark a newly selected account by mistake.
+  #revoked = new Set()
+  noteRevoked(access) {
+    if (!access) return
+    this.#revoked.add(createHash('sha256').update(access).digest('hex'))
+    if (this.#revoked.size > 256) this.#revoked.delete(this.#revoked.values().next().value)
+  }
+  #needsRenewal(account) {
+    return this.#revoked.size > 0 && this.#revoked.has(createHash('sha256').update(account.credential.access).digest('hex'))
+  }
 
   constructor(credentials, options) {
     if (credentials === undefined || credentials === null
@@ -255,6 +266,7 @@ export class DshOAuthAccountVault {
         id: account.id,
         label: account.label,
         active: account.id === payload.activeId,
+        ...(this.#needsRenewal(account) ? { needsRenewal: true } : {}),
         expiresAt: account.credential.expires,
         ...(account.credential.email === undefined ? {} : { email: account.credential.email }),
       }))
@@ -356,7 +368,9 @@ export class DshOAuthAccountVault {
       await this.#modifyPayload(current => {
         signal?.throwIfAborted()
         if (expectedActiveId !== undefined && current.activeId !== expectedActiveId) return current
-        if (!current.accounts.some(account => account.id === id)) throw new Error('Unknown Codex account')
+        const target = current.accounts.find(account => account.id === id)
+        if (!target) throw new Error('Unknown Codex account')
+        if (expectedActiveId !== undefined && this.#needsRenewal(target)) return current
         selected = true
         return { ...current, activeId: id }
       })

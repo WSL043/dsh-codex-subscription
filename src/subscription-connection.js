@@ -22,6 +22,7 @@ const zero = () => Object.fromEntries(COUNTERS.map(key => [key, 0]))
 
 /** Policy owns only recovery timing. SDK owns sockets, fallback and continuation. */
 export function createSubscriptionConnection({ resolveMode = () => 'sse', resolveProxy = resolveCodexOAuthProxy,
+  isPinned = () => false,
   sdk = defaultSdk, now = () => performance.now(), random = Math.random,
   cooldownMs = 30000, maxCooldownMs = 300000, maxSessions = 256, idleMs = 30 * 60000,
 } = {}) {
@@ -100,6 +101,7 @@ export function createSubscriptionConnection({ resolveMode = () => 'sse', resolv
         entry = { key, group, circuit, active: 0, used: time, seen: zero(), retired: false, needsReset: false }
         sessions.set(key, entry)
       }
+      entry.pinned = isPinned()
       observe(entry)
       const circuit = entry.circuit
       let transport = 'websocket-cached', selectionReason = 'websocket-preferred', probe = false
@@ -152,16 +154,19 @@ export function createSubscriptionConnection({ resolveMode = () => 'sse', resolv
         },
       }
     },
-    dispose({ drain = false } = {}) {
+    dispose({ drain = false, preservePinned = false } = {}) {
       if (!drain) epoch++
-      namespace = randomUUID()
+      if (!preservePinned) namespace = randomUUID()
       for (const entry of sessions.values()) {
+        if (preservePinned && entry.pinned) continue
+        sessions.delete(entry.key)
+        if (--entry.circuit.sessions === 0) groups.delete(entry.group)
         observe(entry); entry.retired = true
         if (!drain || !entry.active) sdk.close(entry.key)
         if (entry.active) retired.add(entry)
         else clear(entry)
       }
-      sessions.clear(); groups.clear()
+      if (!preservePinned) groups.clear()
     },
   }
 }

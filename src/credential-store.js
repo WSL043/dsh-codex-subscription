@@ -187,9 +187,9 @@ export function createCodexAuthService(models, store, options = {}) {
       }
       return runLogin(() => models.login(PROVIDER, 'oauth', interaction), {})
     },
-    async select(id) {
+    async select(id, options) {
       if (accountVault === undefined) throw new Error('Codex multi-account is unavailable')
-      await accountVault.select(id)
+      await accountVault.select(id, options)
       return this.status()
     },
     async remove(id) {

@@ -9,8 +9,11 @@ const theme = process.argv[2] ? resolve(process.argv[2]) : undefined
 await mkdir(output, { recursive: true })
 const host = await readFile(resolve(root, 'node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js'), 'utf8')
 const cssLiteral = host.split('\n').find(line => line.includes('const css$1 = ') && line.includes('_overlayAnchor'))
-if (!cssLiteral) throw new Error('The installed DSH InputBar CSS contract changed')
-const hostCss = JSON.parse(cssLiteral.slice(cssLiteral.indexOf('=') + 1).trim().replace(/;$/, ''))
+// Newer host bundles store the stylesheet as a static template in the module table.
+// Read only literal CSS, never execute the host's client bundle.
+const hostCss = cssLiteral ? JSON.parse(cssLiteral.slice(cssLiteral.indexOf('=') + 1).trim().replace(/;$/, ''))
+  : host.match(/"src\/client\/skeleton\/InputBar\.module\.css":\s*\{text:\s*\w+\s*=>\s*`([^`]+)`/u)?.[1]
+if (!hostCss?.includes('_overlayAnchor') || hostCss.includes('${')) throw new Error('The installed DSH InputBar CSS contract changed')
 const themeCss = theme ? (await Promise.all(['card.css', 'inline.css'].map(name => readFile(resolve(theme, 'packages/client/src/features/composer', name), 'utf8')))).join('\n') : ''
 await writeFile(resolve(output, 'host-input.css'), hostCss.replaceAll('}', '}\n'))
 await build({

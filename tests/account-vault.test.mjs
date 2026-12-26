@@ -3,7 +3,9 @@ import test from 'node:test'
 
 import { DshOAuthAccountVault } from '../src/account-vault.js'
 import { createCodexAuthService, DshOAuthCredentialStore } from '../src/credential-store.js'
-import { CodexLoginCoordinator } from '../src/login-coordinator.js'
+import { CodexLoginCoordinator, createCodexRpcHandler } from '../src/login-coordinator.js'
+import { createCodexNetworkTransport } from '../src/oauth-network.js'
+import { SIGN_IN_RENEW, authFailureMessage, setAuthFailureLogger } from '../src/http-failure.js'
 
 const oauth = suffix => ({
   type: 'oauth',
@@ -31,6 +33,52 @@ function memoryCredentials({ refs = {}, records = {} } = {}) {
     readRecordRaw(key) { return structuredClone(recordValues.get(key)) },
   }
 }
+
+test('revocation follows the rejected token, never the active account or a replacement credential (#315)', async t => {
+  const ids = ['local-1', 'local-2']
+  const backend = memoryCredentials({ refs: { CODEX_OAUTH: JSON.stringify(oauth('one')) } })
+  const vault = new DshOAuthAccountVault(backend, {key:'accounts', legacyRef:'CODEX_OAUTH', createId:()=>ids.shift()})
+  await vault.list()
+  await vault.add('Two',oauth('two'))
+  const log = []
+  setAuthFailureLogger((...args)=>log.push(args))
+  t.after(()=>setAuthFailureLogger(undefined))
+  let code = 'unauthorized'
+  const network = createCodexNetworkTransport({
+    resolveAccountProxy:()=>({isolated:true,candidates:['http://mock.invalid']}),
+    fetchThroughProxy:async()=>Response.json({error:{code,message:'private-data'}},{status:401}),
+    onTokenRevoked:token=>vault.noteRevoked(token),
+  })
+  t.after(()=>network.dispose())
+  const reject = async () => {
+    const response = await network.fetch('catalog','https://chatgpt.com/backend-api/codex/models',
+      {headers:{authorization:'Bearer access-one'}})
+    assert.equal(await authFailureMessage(response),SIGN_IN_RENEW)
+    assert.equal((await response.json()).error.code,code)
+  }
+  await reject()
+  assert.ok((await vault.list()).every(a=>!a.needsRenewal))
+  code = 'token_revoked'
+  await reject()
+  assert.deepEqual((await vault.list()).filter(a=>a.needsRenewal).map(a=>a.id),['local-1'])
+  assert.equal(await vault.select('local-1',{expectedActiveId:'local-2'}),false)
+  assert.equal(await vault.activeId(),'local-2')
+  assert.doesNotMatch(JSON.stringify(log),/private-data|access-one/)
+  await vault.modifyAccount('local-1', current=>({...current,access:'replacement'}))
+  await reject()
+  assert.ok((await vault.list()).every(a=>!a.needsRenewal))
+})
+
+test('manual switch forwards cancellation and returns only a safe lock error (#316)',async()=>{
+  const {signal} = new AbortController()
+  const rpc = createCodexRpcHandler({selectAccount:async (id,options)=>{
+    assert.equal(options.signal,signal)
+    throw Object.assign(new Error('private lock path'),{code:'FILE_LOCK_TIMEOUT'})
+  }})
+  const result = await rpc('account/select',{id:'local-1'},signal)
+  assert.equal(result.error.code,'credential-lock-timeout')
+  assert.doesNotMatch(JSON.stringify(result),/private lock path/)
+})
 
 test('conditional failover cannot overwrite a queued manual switch or an aborted turn (#279)', async () => {
   const backend = memoryCredentials({ refs: { CODEX_OAUTH: JSON.stringify(oauth('one')) } })

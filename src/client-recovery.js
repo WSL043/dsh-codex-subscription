@@ -4,7 +4,9 @@ import { PACKAGE_VERSION } from './version.js'
 
 // Usage reads have a 15-second host network deadline, plus credential refresh
 // and RPC overhead. Do not cancel a valid slow response at the generic 10s limit.
-export async function recoveryCall(rpc, endpoint, payload = {}, timeoutMs = endpoint === 'usage' || endpoint.startsWith('usage/') ? 30_000 : 10_000) {
+// Account selection can wait 30s for DSH's credential writer lock before it reports a timeout.
+export async function recoveryCall(rpc, endpoint, payload = {}, timeoutMs = endpoint === 'account/select' ? 35_000
+  : endpoint === 'usage' || endpoint.startsWith('usage/') ? 30_000 : 10_000) {
   let timer
   const controller = new AbortController()
   try {

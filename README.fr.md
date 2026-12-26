@@ -231,6 +231,10 @@ Choisissez le modèle selon la tâche, le raisonnement selon l’analyse nécess
 
 Les changements de vitesse et de niveau de détail dans la zone de saisie ou le menu des modèles sont enregistrés uniquement pour cette conversation. Les paramètres de l’extension définissent les valeurs par défaut des nouvelles conversations ; les conversations existantes conservent leurs réglages sauf si vous choisissez **Suivre la valeur par défaut**. Un sous-agent d’abonnement Codex hérite de la vitesse effective de la conversation parente, ou revient à Standard si le modèle enfant ne prend pas en charge ce niveau.
 
+Dans le menu du modèle, fixez le compte des prochaines requêtes de cette conversation. Le compte global et les requêtes en cours restent inchangés. Si le compte est indisponible, reconnectez-vous ou choisissez-en un autre. Le sélecteur affiche les adresses complètes. Les alias restent dans le profil. Les nouvelles sous-tâches peuvent utiliser le compte parent, le compte global au démarrage ou un compte fixe.
+
+Le choix des connecteurs ChatGPT par conversation est désactivé par défaut. Activez-le dans les outils web pour choisir le compte global du connecteur, celui de l’inférence Codex ou un compte fixe. Les droits des sous-agents DSH restent limités par ceux des parents et les règles globales. Un changement de compte exige une nouvelle autorisation. Un autre fournisseur de modèles peut recevoir les résultats.
+
 Le changement automatique de compte est **désactivé par défaut**. Avec plusieurs comptes ChatGPT enregistrés, activez **Changer de compte en cas d’échec** pour reprendre après l’épuisement du quota ou des erreurs de capacité répétées. Le compte actif change pour les requêtes suivantes pendant que les requêtes en cours se terminent, avec jusqu’à trois tentatives de reprise par étape (dont au plus une sur le même compte).
 
 | Fonctionnalité | Ce que vous pouvez faire | Disponibilité / configuration |

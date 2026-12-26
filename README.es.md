@@ -231,6 +231,10 @@ Elige el modelo según la tarea, el razonamiento según el análisis necesario y
 
 Los cambios de velocidad y nivel de detalle en el cuadro de entrada o el menú de modelos se guardan solo en esa conversación. Los ajustes del complemento definen los valores predeterminados para conversaciones nuevas; las existentes conservan sus valores salvo que elijas **Seguir valor predeterminado**. Un subagente de suscripción de Codex hereda la velocidad efectiva de la conversación principal o vuelve a Estándar si el modelo secundario no admite ese nivel.
 
+Fija una cuenta de inferencia en el menú del modelo para futuras solicitudes de la conversación. La cuenta global y las solicitudes en curso no cambian. Si la cuenta no está disponible, vuelve a iniciar sesión o elige otra. El selector muestra el correo completo y los alias se guardan en el perfil. Las nuevas subtareas pueden usar la cuenta principal, la global al inicio o una cuenta fija.
+
+La selección de conectores de ChatGPT por conversación está desactivada por defecto. Actívala en las herramientas web y elige la cuenta global del conector, la de inferencia de Codex o una fija. Los subagentes de DSH respetan los límites globales y de sus antecesores. Tras cambiar de cuenta se requiere otra aprobación. Los resultados pueden llegar a otro proveedor de modelos.
+
 El cambio automático de cuenta está **desactivado de forma predeterminada**. Con varias cuentas de ChatGPT guardadas, activa **Cambiar de cuenta ante fallos** para recuperarte tras agotarse la cuota o repetirse errores de capacidad. Cambia la cuenta activa para solicitudes futuras mientras las solicitudes en curso terminan, con hasta tres reintentos de recuperación por paso (como máximo uno en la misma cuenta).
 
 | Función | Qué puedes hacer | Disponibilidad / configuración |

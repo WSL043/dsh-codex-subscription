@@ -258,15 +258,18 @@ async function runChromeUiVerification(url) {
 
     const navCheck = await openCodexSettings(chrome)
     const { tabs } = navCheck
-    await chrome.wait(900)
-    const searchPage = await chrome.eval(`(async () => {
+    const selectedTab = "document.querySelector('.codexSettingsTabs [aria-selected=true]')?.textContent?.trim()"
+    await chrome.until("!!document.querySelector('.codexSettingsSearch input')", 10000, 'settings search input')
+    await chrome.eval(`(() => {
       const input = document.querySelector('.codexSettingsSearch input')
-      if (!input) return null
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input, 'effortVisibility')
       input.dispatchEvent(new Event('input', {bubbles:true}))
-      await new Promise(resolve => setTimeout(resolve, 200))
-      document.querySelector('.codexSettingsSearch button')?.click()
-      await new Promise(resolve => setTimeout(resolve, 500))
+    })()`)
+    await chrome.until("!!document.querySelector('.codexSettingsSearch button')", 10000, 'reasoning search result')
+    await chrome.eval("document.querySelector('.codexSettingsSearch button').click()")
+    await chrome.until(`${selectedTab} === ${JSON.stringify(tabs[1])} && !!document.querySelector('.codexEffortVisibility button')`,
+      10000, 'reasoning settings after search')
+    const searchPage = await chrome.eval(`(() => {
       return {
         disabled: document.querySelector('.codexEffortVisibility button')?.disabled,
         levels: document.querySelectorAll('.codexEffortVisibility input, .codexEffortVisibility summary').length,
@@ -279,7 +282,7 @@ async function runChromeUiVerification(url) {
     for (const label of tabs) {
       const selector = '.codexSettingsTabs button[role="tab"]'
       await chrome.clickElement(selector, label)
-      await chrome.wait(350)
+      await chrome.until(`${selectedTab} === ${JSON.stringify(label)}`, 10000, 'selected settings tab ' + label)
       // A cold profile may still be loading its preference and runtime RPCs.
       // Wait for the actual Windows capability before checking its initial state.
       if (process.platform === 'win32' && visitedTabs.length === 2) {
@@ -288,7 +291,7 @@ async function runChromeUiVerification(url) {
       }
       if (process.env.DSH_ACCEPT_SHOTS) await chrome.shot(join(process.env.DSH_ACCEPT_SHOTS, 'tab-' + visitedTabs.length + '.png'))
       assert.deepEqual(chrome.problems, [], 'Settings page errors: ' + JSON.stringify(chrome.problems))
-      const selected = await chrome.eval("document.querySelector('.codexSettingsTabs [aria-selected=true]')?.textContent?.trim()")
+      const selected = await chrome.eval(selectedTab)
       assert.equal(selected, label, 'Settings tab must actually open')
       if (process.platform === 'win32' && visitedTabs.length === 2) {
         const toggle = "document.querySelector('[role=tabpanel]:not([hidden]) section[aria-label=Skydive] .dcsSwitch')"

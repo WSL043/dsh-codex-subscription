@@ -41,6 +41,8 @@ const sessionPreferences = {...directory,getSnapshot:()=>session}
 window.calls = []
 const rpc = {async call(_,method) {
   window.calls.push(method)
+  if (method==='account/routing') return {ok:true,value:{account:'fixture-a',writable:true,
+    accounts:[{id:'fixture-a',alias:'Work'},{id:'fixture-b',alias:'Other',active:true}]}}
   return {ok:true,value:method==='skydive/check' ? 'focus_required' : null}
 }}
 window.viewerOpened = 0

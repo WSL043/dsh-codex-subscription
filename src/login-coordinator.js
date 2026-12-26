@@ -318,8 +318,8 @@ export class CodexLoginCoordinator {
     return this.accountStatus(options)
   }
 
-  async selectAccount(id) {
-    return publicClone(await this.auth.select(id))
+  async selectAccount(id, options) {
+    return publicClone(await this.auth.select(id, options))
   }
 
   async removeAccount(id) {
@@ -361,11 +361,14 @@ export function createCodexRpcHandler(coordinator, options = {}) {
       if (endpoint === 'login/submit') return ok(await coordinator.submit({ id: input.id, value: input.value }))
       if (endpoint === 'login/cancel') return ok(await coordinator.cancel(input.id))
       if (endpoint === 'logout') return ok(await coordinator.logout({ signal }))
-      if (endpoint === 'account/select') return ok(await coordinator.selectAccount(input.id))
+      if (endpoint === 'account/select') return ok(await coordinator.selectAccount(input.id, { signal }))
       if (endpoint === 'account/remove') return ok(await coordinator.removeAccount(input.id))
       return badRequest(`unknown Codex auth endpoint: ${endpoint}`)
     } catch (error) {
       if (signal.aborted) throw error
+      if (endpoint === 'account/select' && error?.code === 'FILE_LOCK_TIMEOUT') {
+        return { ok: false, error: { code: 'credential-lock-timeout', message: 'Timed out waiting for the DSH credential writer lock', details: { issues: [] } } }
+      }
       // Never reflect provider errors; even bad requests get a bounded message.
       const message = error instanceof Error && /^(unknown|unsupported|a Codex|Codex login)/.test(error.message)
         ? error.message

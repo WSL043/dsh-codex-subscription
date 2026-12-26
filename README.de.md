@@ -231,6 +231,10 @@ Wähle das Modell passend zur Aufgabe, die Denkstufe nach dem Analysebedarf und 
 
 Änderungen an Geschwindigkeit und Antwortdetails im Eingabefeld oder Modellmenü gelten nur für die jeweilige Unterhaltung. Die Plugin-Einstellungen legen Standardwerte für neue Unterhaltungen fest; bestehende Unterhaltungen behalten ihre Werte, sofern nicht **Standard folgen** gewählt wird. Ein Codex-Abo-Subagent übernimmt die effektive Geschwindigkeit der übergeordneten Unterhaltung oder fällt auf Standard zurück, falls das untergeordnete Modell diese Stufe nicht unterstützt.
 
+Im Modellmenü lässt sich ein Konto für künftige Anfragen dieser Unterhaltung festlegen. Laufende Anfragen und das globale Konto bleiben unverändert. Ist das Konto nicht verfügbar, erneut anmelden oder ein anderes wählen. Die Auswahl zeigt vollständige E-Mail-Adressen. Aliase bleiben im Profil. Neue Unteraufgaben können das Elternkonto, das globale Konto beim Start oder ein festes Konto verwenden.
+
+Die Auswahl der ChatGPT-Konnektoren je Unterhaltung ist standardmäßig aus. Unter Web und Tools aktivieren und das globale Konnektorkonto, das Codex-Konto der Unterhaltung oder ein festes Konto wählen. DSH-Unteragenten bleiben an die Rechte der Eltern und die globalen Grenzen gebunden. Nach einem Wechsel erneut genehmigen. Ergebnisse können einen anderen Modellanbieter erreichen.
+
 Der automatische Kontowechsel ist **standardmäßig deaktiviert**. Wenn mehrere ChatGPT-Konten gespeichert sind, kannst du **Bei Fehlern Konto wechseln** aktivieren, um nach erschöpftem Kontingent oder wiederholten Kapazitätsfehlern automatisch fortzufahren. Dabei wird das aktive Konto für künftige Anfragen gewechselt, während laufende Anfragen abgeschlossen werden – mit höchstens drei Wiederholungsversuchen pro Schritt (maximal einem auf demselben Konto).
 
 | Funktion | Möglichkeiten | Verfügbarkeit / Einrichtung |

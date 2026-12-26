@@ -2,7 +2,7 @@
 // gets its own pi-ai OAuth store over the vault, so an expired token is refreshed and
 // written back to that account's own record, never to the active one.
 import { createCodexUsageReader } from './usage.js'
-import { isAccessFailureMessage } from './http-failure.js'
+import { isAccessFailureMessage, SIGN_IN_RENEW } from './http-failure.js'
 
 const PROVIDER = 'openai-codex'
 const MAX_PARALLEL = 4
@@ -73,6 +73,7 @@ export function createAccountUsageReader({ vault, createModels, fetch, expirySke
   }
 
   return Object.freeze({
+    readAccount: (id, options) => runForAccount(id, () => readerFor(id).read(options)),
     /** One entry per account: its usage reading, or the reason it could not be read. */
     async readAll({ force = false, signal } = {}) {
       const accounts = await vault.list()
@@ -83,6 +84,12 @@ export function createAccountUsageReader({ vault, createModels, fetch, expirySke
         while (next < accounts.length) {
           const index = next++
           const account = accounts[index]
+          signal?.throwIfAborted()
+          if (account.needsRenewal) {
+            readers.delete(account.id)
+            entries[index] = { id: account.id, error: SIGN_IN_RENEW }
+            continue
+          }
           try {
             const useActive = account.active && activeReader !== undefined && (await vault.activeId?.()) === account.id
             const reader = useActive ? activeReader : readerFor(account.id)

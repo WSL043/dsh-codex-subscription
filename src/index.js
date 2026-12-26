@@ -89,6 +89,9 @@ import { createResponseScopes } from './response-scopes.js'
 import { createSubscriptionPreferencesTool } from './subscription-preferences-tool.js'
 import { createReasoningBridge } from './subscription-reasoning.js'
 import { createSubscriptionRpcHandler } from './subscription-rpc.js'
+import { inferenceAccounts } from './inference-account.js'
+import { createConnectorSessions } from './connector-sessions.js'
+import { createAccountAliases } from './account-aliases.js'
 import { registerSubscriptionTransport } from './subscription-transport.js'
 import { createUltraExecutionPreset } from './ultra-execution.js'
 import { createPersistentPreset } from './persistent-execution.js'
@@ -130,6 +133,10 @@ const settingsFields = {
   [CUSTOM_INSTRUCTIONS_FIELD]: z.string().max(CUSTOM_INSTRUCTIONS_LIMIT).default(''),
   subagentDefaultModel: z.transform(z.string().max(80), normalizeSubagentModel).default(''),
   [CONNECTOR_ACCOUNT_FIELD]: z.string().max(MAX_CONNECTOR_ACCOUNT_LENGTH).default(DEFAULT_CONNECTOR_ACCOUNT),
+  sessionConnectors: z.boolean().default(false),
+  childConnectors: z.boolean().default(false),
+  childConnectorSource: z.string().max(MAX_CONNECTOR_ACCOUNT_LENGTH + 3).default('global'),
+  childConnectorMode: z.union(['global', 'off', 'read', 'ask', 'write']).default('read'),
   ...Object.fromEntries(Object.entries(PREFERENCE_FIELDS).map(([field, rule]) => [field, rule.default === undefined ? z.union(rule.choices) : z.union(rule.choices).default(rule.default)])),
   imageModel: z.union(Object.keys(IMAGE_MODELS)).default(DEFAULT_IMAGE_MODEL),
   imageQuality: z.union(['auto', 'low', 'medium', 'high', 'xhigh', 'max']).default('auto'),
@@ -149,15 +156,31 @@ const settingsFields = {
 export const Config = z.object(Object.fromEntries(Object.entries(settingsFields).map(([key, field]) => [key, field.extra('volatile', true)])))
 
 export function apply(ctx, config = {}) {
+  const hostVersion = hostDshVersion()
+  // rc.4 can activate the provider without publishing its settings client.
+  // Only this release's registry internals have been verified.
+  if (hostVersion === '0.3.0-rc.4' && typeof ctx.loader?.await === 'function') {
+    void Promise.resolve().then(() => ctx.loader.await()).then(() => {
+      if (ctx.fiber?.state !== 2 /* FiberState.ACTIVE */) return
+      const modules = ctx.get('clientModules')
+      const name = ctx.fiber.entry?.options?.name
+      if (!name || typeof modules?.clientPath !== 'function' || typeof modules.dirty?.add !== 'function'
+        || typeof modules.flush !== 'function' || modules.clientPath('dsh-codex-subscription')) return
+      modules.dirty.add(name)
+      return modules.flush(() => ctx.logger?.warn?.('Could not restore the rc.4 settings client'))
+    }).catch(() => ctx.logger?.warn?.('Could not check the rc.4 settings client'))
+  }
   const settings = createSettingsAdapter(ctx, config)
   if (!process.env.NODE_TEST_CONTEXT) diagnosticLog.attach(dshHomePath('state', 'codex-subscription', 'diagnostic-log.jsonl'))
-  diagnosticLog.info('plugin', `loaded ${PACKAGE_VERSION}`, `DSH ${hostDshVersion() ?? 'unknown'}, node ${process.version}, ${process.platform}`)
+  diagnosticLog.info('plugin', `loaded ${PACKAGE_VERSION}`, `DSH ${hostVersion ?? 'unknown'}, node ${process.version}, ${process.platform}`)
   setAuthFailureLogger((message, detail) => diagnosticLog.error('auth', message, detail))
   const profileDir = ctx.get?.('profileContext')?.dir
   const settingsPath = ctx.settings.documentPath
   const preferencesRoot = typeof profileDir === 'string' && isAbsolute(profileDir) ? profileDir
     : typeof settingsPath === 'string' && isAbsolute(settingsPath) ? dirname(settingsPath) : undefined
   const accountVault = new DshOAuthAccountVault(ctx.credentials, { key: ACCOUNT_VAULT_KEY, legacyRef: CREDENTIAL_REF, legacyRefs: [LEGACY_CREDENTIAL_REF] })
+  const accountAliases = createAccountAliases(preferencesRoot && join(preferencesRoot, 'state', 'codex-subscription', 'aliases'),
+    accountVault, () => ctx.settings.writable !== false)
   let onProxyChanged = () => {}
   const accountProxyStore = createAccountProxyStore({
     file: preferencesRoot
@@ -187,6 +210,7 @@ export function apply(ctx, config = {}) {
     resolveAccountProxy: id => accountProxyStore.planFor(id),
     hasAccountProxies: () => accountProxyStore.hasAccountProxies(),
     resolveAccountForToken,
+    onTokenRevoked: token => accountVault.noteRevoked(token),
     resolveActiveAccountId: () => accountVault.activeId(),
   })
   ctx.effect(() => () => network.dispose(), 'codex-subscription: model SSE proxy pool')
@@ -253,6 +277,7 @@ export function apply(ctx, config = {}) {
 
   const connection = createSubscriptionConnection({
     resolveMode: () => settings.get().connectionMode,
+    isPinned: () => Boolean(inference.current()),
     resolveProxy: opts => network.resolveProxyForAccount(opts),
   })
   let remoteControl
@@ -268,6 +293,8 @@ export function apply(ctx, config = {}) {
     listModels: () => modelCatalog.getModels().map(model => model.id),
   })
   const accountScope = async () => {
+    const bound = inference.current()
+    if (bound) return bound.accountId
     await resolveAuth()
     const credential = await store.read(PROVIDER)
     return credential?.type === 'oauth' ? credential.accountId : undefined
@@ -275,8 +302,8 @@ export function apply(ctx, config = {}) {
   const compaction = createCompactionBridge({ tasks, enabled: () => settings.get().compactionMode === 'cloud', accountScope })
   const reasoning = createReasoningBridge({
     enabled: () => normalizeReasoningCache(settings.get().reasoningCache) === 'on',
-    supportsModel: id => modelCatalog.metadata(id)?.supportsReasoningEffortUpdates === true,
-    supportsPersistent: id => !!modelCatalog.metadata(id)?.persistent,
+    supportsModel: id => (inference.current()?.catalog ?? modelCatalog).metadata(id)?.supportsReasoningEffortUpdates === true,
+    supportsPersistent: id => !!(inference.current()?.catalog ?? modelCatalog).metadata(id)?.persistent,
     resolveSession: id => ctx.get?.('sessions')?.get?.(id),
     cloud: () => settings.get().compactionMode === 'cloud',
     unlimited: () => settings.get()[RETRY_POLICY_FIELD] === 'unlimited',
@@ -301,6 +328,8 @@ export function apply(ctx, config = {}) {
   try { sessionPrefs.initialize() } catch (error) { sessionPreferenceError(error) }
   ctx.on('session/created', session => {
     reasoning.sessionCreated(session)
+    void inference.created(session)?.catch(sessionPreferenceError)
+    void connectorSessions.created(session)?.catch(sessionPreferenceError)
     try { sessionPrefs.created(session) } catch (error) { sessionPreferenceError(error) }
   })
   ctx.on('session/disposed', session => {
@@ -309,6 +338,8 @@ export function apply(ctx, config = {}) {
     recoveryImages.discard(session.id)
     reasoning.sessionDisposed(session)
     sessionPrefs.disposed(session)
+    inference.dispose(session.id)
+    connectorSessions.dispose(session)
   })
   const resolveRequestPreferences = options => {
     if (typeof options?.sessionId !== 'string') return settings.get()
@@ -324,8 +355,53 @@ export function apply(ctx, config = {}) {
     const header = stored?.header ?? stored?.meta
     if (header?.id === id) return liveSession(id) ?? { id, header }
   }
+  // All authentication for a pin uses its own read/refresh store; never select it globally.
+  const bindings = new Map()
+  function accountBinding(id) {
+    if (bindings.has(id)) return bindings.get(id)
+    const credentials = accountCredentialStore(accountVault, id, OAUTH_EXPIRY_SKEW_MS, network.withAccount)
+    const models = createAccountModels(credentials)
+    const getAuth = options => network.withAccount(id, () => models.getAuth(PROVIDER, options))
+    const readCredential = options => credentials.read(PROVIDER, options)
+    const catalog = createOfficialModelCatalog({
+      getAuth, readCredential, baseModels: () => baseProvider.getModels(),
+      fetch: (input, init) => network.withAccount(id, () => network.fetch('catalog', input, init)),
+      retryDelaysMs: [],
+    })
+    const binding = { store: credentials, resolveAuth: getAuth, catalog }
+    bindings.set(id, binding)
+    return binding
+  }
+  function clearBindings(id) {
+    for (const [key, binding] of bindings) if (!id || key === id) {
+      binding.catalog.clear()
+      bindings.delete(key)
+    }
+  }
+  ctx.effect(() => () => clearBindings())
+  const inference = inferenceAccounts({
+    aliases: accountAliases,
+    directory: preferencesRoot && join(preferencesRoot, 'state', 'codex-subscription', 'inference-accounts'),
+    live: liveSession, resolve: resolvePreferenceSession, vault: accountVault, writable: () => ctx.settings.writable !== false,
+    onAttempt(id, pin) {
+      const entry = requestAccountBySession.get(id)
+      if (entry) entry.pin = pin
+    },
+    async authorized(id, { model, signal }) {
+      const binding = accountBinding(id)
+      if (!await accountVault.readAccount(id)) throw new dshLlm.LlmError('Selected Codex account has been removed; choose another account', 'AUTH_FAILED')
+      const { access, accountId } = await readSubscriptionCredentials(binding.resolveAuth, opts => binding.store.read(PROVIDER, opts), signal)
+      if (!access || !accountId) throw new dshLlm.LlmError('Selected Codex account unavailable; choose another account or sign in again', 'AUTH_FAILED')
+      rememberTokenAccount(access, id)
+      const catalog = binding.catalog
+      if (!catalog.snapshotTime() || Date.now() - catalog.snapshotTime() > 300_000) await catalog.refresh({ signal })
+      if (!catalog.getModels().some(item => item.id === model)) throw new dshLlm.LlmError('Model unavailable for the selected Codex account', 'UNKNOWN_MODEL')
+      return { access, accountId, catalog }
+    },
+  })
   ctx.on('session/event', (session, event) => {
     responseScopes.event(session,event)
+    if (event.type === 'model/selection') connectorSessions.modelChanged(session)
     reasoning.sessionEvent(session, event)
   })
   ctx.effect(() => () => connection.dispose())
@@ -353,7 +429,13 @@ export function apply(ctx, config = {}) {
     resolveAttachments: () => ctx.get?.('attachments'),
     resolveSessionMessages: sessionId => ctx.get?.('sessions')?.get?.(sessionId)?.deriveMessages?.() ?? [],
     resolveFileText: ref => { try { return ctx.llm.fileRequestText?.(ref) } catch { return undefined } },
-    catalog: modelCatalog,
+    // The picker lists global models; request-time tiers and review routes must
+    // instead be permitted by the credential that will actually be sent.
+    catalog: {
+      getModels: () => modelCatalog.getModels(),
+      metadata: id => (inference.current()?.catalog ?? modelCatalog).metadata(id),
+      reviewModel: id => (inference.current()?.catalog ?? modelCatalog).reviewModel(id),
+    },
     runNetwork: network.run,
     runOAuthRefresh: network.refreshOAuth,
     beginModelAttempt: network.beginModelAttempt,
@@ -368,6 +450,7 @@ export function apply(ctx, config = {}) {
       if (!entry || entry.confirmed) return
       const accountId = await resolveAccountForToken(apiKey)
       if (requestAccountBySession.get(sessionId) === entry) {
+        inference.record(sessionId, accountId)
         entry.accountId = accountId
         entry.confirmed = true
       }
@@ -468,6 +551,10 @@ export function apply(ctx, config = {}) {
       nativeHome: dshHomePath('state', 'codex-subscription', 'native-subagent'),
       resolveAuth,
       store,
+      childBinding: async parent => {
+        const id = await inference.pickChild(parent.session)
+        return id ? accountBinding(id) : undefined
+      },
       vault: accountVault,
       withAccount: network.withAccount,
       refresh: provider.auth.oauth.refresh,
@@ -486,7 +573,7 @@ export function apply(ctx, config = {}) {
     const switcher = createSubagentBackendSwitcher({
       entries: () => [...scoped.loader.entries(), ...presetEntries(scoped)],
       prepare: instance.prepare,
-      hostVersion: hostDshVersion(),
+      hostVersion,
       persist: mode => settings.update({ subagentBackend: mode }),
     })
     // Web presets mount their scoped tool rows lazily, after the settings page.
@@ -544,9 +631,22 @@ export function apply(ctx, config = {}) {
     accountModels.setProvider(provider)
     return accountModels
   }
+  const connectorSessions = createConnectorSessions({
+    directory: preferencesRoot && join(preferencesRoot, 'state', 'codex-subscription', 'connector-sessions'),
+    settings: { get: settings.get, writable: () => ctx.settings.writable !== false },
+    live: liveSession, resolve: resolvePreferenceSession, vault: accountVault, inference,
+    aliases: accountAliases,
+    providerOf(session, preview) {
+      const request = session.requestContext?.()?.provider ?? session.requestHeader?.()?.config?.provider
+      if (!preview) return request
+      // The picker may already show a pending selection before the first model call.
+      return ctx.get?.('agents')?.get?.(session.id)?.model?.current?.()?.provider ?? request
+        ?? ctx.get?.('agentDefaultModel')?.currentSelection?.()?.provider
+    },
+  })
   const connectorAccounts = createConnectorAccountRouter({
     vault: accountVault,
-    getSelection: connectorSelection,
+    getSelection: connectorSessions.selection,
     runForAccount: network.withAccount,
     createAuth: id => {
       const accountModels = createAccountModels(accountCredentialStore(accountVault, id, OAUTH_EXPIRY_SKEW_MS, network.withAccount))
@@ -566,12 +666,19 @@ export function apply(ctx, config = {}) {
       const selection = connectorSelection(value)
       if (previous !== undefined) {
         const before = connectorSelection(previous)
-        if (selection.account !== before.account || selection.mode !== before.mode) connectorAccounts.clear()
+        if (selection.account !== before.account || selection.mode !== before.mode || value.otherModels !== previous.otherModels ||
+            value.sessionConnectors !== previous.sessionConnectors) {
+          connectorSessions.invalidate()
+          connectorAccounts.clear()
+        }
       }
       const on = selection.mode !== 'off'
       if (on && disposers.length === 0) {
         disposers = createConnectorTools({
-          open: connectorAccounts.open,
+          open: async (signal, session) => {
+            await connectorSessions.ready(session)
+            return connectorAccounts.open(signal, session)
+          },
           allowed: () => webWiring.servesCurrentModel(),
           getApproval: () => ctx.get?.('approval'),
         }).map(tool => ctx.tools.register(tool))
@@ -588,6 +695,8 @@ export function apply(ctx, config = {}) {
   const adapter = new PiAiAdapter({
     profiles,
     resolveApiKey: async () => {
+      const bound = inference.current()
+      if (bound) return bound.access
       let resolved
       try { resolved = await resolveAuth() }
       catch (error) {
@@ -627,7 +736,7 @@ export function apply(ctx, config = {}) {
       modelDefault: id => modelCatalog.metadata(id)?.defaultReasoningEffort,
     })
     const readyAdapter = withModelCatalogReady(hiddenDirectory.wrap(defaults), modelCatalog, { signal: lifetime.signal })
-    const disposeAdapter = ctx.llm.registerAdapter([PROVIDER], readyAdapter)
+    const disposeAdapter = ctx.llm.registerAdapter([PROVIDER], inference.wrap(readyAdapter))
     // Defer credential work until the synchronous apply() has installed resolveAuth.
     void Promise.resolve().then(() => modelCatalog.refresh({ signal: lifetime.signal }))
       .catch(error => { if (!lifetime.signal.aborted) ctx.logger?.debug?.('could not refresh Codex model catalog (%s)', error?.code ?? error?.name ?? 'unknown error') })
@@ -824,10 +933,10 @@ export function apply(ctx, config = {}) {
     resetCreditService,
     providerId: PROVIDER,
     requestAccountBySession,
-    closeConnections: () => { connection.dispose({ drain: true }); network.drainModelProxyPool?.() },
+    closeConnections: () => { connection.dispose({ drain: true, preservePinned: true }); network.drainModelProxyPool?.() },
     onAccountChanged: () => {
       clearAccountCaches()
-      if (connectorSelection().account === DEFAULT_CONNECTOR_ACCOUNT) connectorAccounts.clear()
+      connectorAccounts.activeChanged()
     },
     onCleanupFailure: () => diagnosticOperations.record('account/cleanup', 'failed'),
     diagnosticLog,
@@ -850,9 +959,12 @@ export function apply(ctx, config = {}) {
     },
     accountProxyStore,
     accountVault,
+    accountAliases,
+    inferenceAccounts: inference,
     authHandler: createCodexRpcHandler(coordinator, { openExternal: openCodexAuthUrl }),
     usageReader,
     accountUsageReader,
+    connectorSessions,
     planHistoryReader,
     usageProfileReader,
     resetCreditService,
@@ -866,17 +978,23 @@ export function apply(ctx, config = {}) {
     voicePreview,
     composerPredictions,
     onAccountChanged: (endpoint, id) => {
+      if (endpoint === 'account/remove') clearBindings(id)
+      if (endpoint === 'logout' || endpoint === 'login/status') clearBindings()
       clearAccountCaches(); quotaRetryHandler.notifyAccountChanged(); accountFailover.clear()
       if (endpoint === 'account/remove' && typeof id === 'string') void accountProxyStore.removeAccount(id).catch(() => {})
       if (endpoint === 'logout') void accountProxyStore.clearAccounts().catch(() => {})
-      const { account } = connectorSelection()
-      if (account === DEFAULT_CONNECTOR_ACCOUNT || endpoint === 'logout' || endpoint === 'login/status' || (endpoint === 'account/remove' && id === account)) connectorAccounts.clear()
+      if (endpoint === 'account/select') connectorAccounts.activeChanged()
+      else connectorAccounts.clear()
     },
     diagnosticsReader: () => createSubscriptionDiagnostics({ auth, preferences, login: coordinator.supportState(), network, modelCatalog, connection, compaction, review: provider, operations: diagnosticOperations, runtimeManagement, storage: () => usageReader.storage(), tools: ctx.tools }),
     onCleanupFailure: () => diagnosticOperations.record('account/cleanup', 'failed'),
     modelCatalog,
     subagentCatalog,
-    closeConnections: () => { connection.dispose(); network.drainModelProxyPool?.() },
+    closeConnections: endpoint => {
+      if (endpoint === 'account/select') connection.dispose({ drain: true, preservePinned: true })
+      else connection.dispose()
+      network.drainModelProxyPool?.()
+    },
     originalImages,
     resolveInheritedOriginal: (sessionId, assetId) => inheritedOriginalImageRef(ctx.get?.('sessions')?.get?.(sessionId), assetId),
   })
