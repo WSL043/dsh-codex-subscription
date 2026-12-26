@@ -1,10 +1,13 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { LlmError } from '@deepseek-ai/dsh-llm'
+import { createUserMessage, LlmError } from '@deepseek-ai/dsh-llm'
 import { scopedStream, wrapExecutionAdapter } from './execution-adapter.js'
 import { isDshAutoReview } from './pi-ai-runtime.js'
 import { installPersistentSleep } from './persistent-sleep.js'
 
 const provider = 'openai-codex'
+const clockSource = 'codex-persistent-time'
+const minute = 60_000
+const isReading = message => message.source.kind === 'time-context' || message.source.kind === clockSource
 const selected = config => config?.provider === provider && config.reasoningEffort === 'persistent'
 const root = agent => agent?.session && !['subagent', 'side'].includes(agent.session.header?.origin)
 const unavailable = () => new LlmError('Persistent requires a matching live root request and an account that advertises this preset', 'UNSUPPORTED_OPTION')
@@ -47,7 +50,10 @@ export function createPersistentPreset({ catalog, resolveAgent, now = Date.now }
       sleeping.set(id, entry)
       return () => {
         if (sleeping.get(id) === entry) sleeping.delete(id)
-        if (turn) turn.waited = entry.elapsed + Math.max(0, Date.now() - start)
+        if (turn) {
+          turn.waited = entry.elapsed + Math.max(0, Date.now() - start)
+          turn.reading = undefined
+        }
       }
     },
     read(id, wake, waitId) {
@@ -85,14 +91,39 @@ export function createPersistentPreset({ catalog, resolveAgent, now = Date.now }
       'Before finishing, consider what another pass could meaningfully complete, improve, or verify within scope. Do that work now and reassess.',
       'Give progress updates during long work. If waiting on an external condition is necessary, use codex_sleep when available, then recheck. Respect cancellation, permissions and tool limits.',
       'Stop when complete, genuinely blocked, or out of time. Do not invent extra work, wait to fill the budget, or schedule future runs. Only the latest runtime context applies.',
-      `Current UTC time: ${new Date(request.time).toISOString()}. Turn deadline: ${new Date(request.deadline).toISOString()}.`,
+      `Turn deadline: ${new Date(request.deadline).toISOString()}.`,
     ].join(' ')
+  }
+  async function remind({ agent, turn, step, messages, signal, modelSelection }, next) {
+    const decision = await next()
+    if (decision.kind === 'reject' || signal.aborted || !root(agent)) return decision
+    if (!decision.messages.length && (step === 1 || messages.length)) return decision
+    const selection = modelSelection ?? agent.model?.current?.() ?? agent.options
+    const budget = selected(selection) && metadata(selection.model)
+    if (!budget || decision.messages.some(isReading)) return decision
+
+    const clock = turns.get(agent.session)
+    const time = now()
+    if (clock?.turn === turn && clock.reading && !decision.startsRequestSeries) {
+      const elapsed = time - clock.reading.time
+      const interval = clock.anchor + budget.budgetSeconds * 1000 - time <= minute ? 1000 : minute
+      if (elapsed >= 0 && elapsed < interval && renew(clock.anchor, time, budget.refreshIntervalSeconds) === clock.anchor) return decision
+    }
+    const text = `Current UTC time: ${new Date(time).toISOString().slice(0, 19)}Z`
+    const reading = createUserMessage({
+      content: [{ type: 'text', text: `<system-reminder>\n${text}\n</system-reminder>` }],
+      source: { kind: clockSource, form: 'snapshot', sections: [{ name: clockSource, text }] },
+    })
+    return { ...decision, messages: [...decision.messages, reading] }
   }
   async function prepareRequest(agent, config, signal, turn) {
     const session = agent.session
     let clock = turns.get(session)
     if (clock) clock.request = undefined
-    if (!selected(config) || !root(agent)) return
+    if (!selected(config) || !root(agent)) {
+      if (clock) clock.reading = undefined
+      return
+    }
     const budget = metadata(config.model)
     if (!budget) throw unavailable()
     signal.throwIfAborted()
@@ -105,7 +136,7 @@ export function createPersistentPreset({ catalog, resolveAgent, now = Date.now }
     }
     const time = now()
     clock.anchor = renew(clock.anchor, time, budget.refreshIntervalSeconds)
-    clock.request = { signal, model: config.model, time, deadline: clock.anchor + budget.budgetSeconds * 1000 }
+    clock.request = { signal, model: config.model, deadline: clock.anchor + budget.budgetSeconds * 1000 }
   }
   const stream = (factory, options, captured) => {
     if (!selected(options)) return scopedStream(scope, undefined, factory, options)
@@ -129,15 +160,33 @@ export function createPersistentPreset({ catalog, resolveAgent, now = Date.now }
       const prompt = ctx.get?.('systemPrompt')
       if (typeof prompt?.context !== 'function' || typeof prompt.refreshContext !== 'function') return () => {}
       const disposePrompt = prompt.context({ name: 'dsh-codex-subscription:persistent', order: 9001, text: guidance, interpolate: false, required: true })
+      // time-context also prepends its listener. Wrap it again after a late mount
+      // so next() returns the native reading before we decide whether to add one.
+      const listen = () => ctx.on('agent/pre-step', remind, { prepend: true })
+      let disposeReminder = listen()
+      const disposeStatus = ctx.on('internal/status', fiber => {
+        if (fiber.runtime?.name !== 'time-context') return
+        disposeReminder()
+        disposeReminder = listen()
+      })
       const disposeEvents = ctx.on('session/event', (session, event) => {
         if (event.type === 'turn/start') turns.set(session, { turn: event.data.turn, anchor: event.time })
         if (event.type === 'turn/end') turns.delete(session)
+        const clock = turns.get(session)
+        if (!clock?.request) return
+        if (event.type === 'user/message' && isReading(event.data)) {
+          clock.reading = { time: event.time, seq: event.seq }
+        } else if ((event.type === 'compaction/end' && !event.data.error) ||
+          (clock.reading && event.surfaceOp?.op === 'replace' && event.sourceEventSeqs?.includes(clock.reading.seq))) {
+          clock.reading = undefined
+        }
       })
       installed = true
       const disposeSleep = installPersistentSleep(ctx, active, monitor)
       return () => {
         installed = false; turns = new WeakMap()
         sleeping.clear()
+        disposeStatus(); disposeReminder()
         disposeSleep(); disposeEvents(); disposePrompt()
       }
     },
