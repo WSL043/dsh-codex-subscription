@@ -17,6 +17,15 @@ function renew(anchor, time, interval) {
   return interval > 0 && time - anchor >= interval * 1000 ? time : anchor
 }
 
+function readingDue(clock, time, budget) {
+  const last = clock.reading?.time
+  if (last === undefined || time < last || time - last >= minute) return true
+  if (budget.refreshIntervalSeconds) return renew(clock.anchor, time, budget.refreshIntervalSeconds) !== clock.anchor
+  const deadline = clock.anchor + budget.budgetSeconds * 1000
+  if (time >= deadline) return last < deadline
+  return deadline - time <= minute && time - last >= 1000
+}
+
 // A plugin reload in an open turn misses turn/start. Replay just the open tail in batches,
 // never the previous turn or a fork’s inherited prefix. No prompt text is parsed as policy.
 async function restoreAnchor(session, turn, interval, signal) {
@@ -104,11 +113,7 @@ export function createPersistentPreset({ catalog, resolveAgent, now = Date.now }
 
     const clock = turns.get(agent.session)
     const time = now()
-    if (clock?.turn === turn && clock.reading && !decision.startsRequestSeries) {
-      const elapsed = time - clock.reading.time
-      const interval = clock.anchor + budget.budgetSeconds * 1000 - time <= minute ? 1000 : minute
-      if (elapsed >= 0 && elapsed < interval && renew(clock.anchor, time, budget.refreshIntervalSeconds) === clock.anchor) return decision
-    }
+    if (clock?.turn === turn && !decision.startsRequestSeries && !readingDue(clock, time, budget)) return decision
     const text = `Current UTC time: ${new Date(time).toISOString().slice(0, 19)}Z`
     const reading = createUserMessage({
       content: [{ type: 'text', text: `<system-reminder>\n${text}\n</system-reminder>` }],

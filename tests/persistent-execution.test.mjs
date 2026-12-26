@@ -9,13 +9,13 @@ import { ultraCatalogPreset } from '../src/ultra-effort.js'
 const route = { provider: 'openai-codex', model: 'gpt-6.3-astra', reasoningEffort: 'persistent' }
 const hour = 3_600_000
 const user = (text, source = { kind: 'user' }) => createUserMessage({ content: [{ type: 'text', text }], source })
-function fixture(t, { history = [], interval = 43_200 } = {}) {
+function fixture(t, { history = [], interval = 43_200, budgetSeconds = 86_400 } = {}) {
   const listeners = {}, prompts = new Map(), controller = new AbortController()
   const { signal } = controller
   let time = 0, enabled = true, config = route
   const session = { id: 'fixture', header: {}, seq: history.length, readEvents: async (from, to) => history.slice(from, to) }
   const agent = { session, model: { current: () => config } }
-  const catalog = { metadata: id => enabled && id === route.model ? { persistent: { budgetSeconds: 86_400, refreshIntervalSeconds: interval } } : {} }
+  const catalog = { metadata: id => enabled && id === route.model ? { persistent: { budgetSeconds, refreshIntervalSeconds: interval } } : {} }
   const prompt = { context(entry) { prompts.set(entry.name, entry); return () => prompts.delete(entry.name) }, refreshContext() {} }
   const ctx = { get: name => name === 'systemPrompt' ? prompt : undefined, on(name, handler) {
     const list = listeners[name] ??= new Set(); list.add(handler); return () => list.delete(handler)
@@ -117,16 +117,19 @@ test('Persistent clocks advance only on commit, then after a minute, wake or com
 })
 
 test('Persistent clocks refresh at renewal and once per second in the final fixed minute', async t => {
-  const renewal = fixture(t)
+  const renewal = fixture(t, { budgetSeconds: 60, interval: 60 })
   renewal.emit('turn/start')
-  checkClock(await renewal.enter(12 * hour - 1000, 1, [user('start')]), 12 * hour - 1000)
-  checkClock(await renewal.enter(12 * hour, 2), 12 * hour)
+  checkClock(await renewal.enter(58_000, 1, [user('start')]), 58_000)
+  assert.deepEqual(await renewal.enter(59_000, 2), [])
+  checkClock(await renewal.enter(60_000, 3), 60_000)
   const fixed = fixture(t, { interval: 0 }), lastMinute = 24 * hour - 60_000
   fixed.emit('turn/start')
   checkClock(await fixed.enter(lastMinute - 1000, 1, [user('start')]), lastMinute - 1000)
   checkClock(await fixed.enter(lastMinute, 2), lastMinute)
   assert.deepEqual(await fixed.enter(lastMinute + 999, 3), [])
   checkClock(await fixed.enter(lastMinute + 1000, 4), lastMinute + 1000)
+  checkClock(await fixed.enter(24 * hour, 5), 24 * hour)
+  assert.deepEqual(await fixed.enter(24 * hour + 1000, 6), [])
 })
 
 test('Persistent clocks respect the admitted batch and the captured root selection', async t => {
