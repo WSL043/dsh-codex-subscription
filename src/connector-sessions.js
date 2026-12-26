@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { menuAccounts } from './account-aliases.js'
 import { sessionValues } from './session-preferences.js'
 import { connectorAccess, connectorDefaults, limitAccess, validSource } from './connector-policy.js'
 import { normalizeConnectorMode } from './settings-contract.js'
@@ -10,7 +11,7 @@ const valid = value => validSource(value?.source) && connectorAccess.includes(va
 const unavailable = () => new Error('Connector identity or parent permissions unavailable; check the conversation settings')
 
 // A child freezes its own preference, never the permission ceiling of its ancestors.
-export function createConnectorSessions({ directory, settings, live, resolve, vault, inference, providerOf, now = Date.now }) {
+export function createConnectorSessions({ directory, settings, live, resolve, vault, aliases, inference, providerOf, now = Date.now }) {
   const records = sessionValues(directory, 'connector', follow, valid)
   const started = now()
   const initializing = new Map()
@@ -86,9 +87,7 @@ export function createConnectorSessions({ directory, settings, live, resolve, va
     if (typeof id !== 'string' || !id || id.length > 512 || Object.keys(payload).some(k => !['sessionId','change','expected'].includes(k))) throw unavailable()
     const session = await resolve(id, signal)
     if (!session || child(session)) throw unavailable()
-    const accounts = (await vault.list()).map(({ id, label, email, active }, index) => ({
-      id, active, label: `${index + 1} · ${Array.from(label || email || '')[0] ?? ''}***`,
-    }))
+    const accounts = menuAccounts(await vault.list(), aliases)
     signal?.throwIfAborted()
     const config = settings.get()
     if (!config.sessionConnectors || normalizeConnectorMode(config.connectors) === 'off') throw unavailable()
@@ -110,7 +109,7 @@ export function createConnectorSessions({ directory, settings, live, resolve, va
       route = policy(session, config, true)
     }
     const effective = accounts.find(row => route.account === '' ? row.active : row.id === route.account)
-    return { accounts, writable, source: route.pref.source, mode: route.pref.mode, effective: effective?.label,
+    return { accounts, writable, source: route.pref.source, mode: route.pref.mode, effectiveId: effective?.id,
       access: route.mode, ceiling: route.ceiling, revision: route.revision, inference: route.provider === 'openai-codex' }
   }
   return { selection, menu, created, ready: session => initializing.get(session?.id),

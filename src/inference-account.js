@@ -1,9 +1,10 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { accountChoices } from './session-preferences.js'
+import { menuAccounts } from './account-aliases.js'
 
 // The host resolves a key with (provider, profile), not the session. Bind the
 // account around iterator creation AND advancement, including prepared calls.
-export function inferenceAccounts({ directory, vault, live, resolve, writable, authorized, onAttempt, now = Date.now }) {
+export function inferenceAccounts({ directory, vault, aliases, live, resolve, writable, authorized, onAttempt, now = Date.now }) {
   const choices = accountChoices(directory)
   const local = new AsyncLocalStorage()
   const started = now()
@@ -49,9 +50,7 @@ export function inferenceAccounts({ directory, vault, live, resolve, writable, a
         if (account === undefined) throw new Error('Unable to initialize the child account')
       }
     }
-    const accounts = (await vault.list()).map(({ id, label, email, active }, index) => ({
-      id, active, label: `${index + 1} · ${Array.from(label || email || '')[0] ?? ''}***`,
-    }))
+    const accounts = menuAccounts(await vault.list(), aliases)
     signal?.throwIfAborted()
     if (account !== undefined) {
       if (!directory || !writable() || !(account === '' || (!session && ['inherit', 'global'].includes(account)) || accounts.some(a => a.id === account))) {

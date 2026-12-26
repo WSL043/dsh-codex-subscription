@@ -239,6 +239,8 @@ Speed and output detail changes in the composer or model menu are saved to that 
 
 In the native model menu, **Inference account** follows the global account by default. Select a signed-in account (including the current one) to pin future inference in this conversation, or choose **Follow global account** to release it. This does not switch the global or connector account. A missing sign-in or model permission requires reauthorization or manual selection, not a silent fallback. The model list still comes from the global catalog.
 
+Choose **Edit alias** in the account list on Start to save or clear a profile-local name. Account selectors show the full email (or a name or number if unavailable), alongside the alias. Click an email in the account list to temporarily hide it there. Take care when sharing your screen and never use secrets as aliases. Editing a name does not change sign-in or conversation bindings.
+
 For new subtasks, keep the previous behavior, inherit the Codex parent’s account, snapshot the global account at launch, or select a specific account. Changing this default does not migrate running tasks.
 
 Automatic account switching is **off by default**. With multiple ChatGPT accounts saved, enable **Switch accounts on failure** to recover after quota exhaustion or repeated capacity errors. It changes the active account for future requests in all conversations while ongoing requests can finish. Each step has at most three recovery retries, including at most one retry on the same account; exhausted recovery ends with the original error.

@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
+import { accountNames } from './account-names.js'
 import { CHANNEL, unwrap } from './rpc-contract.js'
 import { connectorAccess, limitAccess } from './connector-policy.js'
 import { usePreferenceSnapshot } from './client-shared.js'
@@ -28,11 +29,12 @@ export function registerConnectorMenu(slots, inject) {
 }
 
 function Choices({ t, source, mode, accounts, ceiling, child, inference, disabled, save }) {
+  const names = accountNames(accounts, t)
   const sources = [
     ['global', t('connectorGlobal')],
     ...(child ? [['parent', t('connectorParent')]] : []),
     ['inference', t('connectorInference'), !inference],
-    ...accounts.map(({ id, label }) => [`id:${id}`, label]),
+    ...accounts.map(({ id }, index) => [`id:${id}`, names[index]]),
   ]
   const permissions = connectorAccess.map(id => [id, id === 'global' ? t('connectorGlobal') : t(`connectors_${id}`),
     id !== 'global' && limitAccess(ceiling, id) !== id])
@@ -52,9 +54,7 @@ function Choices({ t, source, mode, accounts, ceiling, child, inference, disable
 
 export function ConnectorDefaults({ preference, snapshot, accountSnapshot, t }) {
   const locked = snapshot.saving || !snapshot.writable
-  const accounts = (accountSnapshot?.account?.accounts ?? []).map(({ id, label, email }, index) => ({
-    id, label: `${index + 1} · ${Array.from(label || email || '')[0] ?? ''}***`,
-  }))
+  const accounts = accountSnapshot?.account?.accounts ?? []
   return <>
     <SwitchRow t={t} title={t('connectorSessionSwitch')} hint={t('connectorSessionHint')} loaded
       checked={snapshot.sessionConnectors} disabled={locked} onChange={sessionConnectors => { void preference.set({ sessionConnectors }) }} />
@@ -97,8 +97,10 @@ function Selection({ rpc, sessionId, detail, t, openPane, locked, dismiss, repor
     finally { setBusy(false) }
   }
   const label = t('connectors')
+  const selected = value?.accounts.findIndex(item => item.id === value.effectiveId)
+  const effective = selected >= 0 ? accountNames(value.accounts, t)[selected] : undefined
   const summary = failed ? t('connectorSettingsUnavailable') : !value ? t('featureLoading')
-    : `${value.effective ?? t('accountUnavailable')} · ${t(`connectors_${value.access}`)}`
+    : `${effective ?? t('accountUnavailable')} · ${t(`connectors_${value.access}`)}`
   if (!detail) return <button type="button" role="menuitem" className="codexModelSelectCell" data-model-menu-pane={key}
     disabled={locked || failed || !value} title={`${label} · ${summary}`} onClick={() => openPane({ key, title: label })}>
     <span className="codexModelSelectCellLabel">{label}</span><span className="codexModelSelectCellValue">{summary}</span>
@@ -108,7 +110,7 @@ function Selection({ rpc, sessionId, detail, t, openPane, locked, dismiss, repor
     <button type="button" autoFocus disabled={busy} onClick={dismiss}>{t('activeOnly')} · {label} ×</button>
     <strong role="status">{summary}</strong>
     {value && <Choices {...value} t={t} disabled={locked || !value.writable || busy || failed} save={save} />}
-    {value?.source === 'inference' && !value.effective && <small>{t('connectorNoInference')}</small>}
+    {value?.source === 'inference' && !effective && <small>{t('connectorNoInference')}</small>}
     <small>{t('connectorAccountDisclosure')}</small>
   </div>
 }

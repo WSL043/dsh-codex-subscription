@@ -61,7 +61,7 @@ test('session settings survive restart; switch off ignores them and rejects stal
   const { policies, boot, session, set, config } = await setup(t)
   const a = session('a'), b = session('b')
   const old = await set(a, { source: 'id:A' })
-  assert.equal(old.effective, '1 · N***')
+  assert.equal(old.effectiveId, 'A')
   assert.equal(policies.selection(b).account, 'B')
   await set(a, { mode: 'read' })
   await assert.rejects(policies.menu({ sessionId: a.id, change: { source: 'global' }, expected: old.revision }))

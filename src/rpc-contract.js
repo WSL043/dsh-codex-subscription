@@ -3,6 +3,7 @@ export const RPC_ENDPOINTS = Object.freeze([
   'status', 'login/start', 'login/status', 'login/submit', 'login/cancel', 'logout',
   'account/select', 'account/remove', 'proxy/status', 'proxy/save', 'proxy/test', 'usage', 'usage/accounts', 'usage/history', 'usage/profile', 'diagnostics',
   'preferences/status', 'preferences/models', 'preferences/update',
+  'account/alias',
   'account/routing',
   'connectors/routing',
   'default-model/status', 'default-model/select', 'default-model/reset',
