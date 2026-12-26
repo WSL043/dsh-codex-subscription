@@ -61,6 +61,12 @@ See the [official DSH run guide](https://github.com/deepseek-ai/deepseek-harness
 - Need Linux, or prefer a community portable build? Use [DSH-Portable](https://github.com/WSL043/DSH-Portable), a community portable desktop distribution for Windows, macOS, and Linux.
 - Prefer the official route? Follow the [DeepSeek Harness run guide](https://github.com/deepseek-ai/deepseek-harness#run).
 
+**Conversation connectors (off by default).** Enable **Configure connectors in the model menu** in Web & tools → ChatGPT connectors. In a native model menu with extension support, use the single connector row to follow the global connector setting, follow this conversation’s Codex inference identity, or pin a signed-in account. Choose a lower access level independently. Disabling the switch hides the row and ignores saved overrides until re-enabled. The global connector and other-model switches remain authoritative.
+
+Other providers can use the global choice or a pin. Following inference without a confirmed Codex identity blocks calls instead of borrowing another account. Describe tools again after changing identity or permissions. Old approvals do not authorize a new identity. Connector results can enter the context of another account or model provider.
+
+**New DSH subagents** can follow global settings or use separate account and access defaults, including a snapshot of the parent connector account. Separate access starts read-only. Global and ancestor permissions cap each call, including after a parent tightens its settings. An unverifiable parent blocks calls. This policy only governs this plugin’s connector tools, not tools inside native Codex subprocesses.
+
 </details>
 
 <a id="install"></a>
@@ -230,6 +236,12 @@ Model access and quota depend on your account.
 Choose the model for the task, then adjust reasoning for how much analysis you need and speed for how quickly a supported request runs. Response verbosity changes the requested level of detail. In **Web & tools**, use search to find pages and webpage reading to open a URL you already have.
 
 Speed and output detail changes in the composer or model menu are saved to that conversation only. The plugin settings set defaults for new conversations; existing conversations keep their values unless explicitly set to **Follow default**. Conversations created before the upgrade start with the defaults in effect when this feature is first enabled. A Codex subscription subagent inherits the Codex parent’s effective speed, falling back to Standard if the child model does not support that tier.
+
+In the native model menu, **Inference account** follows the global account by default. Select a signed-in account (including the current one) to pin future inference in this conversation, or choose **Follow global account** to release it. This does not switch the global or connector account. A missing sign-in or model permission requires reauthorization or manual selection, not a silent fallback. The model list still comes from the global catalog.
+
+Choose **Edit alias** in the account list on Start to save or clear a profile-local name. Account selectors show the full email (or a name or number if unavailable), alongside the alias. Click an email in the account list to temporarily hide it there. Take care when sharing your screen and never use secrets as aliases. Editing a name does not change sign-in or conversation bindings.
+
+For new subtasks, keep the previous behavior, inherit the Codex parent’s account, snapshot the global account at launch, or select a specific account. Changing this default does not migrate running tasks.
 
 Automatic account switching is **off by default**. With multiple ChatGPT accounts saved, enable **Switch accounts on failure** to recover after quota exhaustion or repeated capacity errors. It changes the active account for future requests in all conversations while ongoing requests can finish. Each step has at most three recovery retries, including at most one retry on the same account; exhausted recovery ends with the original error.
 

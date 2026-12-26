@@ -6,6 +6,7 @@ import vm from 'node:vm'
 import test from 'node:test'
 import { SlotCore } from './helpers/slot-core-compat.mjs'
 import * as settingsContract from '../src/settings-contract.js'
+import { accountNames } from '../src/account-names.js'
 import { en, zh } from '../src/client-locales.js'
 import { registerModelPickerExtensions } from '../src/client-model-picker-slot.js'
 import { createPreferenceController } from '../src/preference-controller.js'
@@ -81,6 +82,7 @@ async function component(file, name, props, additions = {}, invoke = (fn, value)
   const shared = { useAccountStatusSnapshot: () => ({ status: 'ready', account: { authenticated: true } }),
     usePreferenceSnapshot: () => ({}), uiLocale: () => 'en-US', fill: value => value, percent: String, windowLabel: String, validDate }
   const dependencies = { react: hooks, 'react/jsx-runtime': { jsx: element, jsxs: element },
+    './account-names.js': { accountNames },
     './client-shared.js': shared, './rpc-contract.js': { CHANNEL: 'fixture' },
     './client-recovery.js': { recoveryCall: (rpc, endpoint, payload) => rpc.call('fixture', endpoint, payload) },
     ...additions }
@@ -405,7 +407,7 @@ test('yielding the model menu keeps speed available in settings and maps saved l
   } finally { h.dispose() }
 })
 
-test('account changes re-mask email and signing out requires a separate confirmation', async () => {
+test('account selection shows full emails, allows hiding and requires separate logout confirmation', async () => {
   const calls = []
   const account = id => ({ authenticated: true, accounts: [{ id, active: true, email: `${id}@example.test` }] })
   const h = await component('client-account.jsx', 'AccountCard', {
@@ -421,11 +423,11 @@ test('account changes re-mask email and signing out requires a separate confirma
   }
   const click = label => { nodes(h.tree, node => node.props.children === label)[0].props.onClick(); h.render() }
   try {
-    assert.notEqual(email().props.children, 'first@example.test')
-    email().props.onClick(); h.render()
     assert.equal(email().props.children, 'first@example.test')
+    email().props.onClick(); h.render()
+    assert.notEqual(email().props.children, 'first@example.test')
     h.render({ account: account('second') })
-    assert.notEqual(email().props.children, 'second@example.test')
+    assert.equal(email().props.children, 'second@example.test')
     click('logout'); assert.deepEqual(calls, [])
     click('removeCancel'); assert.deepEqual(calls, [])
     click('logout'); click('signOutConfirm')
@@ -611,13 +613,13 @@ test('connector settings distinguish the selected connector account from the cur
     assert.ok(trigger['aria-label'].startsWith(t('connectorAccountTitle')))
     assert.ok(trigger['aria-label'].includes(t('connectorAccountFollow')))
     const [current, disclosure] = trigger['aria-describedby'].split(' ').map(id => byId(id).props.children)
-    assert.match(current, /Model workspace · w•••r@example.com/u)
+    assert.match(current, /Model workspace · writer@example.com/u)
     assert.match(disclosure, /model used in this chat.*DSH conversation history/u)
     trigger.onClick(); host.render()
     assert.equal(menu().open, true)
     assert.equal(menu().selectedId, '')
     assert.equal(menu().items[1].id, 'local-vault-A')
-    assert.match(menu().items[1].label, /App workspace · r•••r@example.com/u)
+    assert.match(menu().items[1].label, /App workspace · reader@example.com/u)
     menu().onSelect(menu().items[1].id); host.render()
     assert.equal(menu().open, false)
     assert.match(menu().anchor.props['aria-label'], /App workspace/u)
@@ -766,13 +768,13 @@ test('duplicate account labels get stable roster ordinals and only the current a
   try {
     host.render({ accountSnapshot: accountRoster(duplicate) })
     const names = menu().items.slice(1).map(item => item.label)
-    assert.match(names[0], /Team \$& \(account 1\)/u)
-    assert.match(names[1], /Team \$& \(account 2\).*current Codex account/u)
-    assert.ok(names.every(name => !name.includes('local-vault') && !name.includes('private@example.com')))
+    assert.ok(names[0].includes('Team $& · private@example.com · #1'))
+    assert.match(names[1], /#2.*current Codex account/u)
+    assert.ok(names.every(name => !name.includes('local-vault') && name.includes('private@example.com')))
     host.render({ accountSnapshot: accountRoster(duplicate.map(candidate => ({ ...candidate, active: !candidate.active }))) })
     const switched = menu().items.slice(1).map(item => item.label)
     assert.equal(switched[0], t('connectorAccountActiveOption').replace('{label}', () => names[0]))
-    assert.match(switched[1], /Team \$& \(account 2\)/u)
+    assert.ok(switched[1].endsWith(' · #2'))
     assert.doesNotMatch(switched[1], /current Codex account/u)
     assert.equal(menu().selectedId, 'local-vault-A')
   } finally { host.dispose() }

@@ -27,7 +27,7 @@ function read(file) {
 
 // New records must not replace another opener's snapshot. Updates publish the
 // full pair atomically; read/modify/write does not yield within the Host.
-function stage(file, value) {
+export function stage(file, value) {
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
   const temporary = file + '.' + randomUUID() + '.tmp'
   const fd = openSync(temporary, 'wx', 0o600)
@@ -53,6 +53,40 @@ function publish(file, value) {
   catch (error) { if (error.code !== 'EEXIST') throw error; return read(file) }
   finally { rmSync(temporary, { force:true }) }
   return value
+}
+
+// This independent file never enters model-accessible response preferences.
+export function accountChoices(directory) {
+  return sessionValues(directory, 'account', '', value => typeof value === 'string')
+}
+
+export function sessionValues(directory, field, fallback, valid) {
+  const path = session => {
+    if (!directory) return undefined
+    const key = session && createHash('sha256').update(JSON.stringify([session.id, headerOf(session)?.createdAt])).digest('hex')
+    return join(directory, key ? key + '.json' : 'children.json')
+  }
+  const get = session => {
+    const file = path(session)
+    if (!file) return fallback
+    let text
+    try { text = readFileSync(file, 'utf8') }
+    catch (error) { if (error.code === 'ENOENT') return fallback; throw error }
+    const row = JSON.parse(text)
+    if (row?.version !== 1 || !valid(row[field])) throw new Error('Invalid session preference')
+    return row[field]
+  }
+  function set(session, value, initial = false) {
+    const file = path(session)
+    if (!file) throw new Error('Account preferences unavailable')
+    const temp = stage(file, { [field]: value })
+    try {
+      if (!initial) renameSync(temp, file)
+      else copyFileSync(temp, file, constants.COPYFILE_EXCL)
+    } catch (error) { if (!initial || error.code !== 'EEXIST') throw error }
+    finally { rmSync(temp, { force: true }) }
+  }
+  return { get, set }
 }
 
 /**

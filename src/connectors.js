@@ -176,22 +176,29 @@ const connectorsOff = () => new Error('ChatGPT connectors are turned off in the 
 
 /** Resolve the vault identity once per tool operation. The bound client never reads the active credential slot. */
 export function createConnectorAccountRouter({ vault, getSelection, createAuth, fetch, now, runForAccount }) {
-  let current
+  const legacy = {}
+  let routes = new WeakMap()
+  const seenScoped = new WeakSet()
   let revision = 0
+  let activeRevision = 0
   return Object.freeze({
-    clear() { revision++; current = undefined },
-    async open(signal) {
-      const selection = getSelection()
+    clear() { revision++; routes = new WeakMap() },
+    activeChanged() { activeRevision++ },
+    async open(signal, session) {
+      const key = session ?? legacy
+      const selection = getSelection(session)
       if (selection.mode === 'off') throw connectorsOff()
       const openedAt = revision
       const fixed = selection.account !== DEFAULT_CONNECTOR_ACCOUNT
+      const activeAt = activeRevision
       const { mode } = selection
       const id = fixed ? selection.account : await vault.activeId()
       if (id === undefined) throw new Error('ChatGPT subscription is not signed in')
       const checkSelection = signal => {
         signal?.throwIfAborted()
-        const next = getSelection()
-        if (openedAt !== revision || next.account !== selection.account || next.mode !== selection.mode) {
+        const next = getSelection(session)
+        if (openedAt !== revision || (!fixed && activeAt !== activeRevision) || next.revision !== selection.revision
+          || next.account !== selection.account || next.mode !== selection.mode) {
           throw new Error('ChatGPT connector account or permissions changed; run the tool again')
         }
       }
@@ -205,27 +212,30 @@ export function createConnectorAccountRouter({ vault, getSelection, createAuth, 
         }
       }
       await assertCurrent(signal) // Also check the vault before returning a cached tool list.
-      if (current?.id !== id || current.fixed !== fixed || current.mode !== mode) {
-        // Drop the old route, including any cached or in-flight list. Key by the local
-        // vault ID (different identities can belong to the same ChatGPT workspace).
-        const scopedFetch = typeof runForAccount === 'function'
-          ? (input, init) => runForAccount(id, () => fetch(input, init))
-          : fetch
-        const client = createConnectorsClient({
-          getAuth: createAuth(id), readCredential: () => vault.readAccount(id), assertCurrent, fetch: scopedFetch, now,
-        })
-        const describeAccount = async signal => {
-          const accounts = await vault.list()
-          await assertCurrent(signal)
-          const index = accounts.findIndex(account => account.id === id)
-          if (index < 0) throw new Error('The selected ChatGPT connector account is no longer signed in')
-          const label = oneLine(accounts[index].label)
-          return accounts.some((account, i) => i !== index && oneLine(account.label) === label)
-            ? `${label} (account ${index + 1})` : label
-        }
-        current = { id, fixed, mode, client, describeAccount }
+      const current = routes.get(key)
+      if (current?.id === id && current.fixed === fixed && current.mode === mode && current.revision === selection.revision
+          && (fixed || current.activeAt === activeAt)) return current
+      // Each client retains its own session-bound validity checks, even for a shared login.
+      if (selection.scoped) seenScoped.add(key)
+      const scopedFetch = typeof runForAccount === 'function'
+        ? (input, init) => runForAccount(id, () => fetch(input, init))
+        : fetch
+      const client = createConnectorsClient({
+        getAuth: createAuth(id), readCredential: () => vault.readAccount(id), assertCurrent, fetch: scopedFetch, now,
+      })
+      const describeAccount = async signal => {
+        const accounts = await vault.list()
+        await assertCurrent(signal)
+        const index = accounts.findIndex(account => account.id === id)
+        if (index < 0) throw new Error('The selected ChatGPT connector account is no longer signed in')
+        const label = oneLine(accounts[index].label)
+        return accounts.some((account, i) => i !== index && oneLine(account.label) === label)
+          ? `${label} (account ${index + 1})` : label
       }
-      return current
+      const route = { id, fixed, mode, client, describeAccount, activeAt, revision: selection.revision,
+        described: seenScoped.has(key) ? new Map() : undefined }
+      routes.set(key, route)
+      return route
     },
   })
 }
@@ -307,7 +317,7 @@ export function createConnectorTools({ open, getApproval, allowed }) {
     isConcurrencySafe: () => true,
     async execute(args, exec) {
       guard()
-      const { client } = await open(exec.signal)
+      const { client } = await open(exec.signal, exec.agent?.session)
       const tools = await client.listTools({ signal: exec.signal })
       if (typeof args.query !== 'string' || args.query.trim() === '') return { connectors: summarizeConnectors(tools) }
       const limit = Math.min(40, Math.max(1, Number.isInteger(args.limit) ? args.limit : 15))
@@ -323,8 +333,9 @@ export function createConnectorTools({ open, getApproval, allowed }) {
     isConcurrencySafe: () => true,
     async execute(args, exec) {
       guard()
-      const { client } = await open(exec.signal)
+      const { client, described } = await open(exec.signal, exec.agent?.session)
       const tool = await find(client, args.name, exec.signal)
+      described?.set(tool.name, tool)
       const schema = JSON.stringify(tool.inputSchema)
       return { name: tool.name, connector: tool.connector, readOnly: tool.readOnly, description: tool.description, inputSchema: schema.length > MAX_SCHEMA ? { truncated: clip(schema, MAX_SCHEMA) } : tool.inputSchema }
     },
@@ -341,9 +352,11 @@ export function createConnectorTools({ open, getApproval, allowed }) {
     isConcurrencySafe: () => false,
     async execute(args, exec) {
       guard()
-      const { client, mode, describeAccount } = await open(exec.signal)
+      const { client, mode, describeAccount, described } = await open(exec.signal, exec.agent?.session)
+      if (described && !described.has(args.name)) throw new Error('Describe this tool with chatgpt_connectors_describe for the current account before calling it')
       if (mode !== 'read' && mode !== 'ask' && mode !== 'write') throw connectorsOff()
       const tool = await find(client, args.name, exec.signal)
+      if (described && described.get(tool.name) !== tool) throw new Error('Connector tool metadata changed; describe it again')
       const input = record(args.arguments) ? args.arguments : {}
       if (!tool.readOnly && mode !== 'write') {
         if (mode !== 'ask') throw new Error(`${tool.name} changes data and connectors are set to read-only; ask the user to allow writes in the plugin settings`)

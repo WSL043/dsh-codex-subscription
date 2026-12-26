@@ -29,6 +29,7 @@ import { registerModelPickerExtensions } from './client-model-picker-slot.js'
 import { quotaUsageController } from './client-quota.jsx'
 import { VoiceCallButton } from './client-voice-call.jsx'
 import { CodexSection, ProjectAction } from './client-section.jsx'
+import { CONNECTOR_CSS, registerConnectorMenu } from './client-connector-routing.jsx'
 import { registerSubscriptionSettings, subscriptionSettingsOpener } from './subscription-settings-entry.js'
 import { registerOptionalKeyedSlot, registerOptionalSingleSlot } from './client-optional-slot.js'
 import { createClientIncidentDiagnostics } from './client-incident-diagnostics.js'
@@ -68,7 +69,7 @@ export function apply(ctx) {
   ctx.effect(() => {
     const tag = document.createElement('style')
     tag.dataset.plugin = 'dsh-codex-subscription'
-    tag.textContent = STYLE + IMAGE_PREVIEWS_CSS + PREDICTION_CSS
+    tag.textContent = STYLE + IMAGE_PREVIEWS_CSS + PREDICTION_CSS + CONNECTOR_CSS
     document.head.append(tag)
     return () => tag.remove()
   }, 'codex-subscription: style')
@@ -156,11 +157,15 @@ export function apply(ctx) {
     const modelDirectories = scope.get('modelDirectories')
     scopedDirectories = modelDirectories
     scope.effect(() => () => { if (scopedDirectories === modelDirectories) scopedDirectories = undefined }, 'codex-subscription: scoped model directories')
+    registerConnectorMenu(scope.slots, sessionId => ({
+      rpc, sessionId, t, preference, available: sessions.subagentAddress(sessionId) === undefined,
+      directory: modelDirectories.directoryFor(sessionId).store,
+    }))
     registerModelPickerExtensions(scope.slots, preference, sessionId => {
       const directory = modelDirectories.directoryFor(sessionId)
       const available = sessions.subagentAddress(sessionId) === undefined
       return {
-        sessionId, sessionPreferences, available, directory: directory.store, preference, t, optionsMenu, resolveText: text => ctx.locale.resolveText(text),
+        rpc, sessionId, sessionPreferences, available, directory: directory.store, preference, t, optionsMenu, resolveText: text => ctx.locale.resolveText(text),
       }
     }, CodexNativeModelOptions, CodexModelLabel)
   }

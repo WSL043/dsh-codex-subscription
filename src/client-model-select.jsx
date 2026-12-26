@@ -1,3 +1,4 @@
+import { useInferenceAccount } from './client-inference-account.js'
 import { useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import { BoltIcon } from '@heroicons/react/16/solid'
 import { IconCheckOutline16, IconChevronRightOutline14, useDismissOnOutsidePointer, usePopover } from './client-primitives.jsx'
@@ -42,11 +43,12 @@ export function CodexModelLabel({ available, sessionId, sessionPreferences, prov
   </span>
 }
 
-export function CodexNativeModelOptions({ available, sessionId, sessionPreferences, locked, directory, preference, t, dismiss, reportFailure, optionsMenu }) {
+export function CodexNativeModelOptions({ rpc, available, sessionId, sessionPreferences, locked, directory, preference, t, dismiss, reportFailure, optionsMenu }) {
   const { current } = useSyncExternalStore(directory.subscribe, directory.getSnapshot)
   const profile = usePreferenceSnapshot(preference)
   const enabled = available && current?.provider === 'openai-codex'
   const snapshot = useSessionPreferenceSnapshot(sessionPreferences, enabled ? sessionId : undefined)
+  const account = useInferenceAccount(enabled && sessionId ? rpc : undefined, t, sessionId)
   if (!enabled) return null
   const fast = profile.fastModels?.includes(current.model) ?? supportsCodexFastMode(current.model)
   const ultrafast = profile.ultrafastModels?.includes(current.model) ?? false
@@ -70,7 +72,7 @@ export function CodexNativeModelOptions({ available, sessionId, sessionPreferenc
     option(OUTPUT_VERBOSITY_HIGH, 'verbosityHigh'),
   ]
   const row = (field, label, items, value) => {
-    const selected = items.find(item => item.id === value)?.label ?? ''
+    const selected = items.find(item => item.id === value)?.label ?? t('accountUnavailable')
     const isSpeed = field === SPEED_MODE_FIELD && !!speed
     const info = [t('activeOnly'), label, selected]
     if (isSpeed && value === 'default') info.push(speedName(speed))
@@ -87,8 +89,9 @@ export function CodexNativeModelOptions({ available, sessionId, sessionPreferenc
       optionsMenu.set({ sessionId, field, label, items, value, trigger, isCurrent, width, right: innerWidth - right, bottom: innerHeight - bottom,
         async select(next) {
           if (!isCurrent() || next === value) return
-          const accepted = await sessionPreferences.set(sessionId, { [field]: next }, snapshot)
-          if (accepted === false && trigger.isConnected && matchesModel() && sessionPreferences.getSnapshot(sessionId).error) reportFailure(t('preferenceFailed'))
+          const accepted = field === 'inferenceAccount' ? await account.select(next)
+            : await sessionPreferences.set(sessionId, { [field]: next }, snapshot)
+          if (accepted === false && trigger.isConnected && matchesModel() && (field === 'inferenceAccount' || sessionPreferences.getSnapshot(sessionId).error)) reportFailure(t('preferenceFailed'))
         } })
       dismiss()
     }
@@ -107,6 +110,7 @@ export function CodexNativeModelOptions({ available, sessionId, sessionPreferenc
   return <>
     {(fast || ultrafast) && row(SPEED_MODE_FIELD, t('speedTitle'), speedItems, snapshot.speedMode === 'default' ? 'default' : speed)}
     {verbosity && row(OUTPUT_VERBOSITY_FIELD, t('verbosityTitle'), verbosityItems, snapshot.outputVerbosity)}
+    {account?.writable && row('inferenceAccount', t('inferenceAccount'), account.items, account.value)}
   </>
 }
 

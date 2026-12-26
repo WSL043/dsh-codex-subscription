@@ -73,6 +73,7 @@ export function createAccountUsageReader({ vault, createModels, fetch, expirySke
   }
 
   return Object.freeze({
+    readAccount: (id, options) => runForAccount(id, () => readerFor(id).read(options)),
     /** One entry per account: its usage reading, or the reason it could not be read. */
     async readAll({ force = false, signal } = {}) {
       const accounts = await vault.list()

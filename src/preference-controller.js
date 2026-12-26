@@ -1,3 +1,4 @@
+import { connectorDefaults } from './connector-policy.js'
 import { hiddenEfforts, modelEfforts } from './effort-visibility.js'
 import { CHANNEL, unwrap } from './rpc-contract.js'
 import { normalizeReasoningCache } from './preference-fields.js'
@@ -141,6 +142,7 @@ export function createPreferenceController(rpc) {
       retryPolicy: normalizeRetryPolicy(value?.[RETRY_POLICY_FIELD]),
       connectors: normalizeConnectorMode(value?.[CONNECTORS_FIELD]),
       [CONNECTOR_ACCOUNT_FIELD]: value?.[CONNECTOR_ACCOUNT_FIELD] ?? DEFAULT_CONNECTOR_ACCOUNT,
+      ...connectorDefaults(value),
       streamIdleTimeoutMinutes: normalizeStreamIdleTimeoutMinutes(value?.[STREAM_IDLE_TIMEOUT_MINUTES_FIELD]),
       contextMode: normalizeContextMode(value?.[CONTEXT_MODE_FIELD]),
       customContextWindow: normalizeCustomContextWindow(value?.[CUSTOM_CONTEXT_WINDOW_FIELD]),
@@ -246,6 +248,7 @@ export function createPreferenceController(rpc) {
         [RETRY_POLICY_FIELD]: normalizeRetryPolicy(value?.[RETRY_POLICY_FIELD]),
         [CONNECTORS_FIELD]: normalizeConnectorMode(value?.[CONNECTORS_FIELD]),
         [CONNECTOR_ACCOUNT_FIELD]: value?.[CONNECTOR_ACCOUNT_FIELD] ?? DEFAULT_CONNECTOR_ACCOUNT,
+        ...connectorDefaults(value),
         [STREAM_IDLE_TIMEOUT_MINUTES_FIELD]: normalizeStreamIdleTimeoutMinutes(value?.[STREAM_IDLE_TIMEOUT_MINUTES_FIELD]),
         [CONTEXT_MODE_FIELD]: normalizeContextMode(value?.[CONTEXT_MODE_FIELD]),
         [CUSTOM_CONTEXT_WINDOW_FIELD]: normalizeCustomContextWindow(value?.[CUSTOM_CONTEXT_WINDOW_FIELD]),

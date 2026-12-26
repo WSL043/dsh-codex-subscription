@@ -1,3 +1,4 @@
+import { useInferenceAccount } from './client-inference-account.js'
 import { LocalCheck } from './client-local-check.jsx'
 import { WindowsSkydiveGuide } from './client-skydive-guide.jsx'
 import { useId, useState } from 'react'
@@ -208,6 +209,15 @@ export function ModelsPage({ preference, t, defaultModel, rpc, active, accountKe
   </div>
 }
 
+function SubagentAccount({ rpc, t }) {
+  const choice = useInferenceAccount(rpc, t)
+  if (!choice) return null
+  return <><ImageChoice t={t} label={t('subagentAccount')} disabled={!choice.writable}
+    value={choice.value} text={choice.items.find(item => item.id === choice.value)?.label ?? t('accountUnavailable')}
+    items={choice.items} onSelect={id => { void choice.select(id) }} />
+    {choice.failed && <Hint>{t('preferenceFailed')}</Hint>}</>
+}
+
 function SubagentDefaultPreferences({ preference, snapshot, t }) {
   const models = snapshot.subagentModels ?? []
   const model = snapshot.subagentDefaultModel ?? ''
@@ -276,6 +286,7 @@ export function ToolsPage({ preference, rpc, t, active = true, accountSnapshot, 
       </div>}
       <LocalCheck subagent rpc={rpc} t={t} active={active} accountSnapshot={accountSnapshot} retryAccount={retryAccount} openSubagentBundle={openSubagentBundle} />
       {subagentsOn ? <SubagentDefaultPreferences preference={preference} snapshot={snapshot} t={t} /> : null}
+      {active && <SubagentAccount rpc={rpc} t={t} />}
       {snapshot.subagentBackendAvailable ? <RuntimeManagement rpc={rpc} preference={preference} t={t} active={active} openSubagentBundle={openSubagentBundle} /> : null}
     </section>
   </div>
