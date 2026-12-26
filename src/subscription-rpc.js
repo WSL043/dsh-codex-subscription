@@ -1,3 +1,4 @@
+import { connectorAccess, validSource } from './connector-policy.js'
 import { safeTimeline } from './activity-summary.js'
 import { effortChoices, hiddenEfforts, modelEfforts } from './effort-visibility.js'
 import { REQUEST_BLOCKED, isAccessFailureMessage } from './http-failure.js'
@@ -150,6 +151,14 @@ function buildPreferencePatch(payload) {
     }
     patch.webFetchFallbackProvider = id
   }
+  for (const field of ['sessionConnectors', 'childConnectors', 'childConnectorMode', 'childConnectorSource']) {
+    if (!Object.hasOwn(payload ?? {}, field)) continue
+    const value = payload[field]
+    const valid = field === 'childConnectorMode' ? connectorAccess.includes(value)
+      : field === 'childConnectorSource' ? validSource(value, true) : typeof value === 'boolean'
+    if (!valid) return { error: publicError('invalid-input', 'Invalid connector routing setting') }
+    patch[field] = value
+  }
   if (Object.hasOwn(payload ?? {}, CONNECTOR_ACCOUNT_FIELD)) {
     const id = payload[CONNECTOR_ACCOUNT_FIELD]
     if (typeof id !== 'string' || id.length > MAX_CONNECTOR_ACCOUNT_LENGTH) {
@@ -190,6 +199,7 @@ export function createSubscriptionRpcHandler({
   accountProxyStore,
   accountVault,
   inferenceAccounts,
+  connectorSessions,
   authHandler,
   usageReader,
   accountUsageReader,
@@ -555,6 +565,8 @@ export function createSubscriptionRpcHandler({
       ? publicError('internal', 'Codex model catalog refresh timed out')
       : publicError('internal', 'Could not refresh Codex model catalog')),
 
+    'connectors/routing': (payload, signal) => rpcAction(signal, async () => ok(await connectorSessions.menu(payload, signal)),
+      () => publicError('invalid-input', 'Connector settings unavailable or changed; reopen the menu')),
     'account/routing': (payload, signal) => rpcAction(signal, async () => ok(await inferenceAccounts.menu(payload, signal)),
       () => publicError('invalid-input', 'Could not read or save the inference account')),
     'preferences/status': (payload, signal) => handlePreferences('preferences/status', payload, signal),

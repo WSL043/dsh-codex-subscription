@@ -61,6 +61,12 @@ See the [official DSH run guide](https://github.com/deepseek-ai/deepseek-harness
 - Need Linux, or prefer a community portable build? Use [DSH-Portable](https://github.com/WSL043/DSH-Portable), a community portable desktop distribution for Windows, macOS, and Linux.
 - Prefer the official route? Follow the [DeepSeek Harness run guide](https://github.com/deepseek-ai/deepseek-harness#run).
 
+**Conversation connectors (off by default).** Enable **Configure connectors in the model menu** in Web & tools → ChatGPT connectors. In a native model menu with extension support, use the single connector row to follow the global connector setting, follow this conversation’s Codex inference identity, or pin a signed-in account. Choose a lower access level independently. Disabling the switch hides the row and ignores saved overrides until re-enabled. The global connector and other-model switches remain authoritative.
+
+Other providers can use the global choice or a pin. Following inference without a confirmed Codex identity blocks calls instead of borrowing another account. Describe tools again after changing identity or permissions. Old approvals do not authorize a new identity. Connector results can enter the context of another account or model provider.
+
+**New DSH subagents** can follow global settings or use separate account and access defaults, including a snapshot of the parent connector account. Separate access starts read-only. Global and ancestor permissions cap each call, including after a parent tightens its settings. An unverifiable parent blocks calls. This policy only governs this plugin’s connector tools, not tools inside native Codex subprocesses.
+
 </details>
 
 <a id="install"></a>

@@ -90,6 +90,7 @@ import { createSubscriptionPreferencesTool } from './subscription-preferences-to
 import { createReasoningBridge } from './subscription-reasoning.js'
 import { createSubscriptionRpcHandler } from './subscription-rpc.js'
 import { inferenceAccounts } from './inference-account.js'
+import { createConnectorSessions } from './connector-sessions.js'
 import { registerSubscriptionTransport } from './subscription-transport.js'
 import { createUltraExecutionPreset } from './ultra-execution.js'
 import { createPersistentPreset } from './persistent-execution.js'
@@ -131,6 +132,10 @@ const settingsFields = {
   [CUSTOM_INSTRUCTIONS_FIELD]: z.string().max(CUSTOM_INSTRUCTIONS_LIMIT).default(''),
   subagentDefaultModel: z.transform(z.string().max(80), normalizeSubagentModel).default(''),
   [CONNECTOR_ACCOUNT_FIELD]: z.string().max(MAX_CONNECTOR_ACCOUNT_LENGTH).default(DEFAULT_CONNECTOR_ACCOUNT),
+  sessionConnectors: z.boolean().default(false),
+  childConnectors: z.boolean().default(false),
+  childConnectorSource: z.string().max(MAX_CONNECTOR_ACCOUNT_LENGTH + 3).default('global'),
+  childConnectorMode: z.union(['global', 'off', 'read', 'ask', 'write']).default('read'),
   ...Object.fromEntries(Object.entries(PREFERENCE_FIELDS).map(([field, rule]) => [field, rule.default === undefined ? z.union(rule.choices) : z.union(rule.choices).default(rule.default)])),
   imageModel: z.union(Object.keys(IMAGE_MODELS)).default(DEFAULT_IMAGE_MODEL),
   imageQuality: z.union(['auto', 'low', 'medium', 'high', 'xhigh', 'max']).default('auto'),
@@ -306,6 +311,7 @@ export function apply(ctx, config = {}) {
   ctx.on('session/created', session => {
     reasoning.sessionCreated(session)
     void inference.created(session)?.catch(sessionPreferenceError)
+    void connectorSessions.created(session)?.catch(sessionPreferenceError)
     try { sessionPrefs.created(session) } catch (error) { sessionPreferenceError(error) }
   })
   ctx.on('session/disposed', session => {
@@ -315,6 +321,7 @@ export function apply(ctx, config = {}) {
     reasoning.sessionDisposed(session)
     sessionPrefs.disposed(session)
     inference.dispose(session.id)
+    connectorSessions.dispose(session)
   })
   const resolveRequestPreferences = options => {
     if (typeof options?.sessionId !== 'string') return settings.get()
@@ -375,6 +382,7 @@ export function apply(ctx, config = {}) {
   })
   ctx.on('session/event', (session, event) => {
     responseScopes.event(session,event)
+    if (event.type === 'model/selection') connectorSessions.modelChanged(session)
     reasoning.sessionEvent(session, event)
   })
   ctx.effect(() => () => connection.dispose())
@@ -422,8 +430,8 @@ export function apply(ctx, config = {}) {
       const entry = requestAccountBySession.get(sessionId)
       if (!entry || entry.confirmed) return
       const accountId = await resolveAccountForToken(apiKey)
-      inference.record(sessionId, accountId)
       if (requestAccountBySession.get(sessionId) === entry) {
+        inference.record(sessionId, accountId)
         entry.accountId = accountId
         entry.confirmed = true
       }
@@ -604,9 +612,21 @@ export function apply(ctx, config = {}) {
     accountModels.setProvider(provider)
     return accountModels
   }
+  const connectorSessions = createConnectorSessions({
+    directory: preferencesRoot && join(preferencesRoot, 'state', 'codex-subscription', 'connector-sessions'),
+    settings: { get: settings.get, writable: () => ctx.settings.writable !== false },
+    live: liveSession, resolve: resolvePreferenceSession, vault: accountVault, inference,
+    providerOf(session, preview) {
+      const request = session.requestContext?.()?.provider ?? session.requestHeader?.()?.config?.provider
+      if (!preview) return request
+      // The picker may already show a pending selection before the first model call.
+      return ctx.get?.('agents')?.get?.(session.id)?.model?.current?.()?.provider ?? request
+        ?? ctx.get?.('agentDefaultModel')?.currentSelection?.()?.provider
+    },
+  })
   const connectorAccounts = createConnectorAccountRouter({
     vault: accountVault,
-    getSelection: connectorSelection,
+    getSelection: connectorSessions.selection,
     runForAccount: network.withAccount,
     createAuth: id => {
       const accountModels = createAccountModels(accountCredentialStore(accountVault, id, OAUTH_EXPIRY_SKEW_MS, network.withAccount))
@@ -626,12 +646,19 @@ export function apply(ctx, config = {}) {
       const selection = connectorSelection(value)
       if (previous !== undefined) {
         const before = connectorSelection(previous)
-        if (selection.account !== before.account || selection.mode !== before.mode) connectorAccounts.clear()
+        if (selection.account !== before.account || selection.mode !== before.mode || value.otherModels !== previous.otherModels ||
+            value.sessionConnectors !== previous.sessionConnectors) {
+          connectorSessions.invalidate()
+          connectorAccounts.clear()
+        }
       }
       const on = selection.mode !== 'off'
       if (on && disposers.length === 0) {
         disposers = createConnectorTools({
-          open: connectorAccounts.open,
+          open: async (signal, session) => {
+            await connectorSessions.ready(session)
+            return connectorAccounts.open(signal, session)
+          },
           allowed: () => webWiring.servesCurrentModel(),
           getApproval: () => ctx.get?.('approval'),
         }).map(tool => ctx.tools.register(tool))
@@ -889,7 +916,7 @@ export function apply(ctx, config = {}) {
     closeConnections: () => { connection.dispose({ drain: true, preservePinned: true }); network.drainModelProxyPool?.() },
     onAccountChanged: () => {
       clearAccountCaches()
-      if (connectorSelection().account === DEFAULT_CONNECTOR_ACCOUNT) connectorAccounts.clear()
+      connectorAccounts.activeChanged()
     },
     onCleanupFailure: () => diagnosticOperations.record('account/cleanup', 'failed'),
     diagnosticLog,
@@ -916,6 +943,7 @@ export function apply(ctx, config = {}) {
     authHandler: createCodexRpcHandler(coordinator, { openExternal: openCodexAuthUrl }),
     usageReader,
     accountUsageReader,
+    connectorSessions,
     planHistoryReader,
     usageProfileReader,
     resetCreditService,
@@ -934,8 +962,8 @@ export function apply(ctx, config = {}) {
       clearAccountCaches(); quotaRetryHandler.notifyAccountChanged(); accountFailover.clear()
       if (endpoint === 'account/remove' && typeof id === 'string') void accountProxyStore.removeAccount(id).catch(() => {})
       if (endpoint === 'logout') void accountProxyStore.clearAccounts().catch(() => {})
-      const { account } = connectorSelection()
-      if (account === DEFAULT_CONNECTOR_ACCOUNT || endpoint === 'logout' || endpoint === 'login/status' || (endpoint === 'account/remove' && id === account)) connectorAccounts.clear()
+      if (endpoint === 'account/select') connectorAccounts.activeChanged()
+      else connectorAccounts.clear()
     },
     diagnosticsReader: () => createSubscriptionDiagnostics({ auth, preferences, login: coordinator.supportState(), network, modelCatalog, connection, compaction, review: provider, operations: diagnosticOperations, runtimeManagement, storage: () => usageReader.storage(), tools: ctx.tools }),
     onCleanupFailure: () => diagnosticOperations.record('account/cleanup', 'failed'),

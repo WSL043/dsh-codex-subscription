@@ -1,6 +1,7 @@
 import { previewBudget } from './context-budget.js'
 import { MagnifyingGlassIcon, PhotoIcon, SpeakerWaveIcon } from '@heroicons/react/24/outline'
 import { Hint, SettingsLabel } from './client-hint.jsx'
+import { ConnectorDefaults } from './client-connector-routing.jsx'
 import { Radios, SwitchRow } from './client-preferences-shared.jsx'
 import { CapabilityPreferences } from './capability-preferences.jsx'
 import { WebProviderSettings, useWebProviderForm } from './client-web-provider-settings.jsx'
@@ -214,6 +215,7 @@ export function ConnectorsPreference({ preference, t, accountSnapshot, retryAcco
       {snapshot.saving ? <span className="codexSubscriptionModeNote" role="status">{t('connectorSettingsSaving')}</span> : null}
     </div>
     {accountSnapshot ? <ConnectorAccountPreference preference={preference} t={t} value={value} accountSnapshot={accountSnapshot} retryAccount={retryAccount} writable={writable} saving={snapshot.saving} active={active} /> : null}
+    <ConnectorDefaults preference={preference} snapshot={snapshot} accountSnapshot={accountSnapshot} t={t} />
   </>
 }
 

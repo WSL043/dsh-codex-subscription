@@ -9,6 +9,8 @@ export function inferenceAccounts({ directory, vault, live, resolve, writable, a
   const started = now()
   const starting = new Map()
   const last = new Map()
+  const revisions = new Map()
+  let nextRevision = 0
   const current = () => local.getStore()
   const pickChild = async parent => {
     const mode = choices.get()
@@ -56,7 +58,11 @@ export function inferenceAccounts({ directory, vault, live, resolve, writable, a
         throw new Error('Invalid inference account')
       }
       choices.set(session, account)
-      if (session) starting.delete(sessionId)
+      if (session) {
+        starting.delete(sessionId)
+        last.delete(sessionId)
+        revisions.set(sessionId, ++nextRevision)
+      }
     }
     return { account: choices.get(session), accounts, writable: Boolean(directory && writable()) }
   }
@@ -91,7 +97,18 @@ export function inferenceAccounts({ directory, vault, live, resolve, writable, a
     } })
   }
   return { current, created, menu, wrap, pickChild,
-    record(id, account) { if (id && account) last.set(id, account) },
-    dispose(id) { last.delete(id); starting.delete(id) },
+    // Connector tools execute outside the model stream. Never infer their identity
+    // from a later global selection, especially after failover or a cold restore.
+    identity(session) {
+      const pin = choices.get(session)
+      return { id: pin || last.get(session.id), revision: revisions.get(session.id) ?? 0 }
+    },
+    record(id, account) {
+      if (!id || last.get(id) === account) return
+      revisions.set(id, ++nextRevision)
+      if (account) last.set(id, account)
+      else last.delete(id)
+    },
+    dispose(id) { last.delete(id); revisions.delete(id); starting.delete(id) },
   }
 }

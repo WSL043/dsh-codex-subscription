@@ -57,6 +57,10 @@ function publish(file, value) {
 
 // This independent file never enters model-accessible response preferences.
 export function accountChoices(directory) {
+  return sessionValues(directory, 'account', '', value => typeof value === 'string')
+}
+
+export function sessionValues(directory, field, fallback, valid) {
   const path = session => {
     if (!directory) return undefined
     const key = session && createHash('sha256').update(JSON.stringify([session.id, headerOf(session)?.createdAt])).digest('hex')
@@ -64,18 +68,18 @@ export function accountChoices(directory) {
   }
   const get = session => {
     const file = path(session)
-    if (!file) return ''
+    if (!file) return fallback
     let text
     try { text = readFileSync(file, 'utf8') }
-    catch (error) { if (error.code === 'ENOENT') return ''; throw error }
+    catch (error) { if (error.code === 'ENOENT') return fallback; throw error }
     const row = JSON.parse(text)
-    if (row?.version !== 1 || typeof row.account !== 'string') throw new Error('Invalid account preference')
-    return row.account
+    if (row?.version !== 1 || !valid(row[field])) throw new Error('Invalid session preference')
+    return row[field]
   }
-  function set(session, account, initial = false) {
+  function set(session, value, initial = false) {
     const file = path(session)
     if (!file) throw new Error('Account preferences unavailable')
-    const temp = stage(file, { account })
+    const temp = stage(file, { [field]: value })
     try {
       if (!initial) renameSync(temp, file)
       else copyFileSync(temp, file, constants.COPYFILE_EXCL)

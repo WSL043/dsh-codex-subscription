@@ -1,3 +1,4 @@
+import { connectorDefaults } from './connector-policy.js'
 import { catalogEfforts, hiddenEfforts, modelEfforts } from './effort-visibility.js'
 import { readCapabilitySettings } from './capability-settings.js'
 import { FETCH_ORDER_FIELD } from './fetch-order.js'
@@ -138,6 +139,7 @@ export function createPluginPreferencesService({
         [RETRY_POLICY_FIELD]: normalizeRetryPolicy(settings.get()[RETRY_POLICY_FIELD]),
         [CONNECTORS_FIELD]: normalizeConnectorMode(settings.get()[CONNECTORS_FIELD]),
         [CONNECTOR_ACCOUNT_FIELD]: settings.get()[CONNECTOR_ACCOUNT_FIELD] ?? DEFAULT_CONNECTOR_ACCOUNT,
+        ...connectorDefaults(settings.get()),
         [STREAM_IDLE_TIMEOUT_MINUTES_FIELD]: normalizeStreamIdleTimeoutMinutes(settings.get()[STREAM_IDLE_TIMEOUT_MINUTES_FIELD]),
         [CONTEXT_MODE_FIELD]: normalizeContextMode(settings.get()[CONTEXT_MODE_FIELD]),
         [CUSTOM_CONTEXT_WINDOW_FIELD]: normalizeCustomContextWindow(settings.get()[CUSTOM_CONTEXT_WINDOW_FIELD]),
@@ -170,6 +172,9 @@ export function createPluginPreferencesService({
       const fetchRouted = fetchRoutingAvailable()
       if (patch.subagentDefaultModel && !subagentDefaults.list().some(model => model.id === patch.subagentDefaultModel)) {
         throw new Error('Codex subtask model is unavailable or disallowed')
+      }
+      if (patch.childConnectorSource?.startsWith('id:') && !await accountVault.readAccount(patch.childConnectorSource.slice(3))) {
+        throw Object.assign(new Error('Unknown connector account'), { code: 'connector-account-unavailable' })
       }
       const connectorAccount = patch[CONNECTOR_ACCOUNT_FIELD]
       if (connectorAccount && (await accountVault.readAccount(connectorAccount)) === undefined) {
