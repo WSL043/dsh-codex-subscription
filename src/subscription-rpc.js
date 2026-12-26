@@ -189,6 +189,7 @@ export function createSubscriptionRpcHandler({
   sleepMonitor,
   accountProxyStore,
   accountVault,
+  inferenceAccounts,
   authHandler,
   usageReader,
   accountUsageReader,
@@ -554,6 +555,8 @@ export function createSubscriptionRpcHandler({
       ? publicError('internal', 'Codex model catalog refresh timed out')
       : publicError('internal', 'Could not refresh Codex model catalog')),
 
+    'account/routing': (payload, signal) => rpcAction(signal, async () => ok(await inferenceAccounts.menu(payload, signal)),
+      () => publicError('invalid-input', 'Could not read or save the inference account')),
     'preferences/status': (payload, signal) => handlePreferences('preferences/status', payload, signal),
     'preferences/update': (payload, signal) => handlePreferences('preferences/update', payload, signal),
 

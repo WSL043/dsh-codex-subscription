@@ -67,12 +67,19 @@ export function registerPluginFailoverWiring({
     const failure = failureFromRequestFinish(payload)
     return failure === undefined ? next() : recover(failure, next)
   }
+  const pinnedAttempts = new WeakMap()
   const runQuotaRetry = (payload, next) => {
     if (quotaRetryLifetime.signal.aborted) return Promise.resolve(undefined)
     const signal = payload.signal === undefined
       ? quotaRetryLifetime.signal
       : AbortSignal.any([payload.signal, quotaRetryLifetime.signal])
-    const operation = quotaRetryHandler({ ...payload, signal }, next)
+    const pin = pinnedAttempts.get(payload.agent)
+    pinnedAttempts.delete(payload.agent)
+    const handler = pin ? createCodexQuotaRetryHandler({
+      tasks, usageReader: { read: options => accountUsageReader.readAccount(pin, options) },
+      enabled: () => normalizeAutoQuotaRetry(settings.get()[AUTO_QUOTA_RETRY_FIELD]),
+    }) : quotaRetryHandler
+    const operation = handler({ ...payload, signal }, next)
     const tracked = operation.finally(() => activeQuotaRetries.delete(tracked))
     activeQuotaRetries.add(tracked)
     return tracked
@@ -181,6 +188,11 @@ export function registerPluginFailoverWiring({
     const requestAccountId = entry?.accountId
     snapshots?.delete(requestAttemptKey(payload.turn, payload.step))
     if (requestAccountBySession.get(payload.agent?.session?.id) === entry) requestAccountBySession.delete(payload.agent?.session?.id)
+    // A fixed request may wait on its own quota, never adopt a global switch.
+    if (entry?.pin) {
+      pinnedAttempts.set(payload.agent, entry.pin)
+      return next()
+    }
     if (entry?.confirmed && !requestAccountId) return next()
     if (failoverLifetime.signal.aborted) return Promise.resolve(undefined)
     const signal = payload.signal === undefined

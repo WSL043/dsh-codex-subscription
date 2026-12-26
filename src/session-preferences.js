@@ -55,6 +55,36 @@ function publish(file, value) {
   return value
 }
 
+// This independent file never enters model-accessible response preferences.
+export function accountChoices(directory) {
+  const path = session => {
+    if (!directory) return undefined
+    const key = session && createHash('sha256').update(JSON.stringify([session.id, headerOf(session)?.createdAt])).digest('hex')
+    return join(directory, key ? key + '.json' : 'children.json')
+  }
+  const get = session => {
+    const file = path(session)
+    if (!file) return ''
+    let text
+    try { text = readFileSync(file, 'utf8') }
+    catch (error) { if (error.code === 'ENOENT') return ''; throw error }
+    const row = JSON.parse(text)
+    if (row?.version !== 1 || typeof row.account !== 'string') throw new Error('Invalid account preference')
+    return row.account
+  }
+  function set(session, account, initial = false) {
+    const file = path(session)
+    if (!file) throw new Error('Account preferences unavailable')
+    const temp = stage(file, { account })
+    try {
+      if (!initial) renameSync(temp, file)
+      else copyFileSync(temp, file, constants.COPYFILE_EXCL)
+    } catch (error) { if (!initial || error.code !== 'EEXIST') throw error }
+    finally { rmSync(temp, { force: true }) }
+  }
+  return { get, set }
+}
+
 /**
  * Profile-local sidecars work across Session log versions and don't alter the
  * conversation on downgrade. Only Session publication samples the live defaults.

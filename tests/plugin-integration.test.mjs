@@ -1190,6 +1190,35 @@ const failoverVault = () => {
   }
 }
 
+test('a fixed attempt cannot rotate the vault even when global failover is enabled', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'codex-account-pin-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const host = fakeContext()
+  const grant = failoverVault()
+  const session = { id: 'fixed-b', header: { createdAt: Date.now() }, append() {} }
+  const agent = { session }
+  host.records.set('codex-subscription/accounts', grant)
+  host.provided.set('profileContext', { dir })
+  host.provided.set('sessions', new Map([[session.id, session]]))
+  host.config.accountFailover = true
+  applyPlugin(host.ctx, host.config)
+  await host.settleEffects()
+  const signal = new AbortController().signal
+  const saved = await host.request('account/routing', { sessionId: session.id, account: grant.payload.accounts[1].id }, signal)
+  assert.equal(saved.ok, true)
+  assert.ok(saved.value.accounts.every(a => !('email' in a) && !('credential' in a)))
+  const event = { agent, turn: 1, step: 1, provider: 'openai-codex', signal }
+  await host.listeners.find(l => l.event === 'agent/request').listener(event, async () => {})
+  // Revoking the pin after selection must fail before dispatch, not use active A.
+  host.records.set('codex-subscription/accounts', { ...grant, payload: { ...grant.payload, accounts: grant.payload.accounts.slice(0, 1) } })
+  const stream = host.registered[0].adapter.stream({ sessionId: session.id, provider: event.provider, model: 'gpt-6-luna', signal })
+  await assert.rejects(stream[Symbol.asyncIterator]().next(), /removed/)
+  host.records.set('codex-subscription/accounts', grant)
+  const outcome = await requestRecoveryDispatch(host, { ...event, failure: { code: 'PI_AI_ERROR', message: 'You have hit your ChatGPT usage limit.' } })
+  assert.deepEqual(outcome, { kind: 'downstream' })
+  assert.equal(host.records.get('codex-subscription/accounts').payload.activeId, grant.payload.activeId)
+})
+
 test('an exhausted account moves the live turn to the other signed-in account', async () => {
   const host = fakeContext()
   host.records.set('codex-subscription/accounts', failoverVault())

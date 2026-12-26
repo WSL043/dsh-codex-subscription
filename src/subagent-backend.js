@@ -64,7 +64,7 @@ const CHILD_FEATURES_OFF = Object.freeze({
 })
 
 /** Reuse the official DSH process/turn provider; keep only subscription auth here. */
-export function createSubscriptionSubagent({ ctx, nativeHome, resolveAuth, store, vault, withAccount, refresh, loadRuntime, resolveProxy = resolveCodexOAuthProxy, maintenance = () => false, defaults, parentSpeed, reportSpeed, modelMetadata }) {
+export function createSubscriptionSubagent({ ctx, nativeHome, resolveAuth, store, vault, withAccount, refresh, loadRuntime, resolveProxy = resolveCodexOAuthProxy, maintenance = () => false, defaults, childBinding, parentSpeed, reportSpeed, modelMetadata }) {
   // Module imports are cached by Node. Recheck the optional executable before
   // each child so a repair, cancelled update or manual removal cannot reuse
   // stale preparation state.
@@ -88,7 +88,11 @@ export function createSubscriptionSubagent({ ctx, nativeHome, resolveAuth, store
         signal.throwIfAborted()
         const options = defaults?.resolve(request.parent, request.agentOptions) ?? request.agentOptions
         const thread = subagentThreadPolicy(request.parent, ctx.sandboxPolicy.resolve({ session: request.parent.session }), options)
-        const getTokens = await createSubagentTokens({ resolveAuth, store, vault, withAccount, refresh, signal })
+        const binding = await childBinding?.(request.parent)
+        const getTokens = await createSubagentTokens({
+          resolveAuth: binding?.resolveAuth ?? resolveAuth, store: binding?.store ?? store,
+          vault, withAccount, refresh, signal,
+        })
         if (inheritedSpeed !== undefined) {
           const metadata = inheritedSpeed !== 'standard' ? await modelMetadata?.(thread.model, signal) : undefined
           const mode = effectiveCodexSpeedMode(inheritedSpeed, thread.model, metadata)
