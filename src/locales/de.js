@@ -864,7 +864,7 @@ export default {
   "autoQuotaRetry": "Nach Kontingent-Zurücksetzung erneut versuchen",
   "autoQuotaRetryHint": "Wartet auf bestätigte Kontingent-Zurücksetzungen innerhalb des Wartelimits, einschließlich baldiger Wochenresets. Der Turn zeigt den Wartegrund an und kann gestoppt werden; bei einem Kontowechsel wird sofort erneut versucht.",
   "accountFailover": "Bei Fehlern das Konto wechseln",
-  "accountFailoverHint": "Mit mehreren ChatGPT-Konten bei erschöpftem Kontingent oder wiederholter Überlastung das aktive Konto wechseln. Das gilt auch für künftige Anfragen anderer Chats; laufende Anfragen können enden. Höchstens 3 Wiederholungen pro Schritt.",
+  "accountFailoverHint": "Mit mehreren ChatGPT-Konten bei erschöpftem Kontingent oder wiederholter Überlastung das aktive Konto wechseln. Das gilt auch für künftige Anfragen anderer Chats; laufende Anfragen können enden. Höchstens 3–8 Wiederholungen pro Schritt.",
   "state_accountFailover_on": "Wechselt bei erschöpftem Kontingent zum nächsten angemeldeten Konto.",
   "state_accountFailover_off": "Meldet den Fehler oder wartet auf das Zurücksetzen, statt das Konto zu wechseln.",
   "quickQuotaForecastHint": "Zeigt das verbleibende Kontingent im Eingabefeld; fahre mit der Maus darüber oder klicke für die Prognose. Schätzt anhand der Nutzung der letzten zwei Stunden, wann das Kontingent aufgebraucht ist. Künftige Nutzung beeinflusst das Ergebnis. Der Verlauf bleibt lokal.",

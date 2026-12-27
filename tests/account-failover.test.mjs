@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { createCodexQuotaRetryHandler } from '../src/quota-retry.js'
 
 import {
   classifyFailoverFailure,
@@ -21,6 +22,84 @@ const accounts = [
 ]
 
 const signal = () => new AbortController().signal
+
+const meter = (...windows) => ({ rateLimits: [{ id: 'codex', windows }] })
+const poolRequest = (events, turn = 1) => ({
+  agent: { session: { id: 'pool', append: (type, data) => events.push({ type, data }) } },
+  turn, step: 1, provider: 'openai-codex', signal: signal(),
+  failure: { code: 'PI_AI_ERROR', message: USAGE_LIMIT },
+})
+
+test('quota selection skips exhausted and inaccessible accounts and compares the tightest window (#326)', async () => {
+  const entries = [
+    { id: 'a' },
+    { id: 'b', usage: meter({ usedPercent: 100, resetsAt: 222222 }) },
+    { id: 'c', usage: { ordinaryUsageAllowed: false } },
+    { id: 'd', usage: { spendControlReached: true } },
+    { id: 'e', usage: meter({ usedPercent: 1 }, { usedPercent: 98 }) },
+    { id: 'f', usage: meter({ usedPercent: 50 }, { usedPercent: 100, resetsAt: 12 }) },
+    { id: 'g', error: 'Account proxy is unreachable' },
+  ]
+  const events = []
+  let active = 'a'
+  const handler = createAccountFailover({ now: () => 100000, listAccounts: async () => entries,
+    activeAccountId: async () => active, switchAccount: async id => { active = id },
+    accountUsageReader: { readAll: async ({ force }) => { assert.equal(force, false); return entries } } })
+  assert.deepEqual(await handler(poolRequest(events), assert.fail), { kind: 'retry' })
+  assert.equal(active, 'f')
+  assert.equal(events[0].data.maxRetries, 6)
+})
+
+test('large account pools have one bounded contiguous recovery policy even when quota is offline (#326)', async () => {
+  const events = [], pool = Array.from({ length: 12 }, (_, i) => ({ id: String(i) }))
+  let active = '0'
+  const handler = createAccountFailover({ listAccounts: async () => pool,
+    activeAccountId: async () => active, switchAccount: async id => { active = id },
+    accountUsageReader: { readAll: async () => { throw new Error('offline') } } })
+  for (let i = 0; i < 10; i++) await handler(poolRequest(events), assert.fail)
+  const retries = events.filter(e => e.type === 'llm/retry').map(e => e.data)
+  assert.deepEqual(retries.map(e => e.retry), [1,2,3,4,5,6,7,8])
+  assert.ok(retries.every(e => e.maxRetries === 8 && e.policyKey === retries[0].policyKey))
+})
+
+for (const scenario of ['recovered','still exhausted','removed','disabled','cancelled']) {
+  test('earlier account reset is revalidated before switching: ' + scenario + ' (#328)', async () => {
+    const events = [], waits = [], controller = new AbortController()
+    let clock = 1000000, active = 'a', enabled = true, accounts = [{id:'a'}, {id:'b'}]
+    const empty = minutes => meter({ usedPercent: 100, resetsAt: 1000 + minutes * 60 })
+    const handler = createAccountFailover({
+      enabled: () => enabled, now: () => clock, listAccounts: async () => accounts,
+      activeAccountId: async () => active, switchAccount: async id => { active = id },
+      accountUsageReader: {
+        readAll: async () => [],
+        readAccount: async () => scenario === 'still exhausted' ? empty(200) : meter({ usedPercent: 0 }),
+      },
+    })
+    const first = poolRequest(events)
+    first.failure.message = USAGE_LIMIT.replace('42 min', '7 min')
+    await handler(first, assert.fail)
+    assert.equal(active, 'b')
+    handler.clear('b')
+    const retry = createCodexQuotaRetryHandler({
+      usageReader: { read: async () => empty(160) }, now: () => clock,
+      alternative: handler.alternative,
+      wait: async ms => {
+        waits.push(ms)
+        clock += ms
+        if (scenario === 'removed') accounts = [{id:'b'}]
+        if (scenario === 'disabled') enabled = false
+        if (scenario === 'cancelled') controller.abort()
+        return true
+      },
+    })
+    const input = { ...poolRequest(events, 2), signal: controller.signal }
+    const result = await handler(input, () => retry(input, assert.fail))
+    assert.equal(waits[0], 7 * 60000 + 10000)
+    assert.equal(active, scenario === 'recovered' ? 'a' : 'b')
+    assert.equal(result?.kind, scenario === 'cancelled' ? undefined : 'retry')
+    if (!['recovered','cancelled'].includes(scenario)) assert.equal(waits.reduce((a,b) => a+b), 160 * 60000 + 10000)
+  })
+}
 
 /** A harness whose switching is observable and whose clock the test owns. */
 function harness({ accountsForTest = accounts, active = 'account-a', failure, enabled = true, now } = {}) {

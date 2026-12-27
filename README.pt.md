@@ -237,7 +237,7 @@ No menu do modelo, fixe uma conta de inferência para as próximas solicitaçõe
 
 A seleção de conectores do ChatGPT por conversa vem desativada. Ative nas ferramentas da web e escolha a conta global do conector, a da inferência Codex ou uma conta fixa. Os subagentes do DSH respeitam os limites globais e dos agentes superiores. A troca de conta exige nova aprovação. Os resultados podem chegar a outro provedor de modelos.
 
-A troca automática de conta vem **desativada por padrão**. Com várias contas do ChatGPT salvas, ative **Trocar de conta em caso de falha** para se recuperar após o esgotamento da cota ou erros repetidos de capacidade. Isso muda a conta ativa para solicitações futuras enquanto as solicitações em andamento terminam, com até três novas tentativas de recuperação por etapa (no máximo uma na mesma conta).
+A troca automática de conta vem **desativada por padrão**. Com várias contas do ChatGPT salvas, ative **Trocar de conta em caso de falha** para se recuperar após o esgotamento da cota ou erros repetidos de capacidade. Isso muda a conta ativa para solicitações futuras enquanto as solicitações em andamento terminam, com três novas tentativas por etapa por padrão e até oito para grupos maiores (no máximo uma na mesma conta).
 
 | Recurso | O que você pode fazer | Disponibilidade / configuração |
 | --- | --- | --- |

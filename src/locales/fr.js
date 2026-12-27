@@ -864,7 +864,7 @@ export default {
   "autoQuotaRetry": "Réessayer après la réinitialisation du quota",
   "autoQuotaRetryHint": "Attend les réinitialisations de quota confirmées dans la limite d’attente, y compris les réinitialisations hebdomadaires imminentes. Le tour indique la raison de l’attente et peut être arrêté ; changer de compte relance immédiatement la tentative.",
   "accountFailover": "Changer de compte en cas d’échec",
-  "accountFailoverHint": "Avec plusieurs comptes ChatGPT, changer le compte actif si le quota est épuisé ou après des erreurs de capacité répétées. Cela concerne aussi les futures requêtes des autres discussions ; celles en cours peuvent finir. Au plus 3 nouvelles tentatives par étape.",
+  "accountFailoverHint": "Avec plusieurs comptes ChatGPT, changer le compte actif si le quota est épuisé ou après des erreurs de capacité répétées. Cela concerne aussi les futures requêtes des autres discussions ; celles en cours peuvent finir. Au plus 3–8 nouvelles tentatives par étape.",
   "state_accountFailover_on": "Passe au compte connecté suivant lorsque le quota est épuisé.",
   "state_accountFailover_off": "Signale l’échec ou attend la réinitialisation au lieu de changer de compte.",
   "quickQuotaForecastHint": "Affiche le quota restant dans la zone de saisie ; survolez ou cliquez pour voir la prévision. Estime le délai d’épuisement à partir de l’utilisation récente sur deux heures. L’utilisation future influe sur le résultat. L’historique reste local.",

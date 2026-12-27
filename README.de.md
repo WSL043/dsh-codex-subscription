@@ -237,7 +237,7 @@ Im Modellmenü lässt sich ein Konto für künftige Anfragen dieser Unterhaltung
 
 Die Auswahl der ChatGPT-Konnektoren je Unterhaltung ist standardmäßig aus. Unter Web und Tools aktivieren und das globale Konnektorkonto, das Codex-Konto der Unterhaltung oder ein festes Konto wählen. DSH-Unteragenten bleiben an die Rechte der Eltern und die globalen Grenzen gebunden. Nach einem Wechsel erneut genehmigen. Ergebnisse können einen anderen Modellanbieter erreichen.
 
-Der automatische Kontowechsel ist **standardmäßig deaktiviert**. Wenn mehrere ChatGPT-Konten gespeichert sind, kannst du **Bei Fehlern Konto wechseln** aktivieren, um nach erschöpftem Kontingent oder wiederholten Kapazitätsfehlern automatisch fortzufahren. Dabei wird das aktive Konto für künftige Anfragen gewechselt, während laufende Anfragen abgeschlossen werden – mit höchstens drei Wiederholungsversuchen pro Schritt (maximal einem auf demselben Konto).
+Der automatische Kontowechsel ist **standardmäßig deaktiviert**. Wenn mehrere ChatGPT-Konten gespeichert sind, kannst du **Bei Fehlern Konto wechseln** aktivieren, um nach erschöpftem Kontingent oder wiederholten Kapazitätsfehlern automatisch fortzufahren. Dabei wird das aktive Konto für künftige Anfragen gewechselt, während laufende Anfragen abgeschlossen werden – mit normalerweise drei und bei größeren Kontopools bis zu acht Wiederholungsversuchen pro Schritt (maximal einem auf demselben Konto).
 
 | Funktion | Möglichkeiten | Verfügbarkeit / Einrichtung |
 | --- | --- | --- |

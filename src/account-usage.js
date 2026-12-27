@@ -75,7 +75,7 @@ export function createAccountUsageReader({ vault, createModels, fetch, expirySke
   return Object.freeze({
     readAccount: (id, options) => runForAccount(id, () => readerFor(id).read(options)),
     /** One entry per account: its usage reading, or the reason it could not be read. */
-    async readAll({ force = false, signal } = {}) {
+    async readAll({ force = false, signal, partialOnTimeout = false } = {}) {
       const accounts = await vault.list()
       for (const id of [...readers.keys()]) if (!accounts.some(account => account.id === id)) readers.delete(id)
       const entries = new Array(accounts.length)
@@ -84,6 +84,7 @@ export function createAccountUsageReader({ vault, createModels, fetch, expirySke
         while (next < accounts.length) {
           const index = next++
           const account = accounts[index]
+          if (partialOnTimeout && signal?.aborted && signal.reason?.name === 'TimeoutError') return
           signal?.throwIfAborted()
           if (account.needsRenewal) {
             readers.delete(account.id)
@@ -95,12 +96,13 @@ export function createAccountUsageReader({ vault, createModels, fetch, expirySke
             const reader = useActive ? activeReader : readerFor(account.id)
             entries[index] = { id: account.id, usage: await runForAccount(account.id, () => reader.read({ force, signal })) }
           } catch (error) {
+            if (partialOnTimeout && signal?.aborted && signal.reason?.name === 'TimeoutError') return
             entries[index] = { id: account.id, error: summarize(error, signal) }
           }
         }
       }
       await Promise.all(Array.from({ length: Math.min(MAX_PARALLEL, accounts.length) }, worker))
-      return entries
+      return partialOnTimeout ? entries.filter(Boolean) : entries
     },
     clear() { readers.clear() },
   })

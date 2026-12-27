@@ -37,6 +37,21 @@ const usageBody = used => JSON.stringify({
   rate_limit: { primary_window: { used_percent: used, limit_window_seconds: 18_000, reset_at: 1_900_000_000 }, secondary_window: { used_percent: 10, limit_window_seconds: 604_800, reset_at: 1_900_100_000 } },
 })
 
+test('a slow quota endpoint cannot erase earlier readings in a bounded failover scan', async () => {
+  const controller = new AbortController()
+  const reader = createAccountUsageReader({
+    vault: { list: async () => [{id:'fast', needsRenewal:true}, {id:'slow'}] },
+    createModels: () => ({ getAuth: async () => { throw new Error('offline') } }),
+    runForAccount: async () => {
+      controller.abort(new DOMException('quota deadline', 'TimeoutError'))
+      throw controller.signal.reason
+    },
+  })
+  assert.deepEqual(await reader.readAll({ signal: controller.signal, partialOnTimeout:true }),
+    [{id:'fast', error:SIGN_IN_RENEW}])
+  await assert.rejects(reader.readAll({ signal:controller.signal }), {name:'TimeoutError'})
+})
+
 test('bulk quota refresh skips revoked credentials until the account signs in again', async () => {
   const { vault, first, second } = await twoAccounts()
   vault.noteRevoked('access-two')

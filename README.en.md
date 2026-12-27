@@ -245,7 +245,7 @@ Other providers can use the global choice or a pin. Following inference without 
 
 **New DSH subagents** can follow global settings or use separate account and access defaults, including a snapshot of the parent connector account. Separate access starts read-only. Global and ancestor permissions cap each call, including after a parent tightens its settings. An unverifiable parent blocks calls. This policy only governs this plugin’s connector tools, not tools inside native Codex subprocesses.
 
-Automatic account switching is **off by default**. With multiple ChatGPT accounts saved, enable **Switch accounts on failure** to recover after quota exhaustion or repeated capacity errors. It changes the active account for future requests in all conversations while ongoing requests can finish. Each step has at most three recovery retries, including at most one retry on the same account; exhausted recovery ends with the original error.
+Automatic account switching is **off by default**. With multiple ChatGPT accounts saved, enable **Switch accounts on failure** to recover after quota exhaustion or repeated capacity errors. It changes the active account for future requests in all conversations while ongoing requests can finish. On quota exhaustion, accounts are ranked by their lowest remaining percentage across active Codex windows. Each step allows three recovery retries by default and up to eight for larger pools, including at most one retry on the same account; exhausted recovery ends with the original error.
 
 | Feature | What you can do | Availability / setup |
 | --- | --- | --- |

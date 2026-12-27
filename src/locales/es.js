@@ -864,7 +864,7 @@ export default {
   "autoQuotaRetry": "Reintentar tras el restablecimiento de cuota",
   "autoQuotaRetryHint": "Espera a que se confirmen los restablecimientos de cuota dentro del límite de espera, incluidos los reinicios semanales próximos. El turno indica por qué está esperando y se puede detener; al cambiar de cuenta, se reintenta de inmediato.",
   "accountFailover": "Cambiar de cuenta al fallar",
-  "accountFailoverHint": "Con varias cuentas de ChatGPT, cambia la cuenta activa si se agota la cuota o se repiten errores de capacidad. Afecta también a futuras solicitudes de otros chats; las actuales pueden terminar. Máximo 3 reintentos por paso.",
+  "accountFailoverHint": "Con varias cuentas de ChatGPT, cambia la cuenta activa si se agota la cuota o se repiten errores de capacidad. Afecta también a futuras solicitudes de otros chats; las actuales pueden terminar. Máximo 3–8 reintentos por paso.",
   "state_accountFailover_on": "Pasa a la siguiente cuenta iniciada cuando se agota la cuota.",
   "state_accountFailover_off": "Informa del fallo o espera el restablecimiento en lugar de cambiar de cuenta.",
   "quickQuotaForecastHint": "Muestra la cuota restante en el cuadro de entrada; pasa el cursor o haz clic para ver la previsión. Estima cuándo se agotará según el uso reciente de dos horas. El uso futuro afecta el resultado. El historial permanece local.",

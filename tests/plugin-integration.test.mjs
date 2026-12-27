@@ -9,6 +9,28 @@ import { join } from 'node:path'
 import { PiAiAdapter } from '@deepseek-ai/dsh-llm-pi-ai'
 import { credentialKey } from '@deepseek-ai/dsh-credentials'
 import { openaiCodexProvider } from '../src/pi-ai-runtime.js'
+import { CODEX_USAGE_URL } from '../src/usage.js'
+
+// The account pool now consults quota before switching. Never let the fake
+// grants in this suite reach a live catalog, OAuth or quota endpoint.
+const originalNoProxy = process.env.NO_PROXY
+test.before(() => {
+  // Keep the Windows system proxy transport from bypassing the fetch mock.
+  process.env.NO_PROXY = 'chatgpt.com,auth.openai.com'
+  test.mock.method(globalThis, 'fetch', async input => {
+    if (String(input?.url ?? input) === CODEX_USAGE_URL) {
+      return Response.json({ rate_limit: { allowed: true, primary_window: {
+        used_percent: 15, limit_window_seconds: 18000, reset_at: Math.floor(Date.now() / 1000) + 3600,
+      } } })
+    }
+    throw new Error('Network disabled for plugin integration tests')
+  })
+})
+test.after(() => {
+  test.mock.restoreAll()
+  if (originalNoProxy === undefined) delete process.env.NO_PROXY
+  else process.env.NO_PROXY = originalNoProxy
+})
 
 test('quota sign-in polling does not repeatedly fetch an available catalog, and explicit refresh still works', async () => {
   const { createSubscriptionRpcHandler } = await import('../src/subscription-rpc.js')
@@ -1358,9 +1380,9 @@ test('committed native assistant success clears the actual account capacity stre
   assert.equal((await fail()).kind, 'retry')
 })
 
-test('the DSH 0.4 request-finish contract drives failover and never retries success or cancellation', async () => {
+for (const runtimeVersion of ['0.4.0-alpha.1', '0.4.0-rc.1']) test(`DSH ${runtimeVersion} request-finish drives failover and never retries success or cancellation`, async () => {
   const host = fakeContext()
-  host.ctx.provide('profileContext', { runtimeVersion: '0.4.0-alpha.1' })
+  host.ctx.provide('profileContext', { runtimeVersion })
   host.records.set('codex-subscription/accounts', failoverVault())
   host.config.accountFailover = true
   host.config.autoQuotaRetry = true

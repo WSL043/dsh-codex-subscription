@@ -1,4 +1,5 @@
 import { recordActivity } from './activity-summary.js'
+import { isAccessFailureMessage, SIGN_IN_RENEW } from './http-failure.js'
 /**
  * Account-pool failover: when the signed-in account can no longer serve the
  * turn, move the turn to another signed-in account of the same subscription
@@ -34,6 +35,27 @@ const DEFAULT_CAPACITY_WINDOW_MS = 5 * MINUTE_MS
 // How long a retry waits for the new account's catalogue before trying anyway.
 const DEFAULT_MODEL_READY_MS = 15_000
 export const MAX_FAILOVER_RETRIES = 3
+const POOL_RETRY_CAP = 8
+
+// Only ordinary Codex windows constrain model requests. Compare the tightest
+// window and wait for the last exhausted window, including weekly resets.
+function quotaHealth({ error, usage } = {}, now) {
+  if (error === SIGN_IN_RENEW || error === 'ChatGPT subscription is not signed in' || error === 'Account proxy is unreachable'
+    || (error && isAccessFailureMessage(error))) return { blocked: true }
+  if (!usage) return {}
+  if (usage.spendControlReached || /^workspace_[a-z_]*usage_limit_reached$/u.test(usage.rateLimitReachedType)) return { blocked: true }
+  let used, until
+  for (const limit of usage.rateLimits ?? []) {
+    if (limit?.id !== 'codex') continue
+    for (const window of limit.windows ?? []) {
+      const reset = Number.isFinite(window?.resetsAt) ? window.resetsAt * 1000 : undefined
+      if (reset <= now || !Number.isFinite(window?.usedPercent)) continue
+      used = Math.max(used ?? 0, window.usedPercent)
+      if (window.usedPercent >= 99.9 && reset !== undefined) until = Math.max(until ?? 0, reset)
+    }
+  }
+  return { blocked: usage.ordinaryUsageAllowed === false || used >= 99.9, used, until }
+}
 
 // Reservation wording that means the account's allowance is spent. pi-ai turns
 // Codex's usage_limit_reached into the bounded friendly sentence below, and
@@ -239,6 +261,7 @@ async function settleModels(modelsReady, timeoutMs, signal) {
  * @param {object} [options.log] - `{ info, warn }` diagnostic sink.
  */
 export function createAccountFailover({
+  accountUsageReader,
   enabled = () => true,
   listAccounts,
   activeAccountId,
@@ -276,16 +299,42 @@ export function createAccountFailover({
   }
 
   /** Move the turn to another account and report what to do next. */
-  const rotate = async ({ failure, accountIds, failingId, abandoned, signal }) => {
+  const rotate = async ({ failure, accountIds, failingId, abandoned, signal, slot, allowed }) => {
+    const scores = new Map()
+    if (accountUsageReader?.readAll && classifyFailoverFailure(failure) === 'quota' && accountIds.length > 1) {
+      const timeout = AbortSignal.timeout(5000)
+      const bounded = signal ? AbortSignal.any([signal, timeout]) : timeout
+      const readings = await accountUsageReader.readAll({ force: false, signal: bounded, partialOnTimeout: true }).catch(() => [])
+      if (!allowed()) return undefined
+      for (const entry of readings) {
+        if (!accountIds.some(account => account.id === entry.id)) continue
+        const health = quotaHealth(entry, now())
+        if (health.until) parked.set(entry.id, health.until)
+        scores.set(entry.id, health)
+      }
+      // Freeze the step budget before publishing its first DSH retry event.
+      if (!slot.retries) slot.limit = Math.min(POOL_RETRY_CAP, Math.max(MAX_FAILOVER_RETRIES, accountIds.length - 1))
+    }
     const candidates = orderAccountCandidates({ accounts: accountIds, failingId, parked, now: now() })
     // Only an account that can actually serve the turn is a rotation. Retrying on
     // an account still inside its own quota cooldown, or on one this step has
     // already left behind, would spend the turn's last attempt on a request that
     // is known to fail, so the original failure stands instead.
-    const target = candidates.find(candidate => candidate.id !== failingId
+    const [target] = candidates.filter(candidate => candidate.id !== failingId
       && !candidate.parked
+      && !scores.get(candidate.id)?.blocked
       && !abandoned.has(candidate.id))
-    if (target === undefined) return undefined
+      .sort((a, b) => (scores.get(a.id)?.used ?? 101) - (scores.get(b.id)?.used ?? 101))
+    if (target === undefined) {
+      if (classifyFailoverFailure(failure) === 'quota') {
+        slot.cooling = candidates.filter(candidate => candidate.parked && !abandoned.has(candidate.id)
+          && (!scores.get(candidate.id)?.blocked || scores.get(candidate.id)?.until))
+          .map(candidate => candidate.id)
+        slot.owner = failingId
+        slot.epoch = generation
+      }
+      return undefined
+    }
     if (signal?.aborted || !enabled()) return undefined
     try { if (await switchAccount(target.id, { expectedActiveId: failingId, signal }) === false) return undefined } catch (error) {
       const reason = error?.code === 'FILE_LOCK_TIMEOUT' ? ' (credential-lock-timeout)' : ''
@@ -322,7 +371,7 @@ export function createAccountFailover({
     const slot = recoverySlot({ sessionId, turn, step })
     // Spend the attempt once and keep it spent: a second failure of the same step
     // must fall through to the original error, not earn another attempt.
-    if (!slot || slot.retriedInPlace || slot.retries >= MAX_FAILOVER_RETRIES) return undefined
+    if (!slot || slot.retriedInPlace || slot.retries >= (slot.limit ?? MAX_FAILOVER_RETRIES)) return undefined
     slot.retriedInPlace = true
     slot.retries++
     const scheduled = publishAccountRetry({ agent, turn, step, provider: requestProvider, failure, family, inPlace: true, slot })
@@ -351,7 +400,8 @@ export function createAccountFailover({
     }
     // Returning void here terminates the request. Calling next() would hand a
     // spent budget to DSH's generic retry layer and add another retry chain.
-    if (!allowed() || slot.retries >= MAX_FAILOVER_RETRIES) return undefined
+    if (!allowed() || slot.retries >= (slot.limit ?? MAX_FAILOVER_RETRIES)) return undefined
+    slot.cooling = undefined
     // Remember every eligible failure, including a late refusal after another
     // conversation already switched. Only the single explicit in-place retry
     // may use a failing account again.
@@ -388,7 +438,7 @@ export function createAccountFailover({
         if (slot.abandoned.has(currentId) || (parked.get(currentId) ?? 0) > now() || !accounts.some(value => value.id === currentId)) return undefined
         return { switchedTo: currentId, reused: true }
       }
-      return rotate({ failure, accountIds: accounts, failingId: accountId, abandoned: slot.abandoned, signal })
+      return rotate({ failure, accountIds: accounts, failingId: accountId, abandoned: slot.abandoned, signal, slot, allowed })
     })
     switching = operation.catch(() => undefined)
     try { result = await operation } catch { result = undefined }
@@ -432,15 +482,51 @@ export function createAccountFailover({
   }
 
   return Object.assign(handler, {
+    // Only the unpinned request that exhausted this pool may schedule a switch.
+    // Revalidate the target and serialize with concurrent failovers at wake-up.
+    alternative({ agent, turn, step, signal, before, canRetry }) {
+      const key = recoveryKey({ sessionId: agent?.session?.id, turn, step })
+      const slot = recoveries.get(key)
+      if (!slot?.cooling || !enabled() || slot.epoch !== generation) return
+      const owner = slot.owner
+      const id = slot.cooling.filter(id => parked.has(id) && parked.get(id) < before)
+        .sort((a, b) => parked.get(a) - parked.get(b))[0]
+      if (!id) return
+      const at = parked.get(id)
+      const allowed = () => !signal?.aborted && canRetry() && enabled() && generation === slot.epoch
+        && recoveries.get(key) === slot && parked.get(id) === at && now() >= at
+      const resume = () => {
+        const operation = switching.then(async () => {
+          if (!allowed() || await activeAccountId() !== owner) return false
+          const accounts = await listAccounts()
+          if (!allowed() || !accounts.some(account => account.id === id && !account.needsRenewal)) return false
+          if (accountUsageReader?.readAccount) {
+            const timeout = AbortSignal.timeout(5000)
+            const usage = await accountUsageReader.readAccount(id, { force: true, signal: signal ? AbortSignal.any([timeout, signal]) : timeout })
+            const health = quotaHealth({ usage }, now())
+            if (!allowed()) return false
+            if (health.until) parked.set(id, health.until)
+            if (!usage || health.blocked) return false
+          }
+          if (!allowed() || await switchAccount(id, { expectedActiveId: owner, signal }) === false) return false
+          parked.delete(id)
+          try { onSwitched(owner, id, 'quota') } catch {}
+          recordActivity('accountSwitch')
+          return true
+        }).catch(() => false)
+        switching = operation
+        return operation
+      }
+      return { at, resume }
+    },
     /**
-     * Forget account health observations without replenishing a running budget. An explicit
-     * account transaction (sign-in, switch, removal, sign-out) makes the user the
-     * authority on which accounts exist and how fresh their quota is, so this
-     * run's parks and streaks are re-earned instead of outliving that decision.
+     * A manual selection only clears its own cooldown. Changes to the roster
+     * invalidate all observations. Neither replenishes the step budget.
      */
-    clear() {
+    clear(selectedId) {
       generation++
-      parked.clear()
+      if (selectedId) parked.delete(selectedId)
+      else parked.clear()
       streaks.reset()
     },
     succeeded({ sessionId, accountId }) { streaks.clear({ sessionId, accountId }) },
@@ -470,7 +556,8 @@ export function publishAccountRetry({ agent, turn, step, provider, failure, fami
     ? (Number.isSafeInteger(slot.publishedRetries) && slot.publishedRetries >= 0 ? slot.publishedRetries : 0)
     : 0
   const retry = hasSlot ? published + 1 : fallbackRetry
-  if (!Number.isSafeInteger(retry) || retry < 1 || retry > MAX_FAILOVER_RETRIES) return false
+  const maxRetries = Number.isSafeInteger(slot?.limit) ? Math.min(POOL_RETRY_CAP, slot.limit) : MAX_FAILOVER_RETRIES
+  if (!Number.isSafeInteger(retry) || retry < 1 || retry > maxRetries) return false
   const retryId = hasSlot
     ? (typeof slot.retryId === 'string' && slot.retryId.length > 0 ? slot.retryId : (slot.retryId = `codex-account-${randomUUID()}`))
     : `codex-account-${randomUUID()}`
@@ -488,7 +575,7 @@ export function publishAccountRetry({ agent, turn, step, provider, failure, fami
       mode: 'normal',
       policyKey: retryId,
       retry,
-      maxRetries: MAX_FAILOVER_RETRIES,
+      maxRetries,
       delayMs: 0,
       failure: { ...failureForNotice(failure), message: reason },
     })

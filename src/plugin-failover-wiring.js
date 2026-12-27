@@ -56,6 +56,7 @@ export function registerPluginFailoverWiring({
   const quotaRetryLifetime = new AbortController()
   const activeQuotaRetries = new Set()
   const quotaRetryHandler = createCodexQuotaRetryHandler({
+    alternative: input => accountFailover.alternative(input),
     tasks,
     usageReader,
     enabled: () => normalizeAutoQuotaRetry(settings.get()[AUTO_QUOTA_RETRY_FIELD]),
@@ -137,6 +138,7 @@ export function registerPluginFailoverWiring({
     for (const key of snapshots.keys()) if (key.startsWith(`${turn}:`)) snapshots.delete(key)
   })
   const accountFailover = createAccountFailover({
+    accountUsageReader,
     enabled: () => normalizeAccountFailover(settings.get()[ACCOUNT_FAILOVER_FIELD]),
     listAccounts: async () => (await accountVault.list()).filter(account => !account.needsRenewal),
     activeAccountId: () => accountVault.activeId(),

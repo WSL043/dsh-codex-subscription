@@ -171,6 +171,7 @@ export const catalogModelsReady = modelCatalog => async () => {
  * countdown, and normal turn cancellation affordance while it is parked.
  */
 export function createCodexQuotaRetryHandler({
+  alternative,
   tasks,
   usageReader,
   provider = 'openai-codex',
@@ -222,6 +223,8 @@ export function createCodexQuotaRetryHandler({
     const observedAtMs = now()
     let resetDelayMs = shortResetDelay(usage, observedAtMs, maxWaitMs, resetMarginMs)
     if (resetDelayMs === undefined) return next()
+    let earlier = alternative?.({ agent, turn, step, signal, before: observedAtMs + resetDelayMs, canRetry: enabled })
+    if (earlier) resetDelayMs = Math.max(0, earlier.at - observedAtMs)
     const scheduled = publishScheduledRetry(
       { agent, turn, step, provider: requestProvider, failure },
       resetDelayMs + resetMarginMs,
@@ -239,6 +242,19 @@ export function createCodexQuotaRetryHandler({
       } finally { waiting?.close(reason) }
       if (reason === 'cancelled' || signal?.aborted) { recordActivity('quotaCancel'); return undefined }
       if (!enabled()) return next()
+      if (reason === 'reset' && earlier) {
+        if (await earlier.resume()) reason = 'account'
+        else {
+          if (signal?.aborted) return undefined
+          if (!enabled()) return next()
+          // The alternative was removed, remains depleted or could not be
+          // verified. Revert to the original account's remaining reset delay.
+          resetDelayMs = shortResetDelay(usage, now(), maxWaitMs, resetMarginMs)
+          if (resetDelayMs === undefined) break
+          earlier = undefined
+          continue
+        }
+      }
       if (reason === 'account') {
         recordActivity('accountWake')
         // Switching accounts empties the model catalog until the new account's

@@ -877,7 +877,7 @@ export const en = {
   "autoQuotaRetry": "Retry after quota reset",
   "autoQuotaRetryHint": "Wait for confirmed quota resets within the wait cap, including imminent weekly resets. The turn shows why it is waiting and can be stopped; switching accounts retries immediately.",
   "accountFailover": "Switch accounts on failure",
-  "accountFailoverHint": "With two or more ChatGPT accounts signed in, switch the active account after quota exhaustion or repeated capacity errors. This also affects future requests in other conversations; ongoing requests can finish. At most 3 failover retries per step. A single account is not rotated.",
+  "accountFailoverHint": "With two or more ChatGPT accounts signed in, switch the active account after quota exhaustion or repeated capacity errors. This also affects future requests in other conversations; ongoing requests can finish. At most 3–8 failover retries per step. A single account is not rotated.",
   "quickQuotaForecastHint": "Shows remaining quota in the composer; hover or click for the forecast. Estimates run-out time from recent two-hour usage. Future usage affects the result. History stays local.",
   "contextTitle": "Context window",
   "contextStandard": "Standard",

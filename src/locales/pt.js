@@ -864,7 +864,7 @@ export default {
   "autoQuotaRetry": "Tentar novamente após redefinição da cota",
   "autoQuotaRetryHint": "Aguarda redefinições de cota confirmadas dentro do limite de espera, incluindo redefinições semanais próximas. O turno informa o motivo da espera e pode ser interrompido; trocar de conta faz uma nova tentativa imediatamente.",
   "accountFailover": "Trocar de conta em caso de falha",
-  "accountFailoverHint": "Com várias contas ChatGPT, troca a conta ativa quando a cota acaba ou há falhas repetidas de capacidade. Afeta também pedidos futuros de outras conversas; os atuais podem terminar. Até 3 novas tentativas por etapa.",
+  "accountFailoverHint": "Com várias contas ChatGPT, troca a conta ativa quando a cota acaba ou há falhas repetidas de capacidade. Afeta também pedidos futuros de outras conversas; os atuais podem terminar. Até 3–8 novas tentativas por etapa.",
   "state_accountFailover_on": "Passa para a próxima conta conectada quando a cota se esgota.",
   "state_accountFailover_off": "Informa a falha ou aguarda a redefinição em vez de trocar de conta.",
   "quickQuotaForecastHint": "Exibe a cota restante no campo de mensagem; passe o cursor ou clique para ver a previsão. Estima quando a cota acabará com base no uso recente de duas horas. O uso futuro afeta o resultado. O histórico fica local.",

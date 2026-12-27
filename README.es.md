@@ -237,7 +237,7 @@ Fija una cuenta de inferencia en el menú del modelo para futuras solicitudes de
 
 La selección de conectores de ChatGPT por conversación está desactivada por defecto. Actívala en las herramientas web y elige la cuenta global del conector, la de inferencia de Codex o una fija. Los subagentes de DSH respetan los límites globales y de sus antecesores. Tras cambiar de cuenta se requiere otra aprobación. Los resultados pueden llegar a otro proveedor de modelos.
 
-El cambio automático de cuenta está **desactivado de forma predeterminada**. Con varias cuentas de ChatGPT guardadas, activa **Cambiar de cuenta ante fallos** para recuperarte tras agotarse la cuota o repetirse errores de capacidad. Cambia la cuenta activa para solicitudes futuras mientras las solicitudes en curso terminan, con hasta tres reintentos de recuperación por paso (como máximo uno en la misma cuenta).
+El cambio automático de cuenta está **desactivado de forma predeterminada**. Con varias cuentas de ChatGPT guardadas, activa **Cambiar de cuenta ante fallos** para recuperarte tras agotarse la cuota o repetirse errores de capacidad. Cambia la cuenta activa para solicitudes futuras mientras las solicitudes en curso terminan, con tres reintentos por paso de forma predeterminada y hasta ocho para grupos grandes (como máximo uno en la misma cuenta).
 
 | Función | Qué puedes hacer | Disponibilidad / configuración |
 | --- | --- | --- |

@@ -983,7 +983,7 @@ export function apply(ctx, config = {}) {
     onAccountChanged: (endpoint, id) => {
       if (endpoint === 'account/remove') clearBindings(id)
       if (endpoint === 'logout' || endpoint === 'login/status') clearBindings()
-      clearAccountCaches(); quotaRetryHandler.notifyAccountChanged(); accountFailover.clear()
+      clearAccountCaches(); quotaRetryHandler.notifyAccountChanged(); accountFailover.clear(endpoint === 'account/select' ? id : undefined)
       if (endpoint === 'account/remove' && typeof id === 'string') void accountProxyStore.removeAccount(id).catch(() => {})
       if (endpoint === 'logout') void accountProxyStore.clearAccounts().catch(() => {})
       if (endpoint === 'account/select') connectorAccounts.activeChanged()

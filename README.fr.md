@@ -237,7 +237,7 @@ Dans le menu du modèle, fixez le compte des prochaines requêtes de cette conve
 
 Le choix des connecteurs ChatGPT par conversation est désactivé par défaut. Activez-le dans les outils web pour choisir le compte global du connecteur, celui de l’inférence Codex ou un compte fixe. Les droits des sous-agents DSH restent limités par ceux des parents et les règles globales. Un changement de compte exige une nouvelle autorisation. Un autre fournisseur de modèles peut recevoir les résultats.
 
-Le changement automatique de compte est **désactivé par défaut**. Avec plusieurs comptes ChatGPT enregistrés, activez **Changer de compte en cas d’échec** pour reprendre après l’épuisement du quota ou des erreurs de capacité répétées. Le compte actif change pour les requêtes suivantes pendant que les requêtes en cours se terminent, avec jusqu’à trois tentatives de reprise par étape (dont au plus une sur le même compte).
+Le changement automatique de compte est **désactivé par défaut**. Avec plusieurs comptes ChatGPT enregistrés, activez **Changer de compte en cas d’échec** pour reprendre après l’épuisement du quota ou des erreurs de capacité répétées. Le compte actif change pour les requêtes suivantes pendant que les requêtes en cours se terminent, avec trois tentatives de reprise par étape par défaut et jusqu’à huit pour les groupes plus grands (dont au plus une sur le même compte).
 
 | Fonctionnalité | Ce que vous pouvez faire | Disponibilité / configuration |
 | --- | --- | --- |
