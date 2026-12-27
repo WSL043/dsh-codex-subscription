@@ -25,14 +25,15 @@
 > [!NOTE]
 > **维护频率说明**：作者日常主力已转向其他模型，近期较少使用 GPT / Codex，本项目将降低日常维护与新功能迭代频率（仍会按需跟进关键兼容性与故障修复）。欢迎提交 PR。
 
-## 本版更新 · v3.6.5
+## 本版更新 · v3.6.6
 
-- 在输入框的模型菜单中为当前会话固定推理账号，或跟随全局选择。可单独设置子任务的默认账号。 (#319, #321)
-- 连接器可使用独立账号和访问权限。子代理不能超出上级授权，审批期间切换账号后会重新核对身份。 (#324, #325)
-- 已撤销的凭据会提示重新登录，批量刷新额度时会跳过该账号。切号遇到凭据锁超时会显示原因，并修复了 DSH 0.3.0-rc.4 中订阅设置页缺失的问题。 (#315, #316, #317)
-- Persistent 模式仅在时间变化时发送简短提醒。输入预测会忽略工具栏变化，并在每帧合并编辑器更新。 (#318, #320, #322)
+- 输入框的额度、提醒和静音设置跟随当前会话的推理账号。固定账号不可用时会明确提示，不会显示全局账号的额度。 (#319, #327)
+- 额度耗尽时，自动切号会跳过已知不可用的账号，按每个账号最紧张的有效窗口比较剩余比例，优先选择余量更大的账号。大账号池每步最多重试 8 次，手动切号只清除目标账号的冷却。 (#326)
+- 同时开启自动切号和额度恢复重试后，如果备用账号更早结束冷却，会在该时间点复查额度，确认可用再切换。 (#328)
+- 确认凭据已撤销后，刷新模型和额度时会跳过该凭据。重新登录后可立即使用新凭据。 (#315)
+- 已适配 DSH 0.4.0-rc.1，并改进了日语设置页的自动化验收，避免搜索滚动时点偏标签。
 
-[更新日志](CHANGELOG.md#v365-zh) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.5)
+[更新日志](CHANGELOG.md#v366-zh) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.6)
 
 ## 核心功能
 
@@ -69,7 +70,7 @@ CLI 和 Web 的 Node.js 要求见 [DSH 官方运行说明](https://github.com/de
 2. 在 **包名或地址** 输入框中粘贴下面的包名（已带版本号）：
 
    ```text
-   dsh-codex-subscription@3.6.5
+   dsh-codex-subscription@3.6.6
    ```
 
 3. 点击 **安装**，等待安装完成；按页面提示操作，需要重启时先保存工作。
@@ -86,7 +87,7 @@ CLI 和 Web 的 Node.js 要求见 [DSH 官方运行说明](https://github.com/de
 <summary>终端安装（已能运行 dsh 命令）</summary>
 
 ```sh
-dsh plugin --profile web add dsh-codex-subscription@3.6.5
+dsh plugin --profile web add dsh-codex-subscription@3.6.6
 ```
 
 安装完成后按提示重启 DSH，再到 **设置 → Codex 订阅** 登录。插件页面和终端均由 DSH 管理安装。
@@ -99,7 +100,7 @@ dsh plugin --profile web add dsh-codex-subscription@3.6.5
 先在 Web 中完成登录并选择一次 Codex 模型，再把同一个插件安装到 Headless profile：
 
 ```sh
-dsh plugin --profile headless add dsh-codex-subscription@3.6.5
+dsh plugin --profile headless add dsh-codex-subscription@3.6.6
 dsh --profile headless "只回复：ok"
 ```
 
@@ -345,7 +346,7 @@ dsh --profile headless "只回复：ok"
 <summary>终端方式</summary>
 
 ```sh
-dsh plugin --profile web update dsh-codex-subscription@3.6.5
+dsh plugin --profile web update dsh-codex-subscription@3.6.6
 ```
 
 仅在需要卸载时运行：

@@ -1,11 +1,106 @@
 # Changelog
 
-## Unreleased
+[中文](#v366-zh) · [English](#v366-en) · [日本語](#v366-ja) · [Español](#v366-es) · [Français](#v366-fr) · [Deutsch](#v366-de) · [Русский](#v366-ru) · [Português](#v366-pt)
 
-- [#319](https://github.com/WSL043/dsh-codex-subscription/issues/319): 输入框额度、告警与静音跟随会话推理账号；固定账号不可用时不再显示全局账号的额度。
-- [#319](https://github.com/WSL043/dsh-codex-subscription/issues/319): Composer quota, alerts and muting follow the conversation’s inference account. An unavailable pin no longer displays the global account’s quota.
+## [v3.6.6](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.6)
 
-[中文](#v365-zh) · [English](#v365-en) · [日本語](#v365-ja) · [Español](#v365-es) · [Français](#v365-fr) · [Deutsch](#v365-de) · [Русский](#v365-ru) · [Português](#v365-pt)
+[Compare with v3.6.5](https://github.com/WSL043/dsh-codex-subscription/compare/v3.6.5...v3.6.6) · [Earlier releases](https://github.com/WSL043/dsh-codex-subscription/releases)
+
+<a id="v366-zh"></a>
+
+### 中文
+
+#### 会话额度与账号恢复
+
+- 输入框的额度、提醒和静音设置跟随当前会话的推理账号。固定账号不可用时会明确提示，不会显示全局账号的额度。 (#319, #327)
+- 额度耗尽时，自动切号会跳过已知不可用的账号，按每个账号最紧张的有效窗口比较剩余比例，优先选择余量更大的账号。大账号池每步最多重试 8 次，手动切号只清除目标账号的冷却。 (#326)
+- 同时开启自动切号和额度恢复重试后，如果备用账号更早结束冷却，会在该时间点复查额度，确认可用再切换。 (#328)
+- 确认凭据已撤销后，刷新模型和额度时会跳过该凭据。重新登录后可立即使用新凭据。 (#315)
+- 已适配 DSH 0.4.0-rc.1，并改进了日语设置页的自动化验收，避免搜索滚动时点偏标签。
+
+<a id="v366-en"></a>
+
+### English
+
+#### Conversation quota and account recovery
+
+- Composer quota, alerts and mute settings follow the conversation’s inference account. An unavailable pinned account shows a notice instead of the global quota. (#319, #327)
+- On quota exhaustion, automatic switching skips known unavailable accounts and ranks candidates by their lowest remaining percentage across active windows. Large pools allow up to eight retries per step. Manual selection clears only the selected account’s cooldown. (#326)
+- With both automatic switching and quota retry enabled, an earlier cooldown on another account triggers a quota check before switching. (#328)
+- Model and quota refreshes skip confirmed revoked credentials. Signing in again makes the replacement credential usable immediately. (#315)
+- Verified compatibility with DSH 0.4.0-rc.1. The Japanese settings test now waits for tabs to stop moving after a search.
+
+<a id="v366-ja"></a>
+
+### 日本語
+
+#### 会話別の利用枠とアカウントの復旧
+
+- 入力欄の利用枠、警告、ミュート設定は会話の推論用アカウントに従います。固定したアカウントが使えないときは、全体の利用枠を表示せずに通知します。 (#319, #327)
+- 利用枠が尽きると、自動切り替えでは利用できないと判明したアカウントを除き、各期間の残量率のうち最も低い値が高い順に選びます。大規模なプールでは各ステップ最大 8 回まで再試行します。手動切り替えで待機を解除するのは選択先だけです。 (#326)
+- 自動切り替えと利用枠回復後の再試行を両方有効にすると、別のアカウントの待機が先に終わる場合、その時点で利用枠を確認してから切り替えます。 (#328)
+- 失効が確認された認証情報はモデルと利用枠の更新時に使いません。再ログイン後は新しい認証情報をすぐに使えます。 (#315)
+- DSH 0.4.0-rc.1 で動作を確認しました。日本語の設定画面の自動テストは検索後にタブの位置が安定するまで待ちます。
+
+<a id="v366-es"></a>
+
+### Español
+
+#### Cuota por conversación y recuperación de cuentas
+
+- La cuota del editor, las alertas y los silencios siguen la cuenta de inferencia de la conversación. Si la cuenta fijada no está disponible, se muestra un aviso en lugar de la cuota global. (#319, #327)
+- Al agotarse la cuota, el cambio automático descarta las cuentas no disponibles y prioriza la que conserve el mayor porcentaje mínimo entre los periodos activos. En grupos grandes se permiten hasta ocho reintentos por paso. La selección manual solo borra la espera de la cuenta elegida. (#326)
+- Si activas el cambio automático y el reintento al recuperar cuota, se comprueba la cuota de cualquier cuenta cuya espera termine antes de cambiar a ella. (#328)
+- Las consultas de modelos y cuota omiten las credenciales revocadas. Al volver a iniciar sesión, las nuevas se pueden usar de inmediato. (#315)
+- Se verificó la compatibilidad con DSH 0.4.0-rc.1. La prueba de ajustes en japonés espera a que las pestañas dejen de moverse tras una búsqueda.
+
+<a id="v366-fr"></a>
+
+### Français
+
+#### Quota par conversation et reprise après épuisement
+
+- Le quota affiché dans la zone de saisie, les alertes et leur mise en sourdine suivent le compte d’inférence de la conversation. Si le compte épinglé est indisponible, un avis remplace le quota global. (#319, #327)
+- Quand le quota est épuisé, le basculement automatique écarte les comptes indisponibles et privilégie le pourcentage restant minimal le plus élevé sur les périodes actives. Les grands groupes autorisent huit nouvelles tentatives par étape au maximum. La sélection manuelle ne lève que le délai du compte choisi. (#326)
+- Si le basculement et la reprise après réinitialisation du quota sont activés, le quota du compte dont le délai expire plus tôt est vérifié avant le basculement. (#328)
+- Les actualisations des modèles et des quotas ignorent les identifiants révoqués. Une nouvelle connexion permet d’utiliser immédiatement les nouveaux identifiants. (#315)
+- Compatibilité vérifiée avec DSH 0.4.0-rc.1. Le test des paramètres en japonais attend que les onglets se stabilisent après une recherche.
+
+<a id="v366-de"></a>
+
+### Deutsch
+
+#### Kontingent pro Unterhaltung und Kontowechsel
+
+- Kontingentanzeige, Warnungen und Stummschaltung im Eingabefeld folgen dem Inferenzkonto der Unterhaltung. Ist das festgelegte Konto nicht verfügbar, erscheint ein Hinweis anstelle des globalen Kontingents. (#319, #327)
+- Bei erschöpftem Kontingent überspringt der automatische Wechsel bekannte nicht verfügbare Konten. Vorrang hat das Konto mit dem höchsten Mindestrestanteil über alle aktiven Zeitfenster. Große Gruppen erlauben bis zu acht Wiederholungen pro Schritt. Eine manuelle Auswahl beendet nur die Wartezeit des gewählten Kontos. (#326)
+- Sind automatischer Wechsel und Wiederholung nach Rücksetzung aktiv, wird das Kontingent eines früher verfügbaren Kontos vor dem Wechsel erneut geprüft. (#328)
+- Beim Aktualisieren von Modellen und Kontingenten werden widerrufene Zugangsdaten übersprungen. Neue Zugangsdaten sind nach der Anmeldung sofort nutzbar. (#315)
+- Kompatibilität mit DSH 0.4.0-rc.1 geprüft. Der Test der japanischen Einstellungen wartet nach einer Suche, bis die Registerkarten ihre Position halten.
+
+<a id="v366-ru"></a>
+
+### Русский
+
+#### Квоты отдельных диалогов и смена аккаунта
+
+- Квота в поле ввода, предупреждения и их отключение привязаны к аккаунту диалога. Если закреплённый аккаунт недоступен, вместо общей квоты появится уведомление. (#319, #327)
+- При исчерпании квоты автоматическое переключение пропускает недоступные аккаунты и выбирает тот, у которого выше минимальный процент остатка по активным периодам. В больших группах доступно до восьми повторов на шаг. Ручной выбор снимает ожидание только для выбранного аккаунта. (#326)
+- Если включены автоматическая смена аккаунта и повтор после сброса квоты, система проверяет остаток перед переходом на аккаунт, у которого ожидание заканчивается раньше. (#328)
+- При обновлении моделей и квот отозванные данные авторизации пропускаются. Новые данные работают сразу после повторного входа. (#315)
+- Проверена совместимость с DSH 0.4.0-rc.1. В тесте японского интерфейса после поиска учитывается перемещение вкладок настроек.
+
+<a id="v366-pt"></a>
+
+### Português
+
+#### Cota por conversa e recuperação de contas
+
+- A cota no campo de entrada, os alertas e o silenciamento seguem a conta de inferência da conversa. Se a conta fixada estiver indisponível, um aviso substitui a cota global. (#319, #327)
+- Quando a cota acaba, a troca automática ignora contas indisponíveis e prioriza a que tiver o maior percentual mínimo restante entre os períodos ativos. Grupos grandes permitem até oito novas tentativas por etapa. A troca manual encerra a espera apenas da conta escolhida. (#326)
+- Com a troca automática e a nova tentativa após a renovação da cota ativadas, o sistema confere a cota da conta cuja espera termina antes de mudar para ela. (#328)
+- As atualizações de modelos e cotas ignoram credenciais revogadas. As novas credenciais podem ser usadas logo após entrar novamente. (#315)
+- Compatibilidade verificada com o DSH 0.4.0-rc.1. O teste das configurações em japonês aguarda a estabilização das abas após a pesquisa.
 
 ## [v3.6.5](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.5)
 

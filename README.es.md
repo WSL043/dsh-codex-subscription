@@ -25,14 +25,15 @@ Inicia sesión con ChatGPT Plus / Pro para usar GPT-6 y otros modelos de Codex, 
 > [!NOTE]
 > **Frecuencia de mantenimiento**: El autor usa cada vez menos GPT / Codex en el día a día, por lo que las actualizaciones rutinarias y nuevas funciones serán menos frecuentes (las correcciones críticas y de compatibilidad seguirán atendiéndose según sea necesario). Se agradecen los PR.
 
-## Novedades · v3.6.5
+## Novedades · v3.6.6
 
-- Fija una cuenta de inferencia en el menú de modelos del editor o usa la selección global. Puedes elegir otra cuenta predeterminada para las subtareas. (#319, #321)
-- Los conectores admiten una cuenta y permisos propios. Los subagentes quedan limitados por los permisos del agente principal. Si la cuenta cambia durante la aprobación, se vuelve a comprobar la identidad. (#324, #325)
-- Las credenciales revocadas requieren iniciar sesión de nuevo y se omiten al actualizar las cuotas en bloque. Se avisa si expira la espera del bloqueo de credenciales al cambiar de cuenta. Se recupera el panel de suscripción en DSH 0.3.0-rc.4. (#315, #316, #317)
-- El modo Persistent envía un aviso breve si solo cambia la hora. La predicción ignora los cambios en la barra de herramientas y agrupa las actualizaciones del editor por fotograma. (#318, #320, #322)
+- La cuota del editor, las alertas y los silencios siguen la cuenta de inferencia de la conversación. Si la cuenta fijada no está disponible, se muestra un aviso en lugar de la cuota global. (#319, #327)
+- Al agotarse la cuota, el cambio automático descarta las cuentas no disponibles y prioriza la que conserve el mayor porcentaje mínimo entre los periodos activos. En grupos grandes se permiten hasta ocho reintentos por paso. La selección manual solo borra la espera de la cuenta elegida. (#326)
+- Si activas el cambio automático y el reintento al recuperar cuota, se comprueba la cuota de cualquier cuenta cuya espera termine antes de cambiar a ella. (#328)
+- Las consultas de modelos y cuota omiten las credenciales revocadas. Al volver a iniciar sesión, las nuevas se pueden usar de inmediato. (#315)
+- Se verificó la compatibilidad con DSH 0.4.0-rc.1. La prueba de ajustes en japonés espera a que las pestañas dejen de moverse tras una búsqueda.
 
-[Registro de cambios](CHANGELOG.md#v365-es) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.5)
+[Registro de cambios](CHANGELOG.md#v366-es) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.6)
 
 <a id="highlights"></a>
 
@@ -77,7 +78,7 @@ Consulta la [guía oficial de DSH](https://github.com/deepseek-ai/deepseek-harne
 2. Pega el nombre de este paquete, incluida su versión, en el campo **Nombre o dirección del paquete**:
 
    ```text
-   dsh-codex-subscription@3.6.5
+   dsh-codex-subscription@3.6.6
    ```
 
 3. Haz clic en **Instalar** y espera a que termine. Sigue las instrucciones de la página; guarda tu trabajo antes de reiniciar si se te solicita.
@@ -94,7 +95,7 @@ Por qué se incluye la versión: la página de complementos de DSH solo instala 
 <summary>Instalación desde la terminal (con un comando dsh existente)</summary>
 
 ```sh
-dsh plugin --profile web add dsh-codex-subscription@3.6.5
+dsh plugin --profile web add dsh-codex-subscription@3.6.6
 ```
 
 Sigue las instrucciones para reiniciar y luego inicia sesión en **Configuración → Codex**. Tanto la página Complementos como la terminal usan la administración de instalaciones de DSH.
@@ -107,7 +108,7 @@ Sigue las instrucciones para reiniciar y luego inicia sesión en **Configuració
 Después de iniciar sesión y seleccionar un modelo de Codex en Web, instala el mismo complemento en el perfil Headless:
 
 ```sh
-dsh plugin --profile headless add dsh-codex-subscription@3.6.5
+dsh plugin --profile headless add dsh-codex-subscription@3.6.6
 dsh --profile headless "Reply with only the word: ok"
 ```
 
@@ -358,7 +359,7 @@ Busca este plugin en la página **Complementos** de DSH y usa la opción de actu
 <summary>Comandos de terminal</summary>
 
 ```sh
-dsh plugin --profile web update dsh-codex-subscription@3.6.5
+dsh plugin --profile web update dsh-codex-subscription@3.6.6
 ```
 
 Ejecuta solo si quieres desinstalarlo:

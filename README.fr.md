@@ -25,14 +25,15 @@ Connectez-vous avec ChatGPT Plus / Pro pour utiliser GPT-6 et d’autres modèle
 > [!NOTE]
 > **Fréquence de maintenance** : L'auteur utilisant moins GPT / Codex au quotidien, la maintenance courante et les nouvelles fonctionnalités seront moins fréquentes (les correctifs critiques et de compatibilité restent suivis selon les besoins). Les PR sont les bienvenus.
 
-## Nouveautés · v3.6.5
+## Nouveautés · v3.6.6
 
-- Dans le menu des modèles de la zone de saisie, fixez le compte d’inférence ou suivez le choix global. Vous pouvez définir un autre compte par défaut pour les sous-tâches. (#319, #321)
-- Les connecteurs peuvent avoir leur propre compte et leurs propres droits. Les droits des sous-agents restent limités à ceux du parent. Un changement de compte pendant l’approbation déclenche une nouvelle vérification de l’identité. (#324, #325)
-- Les comptes dont les identifiants sont révoqués invitent à se reconnecter et sont ignorés lors de l’actualisation groupée des quotas. Un délai d’attente dépassé sur le verrou des identifiants est signalé. Le panneau d’abonnement est rétabli sous DSH 0.3.0-rc.4. (#315, #316, #317)
-- Le mode Persistent envoie un bref rappel si seule l’heure change. La prédiction de saisie ignore les changements de la barre d’outils et regroupe les mises à jour de l’éditeur par image. (#318, #320, #322)
+- Le quota affiché dans la zone de saisie, les alertes et leur mise en sourdine suivent le compte d’inférence de la conversation. Si le compte épinglé est indisponible, un avis remplace le quota global. (#319, #327)
+- Quand le quota est épuisé, le basculement automatique écarte les comptes indisponibles et privilégie le pourcentage restant minimal le plus élevé sur les périodes actives. Les grands groupes autorisent huit nouvelles tentatives par étape au maximum. La sélection manuelle ne lève que le délai du compte choisi. (#326)
+- Si le basculement et la reprise après réinitialisation du quota sont activés, le quota du compte dont le délai expire plus tôt est vérifié avant le basculement. (#328)
+- Les actualisations des modèles et des quotas ignorent les identifiants révoqués. Une nouvelle connexion permet d’utiliser immédiatement les nouveaux identifiants. (#315)
+- Compatibilité vérifiée avec DSH 0.4.0-rc.1. Le test des paramètres en japonais attend que les onglets se stabilisent après une recherche.
 
-[Journal des modifications](CHANGELOG.md#v365-fr) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.5)
+[Journal des modifications](CHANGELOG.md#v366-fr) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.6)
 
 <a id="highlights"></a>
 
@@ -77,7 +78,7 @@ Consultez le [guide officiel de DSH](https://github.com/deepseek-ai/deepseek-har
 2. Collez ce nom de package, avec sa version, dans le champ **Nom ou adresse du package** :
 
    ```text
-   dsh-codex-subscription@3.6.5
+   dsh-codex-subscription@3.6.6
    ```
 
 3. Cliquez sur **Installer** et attendez la fin de l’installation. Suivez les instructions de la page ; enregistrez votre travail avant de redémarrer si cela vous est demandé.
@@ -94,7 +95,7 @@ Pourquoi inclure la version : la page des plugins de DSH n’installe que des ve
 <summary>Installation dans le terminal (avec une commande dsh déjà installée)</summary>
 
 ```sh
-dsh plugin --profile web add dsh-codex-subscription@3.6.5
+dsh plugin --profile web add dsh-codex-subscription@3.6.6
 ```
 
 Suivez les instructions de redémarrage, puis connectez-vous dans **Paramètres → Codex**. La page Plugins et le terminal utilisent tous deux le système de gestion des installations de DSH.
@@ -107,7 +108,7 @@ Suivez les instructions de redémarrage, puis connectez-vous dans **Paramètres 
 Après vous être connecté et avoir sélectionné un modèle Codex dans Web, installez le même plugin dans le profil Headless :
 
 ```sh
-dsh plugin --profile headless add dsh-codex-subscription@3.6.5
+dsh plugin --profile headless add dsh-codex-subscription@3.6.6
 dsh --profile headless "Reply with only the word: ok"
 ```
 
@@ -358,7 +359,7 @@ Trouvez ce plugin sur la page **Plugins** de DSH et utilisez l’action de mise 
 <summary>Commandes de terminal</summary>
 
 ```sh
-dsh plugin --profile web update dsh-codex-subscription@3.6.5
+dsh plugin --profile web update dsh-codex-subscription@3.6.6
 ```
 
 À exécuter uniquement si vous souhaitez désinstaller :

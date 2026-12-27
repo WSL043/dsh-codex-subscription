@@ -25,14 +25,15 @@ ChatGPT Plus / Pro でサインインすると、DSH 内で GPT-6 などの Code
 > [!NOTE]
 > **メンテナンス頻度について**：作者の普段使いが他モデルへ移行し GPT / Codex の利用頻度が下がっているため、今後の更新・新機能追加の頻度を下げます（重要な互換性対応や不具合修正は必要に応じて継続します）。PR は歓迎します。
 
-## 主な変更点 · v3.6.5
+## 主な変更点 · v3.6.6
 
-- 入力欄のモデルメニューで推論用アカウントを会話ごとに固定するか、全体の設定に従うかを選べます。サブタスクの既定のアカウントも指定できます。 (#319, #321)
-- コネクタ用のアカウントと権限を個別に設定できます。サブエージェントの権限は親の範囲内に制限され、承認中にアカウントが変わると実行前に再確認します。 (#324, #325)
-- 認証情報が失効した場合は再ログインを案内し、利用枠の一括更新から除外します。切り替え時のロック待ちタイムアウトを表示し、DSH 0.3.0-rc.4 で購読設定が消える問題を修正しました。 (#315, #316, #317)
-- Persistent モードでは時刻だけが変わった場合に短い通知を送ります。入力予測はツールバーの変更を無視し、エディタの更新をフレーム単位でまとめます。 (#318, #320, #322)
+- 入力欄の利用枠、警告、ミュート設定は会話の推論用アカウントに従います。固定したアカウントが使えないときは、全体の利用枠を表示せずに通知します。 (#319, #327)
+- 利用枠が尽きると、自動切り替えでは利用できないと判明したアカウントを除き、各期間の残量率のうち最も低い値が高い順に選びます。大規模なプールでは各ステップ最大 8 回まで再試行します。手動切り替えで待機を解除するのは選択先だけです。 (#326)
+- 自動切り替えと利用枠回復後の再試行を両方有効にすると、別のアカウントの待機が先に終わる場合、その時点で利用枠を確認してから切り替えます。 (#328)
+- 失効が確認された認証情報はモデルと利用枠の更新時に使いません。再ログイン後は新しい認証情報をすぐに使えます。 (#315)
+- DSH 0.4.0-rc.1 で動作を確認しました。日本語の設定画面の自動テストは検索後にタブの位置が安定するまで待ちます。
 
-[変更履歴](CHANGELOG.md#v365-ja) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.5)
+[変更履歴](CHANGELOG.md#v366-ja) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.6)
 
 <a id="highlights"></a>
 
@@ -77,7 +78,7 @@ CLI と Web の Node.js 要件は [DSH の公式手順](https://github.com/deeps
 2. バージョンを含めた以下のパッケージ名を、**パッケージ名またはアドレス**欄に貼り付けます。
 
    ```text
-   dsh-codex-subscription@3.6.5
+   dsh-codex-subscription@3.6.6
    ```
 
 3. **インストール**をクリックし、完了するまで待ちます。ページの指示に従ってください。再起動を求められた場合は、その前に作業内容を保存してください。
@@ -94,7 +95,7 @@ CLI と Web の Node.js 要件は [DSH の公式手順](https://github.com/deeps
 <summary>ターミナルからインストール（dsh コマンドがすでにある場合）</summary>
 
 ```sh
-dsh plugin --profile web add dsh-codex-subscription@3.6.5
+dsh plugin --profile web add dsh-codex-subscription@3.6.6
 ```
 
 再起動の指示に従い、その後 **設定 → Codex** でサインインしてください。プラグインページとターミナルのどちらからインストールしても、DSH のインストール管理機能が使用されます。
@@ -107,7 +108,7 @@ dsh plugin --profile web add dsh-codex-subscription@3.6.5
 Web でサインインし、Codex モデルを選択した後、Headless プロファイルにも同じプラグインをインストールします。
 
 ```sh
-dsh plugin --profile headless add dsh-codex-subscription@3.6.5
+dsh plugin --profile headless add dsh-codex-subscription@3.6.6
 dsh --profile headless "Reply with only the word: ok"
 ```
 
@@ -358,7 +359,7 @@ DSH の **プラグイン** ページでこのプラグインを見つけ、更�
 <summary>ターミナルコマンド</summary>
 
 ```sh
-dsh plugin --profile web update dsh-codex-subscription@3.6.5
+dsh plugin --profile web update dsh-codex-subscription@3.6.6
 ```
 
 アンインストールする場合にのみ実行してください：
