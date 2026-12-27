@@ -55,13 +55,24 @@ export function registerPluginFailoverWiring({
 }) {
   const quotaRetryLifetime = new AbortController()
   const activeQuotaRetries = new Set()
-  const quotaRetryHandler = createCodexQuotaRetryHandler({
-    alternative: input => accountFailover.alternative(input),
-    tasks,
-    usageReader,
-    enabled: () => normalizeAutoQuotaRetry(settings.get()[AUTO_QUOTA_RETRY_FIELD]),
-    modelsReady: catalogModelsReady(modelCatalog),
-  })
+  // Each attempt owns its wake revision, including while the forced quota read
+  // is in flight. A session selection must never wake a sibling or select the vault.
+  const globalModelsReady = catalogModelsReady(modelCatalog)
+  const quotaRetryHandler = {
+    notifyAccountChanged() {
+      for (const wait of activeQuotaRetries) if (!wait.pin) wait.handler.notifyAccountChanged()
+    },
+    notifySessionSelection(sessionId, pin, activeId) {
+      for (const wait of activeQuotaRetries) {
+        if (wait.sessionId !== sessionId || wait.pin === pin) continue
+        const previous = wait.pin || activeId
+        // Following and pinning the same account changes future wake routing,
+        // but does not give this exhausted account another attempt.
+        wait.pin = pin
+        if (previous !== (pin || activeId)) wait.handler.notifyAccountChanged()
+      }
+    },
+  }
   const requestEvent = hostUsesRequestFinish(ctx) ? 'agent/request-finish' : 'agent/request-error'
   const recoverFailedAttempt = (payload, next, recover) => {
     if (requestEvent === 'agent/request-error') return recover(payload, next)
@@ -71,19 +82,24 @@ export function registerPluginFailoverWiring({
   const pinnedAttempts = new WeakMap()
   const runQuotaRetry = (payload, next) => {
     if (quotaRetryLifetime.signal.aborted) return Promise.resolve(undefined)
-    const signal = payload.signal === undefined
-      ? quotaRetryLifetime.signal
-      : AbortSignal.any([payload.signal, quotaRetryLifetime.signal])
-    const pin = pinnedAttempts.get(payload.agent)
+    const pin = pinnedAttempts.get(payload.agent) || ''
     pinnedAttempts.delete(payload.agent)
-    const handler = pin ? createCodexQuotaRetryHandler({
-      tasks, usageReader: { read: options => accountUsageReader.readAccount(pin, options) },
+    const controller = new AbortController()
+    const signal = AbortSignal.any([payload.signal, quotaRetryLifetime.signal, controller.signal].filter(Boolean))
+    const wait = { sessionId: payload.agent?.session?.id, pin, controller }
+    wait.handler = createCodexQuotaRetryHandler({
+      tasks,
+      usageReader: pin ? { read: options => accountUsageReader.readAccount(pin, options) } : usageReader,
       enabled: () => normalizeAutoQuotaRetry(settings.get()[AUTO_QUOTA_RETRY_FIELD]),
-    }) : quotaRetryHandler
-    const operation = handler({ ...payload, signal }, next)
-    const tracked = operation.finally(() => activeQuotaRetries.delete(tracked))
-    activeQuotaRetries.add(tracked)
-    return tracked
+      // A fixed route checks its own credentials and model in inference.authorized.
+      modelsReady: () => wait.pin ? true : globalModelsReady(),
+      alternative: pin ? undefined : input => accountFailover.alternative({
+        ...input, canRetry: () => !wait.pin && input.canRetry(),
+      }),
+    })
+    activeQuotaRetries.add(wait)
+    wait.operation = wait.handler({ ...payload, signal }, next).finally(() => activeQuotaRetries.delete(wait))
+    return wait.operation
   }
   // `{ prepend: true }` is the Cordis 4.2.2+/DSH 0.4 EventOptions form and is
   // also accepted by every older supported Cordis, unlike the removed boolean.
@@ -91,12 +107,12 @@ export function registerPluginFailoverWiring({
   ctx.effect(() => async () => {
     disposeQuotaRetry()
     quotaRetryLifetime.abort(new Error('codex-subscription quota retry disposed'))
-    await Promise.allSettled([...activeQuotaRetries])
+    await Promise.allSettled([...activeQuotaRetries].map(wait => wait.operation))
   }, 'codex-subscription: abort and drain quota recovery')
   ctx.effect(() => settings.watch((value, previous) => {
     if (normalizeAutoQuotaRetry(value[AUTO_QUOTA_RETRY_FIELD])
       !== normalizeAutoQuotaRetry(previous?.[AUTO_QUOTA_RETRY_FIELD])) {
-      quotaRetryHandler.notifyConfigurationChanged()
+      for (const wait of activeQuotaRetries) wait.handler.notifyConfigurationChanged()
     }
   }), 'codex-subscription: update quota recovery preference')
 
@@ -180,6 +196,7 @@ export function registerPluginFailoverWiring({
   })
   const disposeFailoverSession = ctx.on('session/disposed', session => {
     requestAccountBySession.delete(session.id)
+    for (const wait of activeQuotaRetries) if (wait.sessionId === session.id) wait.controller.abort()
     accountFailover.disposeSession(session.id)
   })
   const runFailover = (payload, next) => {

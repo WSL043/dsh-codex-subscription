@@ -4,7 +4,7 @@ import { menuAccounts } from './account-aliases.js'
 
 // The host resolves a key with (provider, profile), not the session. Bind the
 // account around iterator creation AND advancement, including prepared calls.
-export function inferenceAccounts({ directory, vault, aliases, live, resolve, writable, authorized, onAttempt, now = Date.now }) {
+export function inferenceAccounts({ directory, vault, aliases, live, resolve, writable, authorized, onAttempt, onSelection, now = Date.now }) {
   const choices = accountChoices(directory)
   const local = new AsyncLocalStorage()
   const started = now()
@@ -61,6 +61,7 @@ export function inferenceAccounts({ directory, vault, aliases, live, resolve, wr
         starting.delete(sessionId)
         last.delete(sessionId)
         revisions.set(sessionId, ++nextRevision)
+        onSelection?.(sessionId, account, accounts.find(row => row.active)?.id)
       }
     }
     return { account: choices.get(session), accounts, writable: Boolean(directory && writable()) }
