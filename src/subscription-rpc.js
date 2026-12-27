@@ -221,7 +221,7 @@ export function createSubscriptionRpcHandler({
   diagnosticsReader,
   modelCatalog,
   subagentCatalog,
-  originalImages,
+  originalImages, soundPlayback,
   resolveInheritedOriginal,
   closeConnections,
   onAccountChanged,
@@ -530,6 +530,11 @@ export function createSubscriptionRpcHandler({
     'runtime/install': (payload, signal) => handleRuntime('install', payload, signal),
     'runtime/remove': (payload, signal) => handleRuntime('remove', payload, signal),
     'runtime/cancel': (payload, signal) => handleRuntime('cancel', payload, signal),
+
+    'sound/chunk': (payload, signal) => rpcAction(signal, async () => {
+      const result = await soundPlayback?.read(payload, signal)
+      return result ? ok(result) : publicError('not-found', 'Sound unavailable')
+    }, () => publicError('not-found', 'Sound unavailable')),
 
     'image/original/chunk': (payload, signal) => rpcAction(signal, async () => {
       if (typeof payload?.sessionId !== 'string' || payload.sessionId.length === 0 || payload.sessionId.length > 512

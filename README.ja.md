@@ -25,12 +25,15 @@ ChatGPT Plus / Pro でサインインすると、DSH 内で GPT-6 などの Code
 > [!NOTE]
 > **メンテナンス頻度について**：作者の普段使いが他モデルへ移行し GPT / Codex の利用頻度が下がっているため、今後の更新・新機能追加の頻度を下げます（重要な互換性対応や不具合修正は必要に応じて継続します）。PR は歓迎します。
 
-## 主な変更点 · v3.6.8
+## 主な変更点 · v3.6.9
+
+- `codex_sound` の会話カードから WAV を再生・ダウンロードできます。ファイル名を展開するとパスが表示されます。元のワークスペースにファイルが残っていれば v3.6.8 のツール記録にも対応します。 (#331)
+- 待機中は入力欄のアクティビティボタンを非表示にします。履歴は利用枠の詳細から確認できます。
 
 - 「Web とツール → ChatGPT コネクタ」で「確認後に書き込み」を選び、「Sound で静かな雨音を10秒生成して」と依頼します。`codex_sound` はオリジナルの器楽曲、環境音、効果音（0.1～180秒）を作成し、ローカルの WAV パスを返します。 (#331)
 - 通常のコネクタとは別に、会話の推論アカウントを使います。Sound の利用権、バイナリ書き込み対応のホスト、書き込み可能な作業フォルダが必要です。利用枠を消費し、自動再送や他の有料サービスへの切り替えは行いません。
 
-[変更履歴](CHANGELOG.md#v368-ja) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.8)
+[変更履歴](CHANGELOG.md#v369-ja) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.9)
 
 <a id="highlights"></a>
 
@@ -75,7 +78,7 @@ CLI と Web の Node.js 要件は [DSH の公式手順](https://github.com/deeps
 2. バージョンを含めた以下のパッケージ名を、**パッケージ名またはアドレス**欄に貼り付けます。
 
    ```text
-   dsh-codex-subscription@3.6.8
+   dsh-codex-subscription@3.6.9
    ```
 
 3. **インストール**をクリックし、完了するまで待ちます。ページの指示に従ってください。再起動を求められた場合は、その前に作業内容を保存してください。
@@ -92,7 +95,7 @@ CLI と Web の Node.js 要件は [DSH の公式手順](https://github.com/deeps
 <summary>ターミナルからインストール（dsh コマンドがすでにある場合）</summary>
 
 ```sh
-dsh plugin --profile web add dsh-codex-subscription@3.6.8
+dsh plugin --profile web add dsh-codex-subscription@3.6.9
 ```
 
 再起動の指示に従い、その後 **設定 → Codex** でサインインしてください。プラグインページとターミナルのどちらからインストールしても、DSH のインストール管理機能が使用されます。
@@ -105,7 +108,7 @@ dsh plugin --profile web add dsh-codex-subscription@3.6.8
 Web でサインインし、Codex モデルを選択した後、Headless プロファイルにも同じプラグインをインストールします。
 
 ```sh
-dsh plugin --profile headless add dsh-codex-subscription@3.6.8
+dsh plugin --profile headless add dsh-codex-subscription@3.6.9
 dsh --profile headless "Reply with only the word: ok"
 ```
 
@@ -356,7 +359,7 @@ DSH の **プラグイン** ページでこのプラグインを見つけ、更�
 <summary>ターミナルコマンド</summary>
 
 ```sh
-dsh plugin --profile web update dsh-codex-subscription@3.6.8
+dsh plugin --profile web update dsh-codex-subscription@3.6.9
 ```
 
 アンインストールする場合にのみ実行してください：

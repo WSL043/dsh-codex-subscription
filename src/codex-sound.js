@@ -1,4 +1,5 @@
-import { randomUUID } from 'node:crypto'
+import { SOUND_KIND } from './sound-output.js'
+import { createHash, randomUUID } from 'node:crypto'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 
@@ -49,7 +50,7 @@ async function render(client, args, signal, check, wait) {
 }
 
 // Validate chunk boundaries before publishing a response as a playable WAV.
-function validWave(bytes) {
+export function validWave(bytes) {
   if (bytes.toString('latin1', 0, 4) !== 'RIFF' || bytes.toString('latin1', 8, 12) !== 'WAVE'
     || bytes.readUInt32LE(4) !== bytes.length - 8) return false
   let frameSize, frames = 0, pos = 12
@@ -98,7 +99,7 @@ async function download(link, fetch, signal) {
 export function createSoundTool({ open, get, fetch, wait = sleep }) {
   return defineTool({
     name: 'codex_sound',
-    description: 'Generate original instrumental background music, ambience or sound effects with OpenAI Sound for the current inference account. Saves a new WAV in the current DSH workspace. Costs subscription usage. Only on explicit request. No speech, singing, artist imitation, covers or existing music. Do not automatically retry.',
+    description: 'Generate original instrumental background music, ambience or sound effects with OpenAI Sound for the current inference account. Saves a new WAV in the current DSH workspace. DSH shows a player and download in chat. Refer to the player, do not make a file:// or Markdown audio link. Costs subscription usage. Only on explicit request. No speech, singing, artist imitation, covers or existing music. Do not automatically retry.',
     parameters: {
       description: { type: 'string', required: true, description: 'Describe the sound, mood, timing and ending.' },
       seconds: { type: 'number', required: true, description: 'Duration in seconds, 0.1 to 180 in tenths.' },
@@ -150,12 +151,13 @@ export function createSoundTool({ open, get, fetch, wait = sleep }) {
           AbortSignal.any([signal, AbortSignal.timeout(90_000)]))
         await check()
         await fs.writeBytes(target, bytes, { kind: 'createIfAbsent' }, signal, policy())
-        return { path: target.displayPath, mimeType: 'audio/wav', bytes: bytes.length, requestedSeconds: args.seconds }
+        return { path: target.displayPath, mimeType: 'audio/wav', bytes: bytes.length, requestedSeconds: args.seconds, sha256: createHash('sha256').update(bytes).digest('hex') }
       } catch {
         cancelled.throwIfAborted()
         throw new Error(failed)
       }
     },
-    output: { schema: { type: 'object', additionalProperties: true }, render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }] },
+    output: { schema: { type: 'object', additionalProperties: true }, presentationMeta: (_args, value) => ({ kind: SOUND_KIND, sha256: value.sha256 }),
+      render: (_args, { sha256, ...value }) => [{ type: 'text', text: JSON.stringify(value) }] },
   })
 }

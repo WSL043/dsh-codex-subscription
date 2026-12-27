@@ -1,4 +1,12 @@
 export const STYLE = `
+.codexSoundCard{display:grid;gap:9px;box-sizing:border-box;max-width:min(100%,460px);min-width:0;grid-template-columns:minmax(0,1fr);padding:12px 14px;margin:8px 0;border:1px solid var(--dsw-alias-border-l2);border-radius:14px;font-size:13px;overflow-wrap:anywhere}
+.codexSoundHeader{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.codexSoundHeader button{margin-inline-start:auto}
+.codexSoundHeader span,.codexSoundCard details{font-size:12px;color:var(--dsw-alias-label-secondary)}
+.codexSoundCard summary{cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.codexSoundCard audio{width:100%;height:40px}
+.codexSoundCard audio[hidden]{display:none}
+.codexSoundCard code{white-space:pre-wrap;user-select:text}
 .codexDraftMedia{display:flex;flex-wrap:wrap;flex:none;width:100%;min-width:0;max-height:54px;overflow-y:auto;box-sizing:border-box;gap:4px 12px;padding:0 14px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
 .codexDraftMedia>span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:100%}
 .codexDraftMedia>span[data-skipped=true]{color:var(--dsw-alias-state-warning,#bb8029)}

@@ -5,7 +5,7 @@ import { fill, percent, uiLocale, windowLabel, usePreferenceSnapshot, formatQuot
 import { useQuickQuota } from './client-quota.jsx'
 import { quotaWarning } from './capability-settings.js'
 
-export function CodexComposerQuota({ preference, rpc, t, directory, openSettings, sessionId }) {
+export function CodexComposerQuota({ preference, rpc, t, directory, openSettings, sessionId, activity }) {
   const preferenceSnapshot = usePreferenceSnapshot(preference)
   const modelState = useSyncExternalStore(listener => directory.subscribe(listener), () => directory.getSnapshot())
   const current = modelState.current
@@ -97,6 +97,8 @@ export function CodexComposerQuota({ preference, rpc, t, directory, openSettings
       </div>)}
       {reached && quotas.every(q => Number.isSafeInteger(q.resetsAt)) ? <button type="button" className="codexQuotaSettingsLink" aria-pressed={mutedPeriod === period}
         onClick={toggleMute}>{mutedPeriod === period ? '✓ ' : ''}{t('periodSilent')}</button> : null}
+      {activity?.current && <button type="button" className="codexQuotaSettingsLink"
+        onClick={() => { dismiss(); activity.current?.() }}>{t('sessionActivity')}</button>}
       {openSettings ? <button type="button" className="codexQuotaSettingsLink" onClick={() => { dismiss(); openSettings() }}>{t('openSubscriptionSettings')}</button> : null}
     </section> : null}
   </>

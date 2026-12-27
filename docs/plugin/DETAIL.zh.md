@@ -19,7 +19,10 @@
 
 ### OpenAI Sound
 
+- `codex_sound` 完成后，可在对话卡片中播放或下载 WAV，展开文件名可查看路径。兼容原工作区内仍有文件的 v3.6.8 工具记录。 (#331)
+- 空闲时隐藏输入栏的会话活动按钮。点击额度，在详情中查看活动历史。
+
 - 在「联网与工具 → ChatGPT 连接器」选择「询问后写入」，然后说“用 Sound 生成 10 秒轻柔雨声”。支持原创纯音乐、环境音和音效，时长 0.1–180 秒。`codex_sound` 返回本地工作区的 WAV 路径。 (#331)
 - Sound 使用当前会话的推理账号，独立于普通连接器账号。需要该账号提供 Sound、主机支持二进制写入且工作区可写。可能消耗额度，不会自动重发或切换付费服务。
 
-[更新日志 · v3.6.8](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v368-zh)
+[更新日志 · v3.6.9](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v369-zh)

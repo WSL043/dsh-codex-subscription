@@ -42,6 +42,7 @@ export async function launchChrome({ width = 1280, height = 800, captureWarnings
   const profile = mkdtempSync(join(tmpdir(), 'ui-smoke-chrome-'))
   const child = spawn(chrome, [
     '--headless=new',
+    '--mute-audio',
     `--remote-debugging-port=${port}`,
     `--user-data-dir=${profile}`,
     '--no-first-run',

@@ -1,3 +1,4 @@
+import * as soundOutput from '../../src/sound-output.js'
 import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
@@ -62,6 +63,7 @@ export function registerClient(remote = false, { imageSettings = {}, occupiedSlo
     inject(names, ready) { if (names.length === 1 && names[0] === 'remote.session') ready(context('scoped')) },
   })
   const external = {
+    './sound-output.js': soundOutput,
     './subscription-settings-entry.js': settingsEntry,
     './client-optional-slot.js': optionalSlot,
     './composer-attachment-native.js': { needsSubscriptionImageEnhancement, nativeComposerAttachments: () => undefined },

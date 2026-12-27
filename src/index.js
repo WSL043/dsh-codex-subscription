@@ -23,6 +23,7 @@ import {
 } from './capability-settings.js'
 import { createCodexImageTool } from './codex-images.js'
 import { createComposerPredictions } from './composer-predictions.js'
+import { createSoundPlayback } from './sound-playback.js'
 import { createSoundTool } from './codex-sound.js'
 import { createConnectorAccountRouter, createConnectorTools } from './connectors.js'
 import { createCodexAuthService, DshOAuthCredentialStore } from './credential-store.js'
@@ -675,6 +676,8 @@ export function apply(ctx, config = {}) {
       return { mode: selection.mode, account: inference.pin(session) || '', revision: selection.revision + '/' + revision }
     },
   })
+  const soundPlayback = createSoundPlayback({ liveSession, get: name => ctx.get?.(name) })
+  ctx.effect(() => soundPlayback.clear, 'codex-subscription: release audio preview')
   const sound = createSoundTool({
     get: name => ctx.get?.(name),
     async open(signal, session) {
@@ -1028,7 +1031,7 @@ export function apply(ctx, config = {}) {
       else connection.dispose()
       network.drainModelProxyPool?.()
     },
-    originalImages,
+    originalImages, soundPlayback,
     resolveInheritedOriginal: (sessionId, assetId) => inheritedOriginalImageRef(ctx.get?.('sessions')?.get?.(sessionId), assetId),
   })
   const handler = diagnosticOperations.wrap((endpoint, payload, signal) => endpoint.startsWith('sketch/') ? sketchBridge.rpc(endpoint, payload) : subscriptionHandler(endpoint, payload, signal))

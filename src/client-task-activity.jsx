@@ -1,5 +1,5 @@
 import { readOriginalImage } from './original-image-download.js'
-import { useState, useRef, useEffect, useId, useSyncExternalStore } from 'react'
+import { useState, useImperativeHandle, useRef, useEffect, useId, useSyncExternalStore } from 'react'
 import { CHANNEL, unwrap } from './rpc-contract.js'
 import { IconCloseOutline16, useAnchoredPosition, useDismissOnOutsidePointer, usePopover } from './client-primitives.jsx'
 
@@ -26,7 +26,7 @@ function Watched(props) {
   })
   return <ActivityPanel {...props} busy={!!turn && turn !== 'closed'} />
 }
-function ActivityPanel({ sessionId, rpc, busy, t }) {
+function ActivityPanel({ sessionId, rpc, busy, t, activity }) {
   const [open, setOpen] = useState(false)
   const [result, setResult] = useState()
   const [saving,setSaving] = useState(false)
@@ -90,7 +90,9 @@ function ActivityPanel({ sessionId, rpc, busy, t }) {
   }
   const hasContent = !!(data?.live || data?.wait || data?.history?.length || data?.started ||
     data?.audio?.length || data?.image || data?.recovery || data?.speeds || data?.ultra || budget || savedImage?.id === sessionId)
-  if (!open && !busy && !hasContent) return null
+  useImperativeHandle(activity, () => () => setOpen(true), [])
+  const active = data?.wait || data?.live || data?.recovery || data?.children?.some(child => child.status === 'running')
+  if (!open && !active) return null
   return <>
     <button type="button" ref={trigger} className="codexActivityButton" aria-label={phase} title={phase} aria-expanded={open}
       aria-haspopup="dialog" aria-controls={open ? id : undefined} onClick={() => setOpen(v=>!v)}>

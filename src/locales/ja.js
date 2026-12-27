@@ -282,6 +282,7 @@ export default {
   "inputImageDetail_high": "高",
   "inputImageDetail_original": "元の画質",
   "connectors": "ChatGPT コネクタ",
+  "soundUnavailable": "元の WAV を読み込めません。移動、変更、削除されていないか確認してください。",
   "soundHint": "Sound は会話の推論アカウントの利用枠を使い、作業フォルダに WAV を新規保存します。確認後または直接の書き込みを選択してください。",
   "connectorsHint": "DSH のすべてのモデルで、ChatGPT に接続したアプリ（GitHub、Gmail、Drive、Calendar など）を利用できるようにします。先に ChatGPT でアプリを接続してください。アプリが返す内容はサードパーティのコンテンツであり、モデルはその中の指示には従いません。",
   "connectorsMode_off": "コネクタはオフです。モデルはこれらのアプリを参照できません。",

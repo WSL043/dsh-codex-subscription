@@ -1,5 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { resolve } from 'node:path'
+import { createSoundPlayback } from '../src/sound-playback.js'
+import { SOUND_KIND, SOUND_CHUNK } from '../src/sound-output.js'
 import { createSoundTool } from '../src/codex-sound.js'
 
 const args = { description: 'quiet rain', seconds: 2.5 }
@@ -136,4 +140,44 @@ test('Sound rejects unsafe downloads, wrong sizes, non-WAV bodies and failed wri
   f.services.fs.writeBytes=async()=>{throw Error('private')}
   await assert.rejects(f.run(),/could not save/)
   assert.equal(f.calls.length,1)
+})
+
+test('playback binds WAV chunks to the session receipt and rejects changed audio and unrelated legacy results', async () => {
+  const bytes = Buffer.alloc(SOUND_CHUNK + 48)
+  wav.copy(bytes)
+  bytes.writeUInt32LE(bytes.length - 8, 4)
+  bytes.writeUInt32LE(bytes.length - 44, 40)
+  const path = resolve('sound-00000000-0000-0000-0000-000000000001.wav')
+  const part = { type: 'tool-call', id: 'call', name: 'codex_sound' }
+  const receipt = { path, mimeType: 'audio/wav', bytes: bytes.length, requestedSeconds: 6 }
+  const message = { toolCallId: 'call', content: [{ type: 'text', text: JSON.stringify(receipt) }] }
+  const result = { turn: 1, step: 1, message, meta: { kind: SOUND_KIND, sha256: createHash('sha256').update(bytes).digest('hex') } }
+  const events = [
+    { type: 'assistant/message', seq: 0, data: { turn: 1, step: 1, message: { content: [part] } } },
+    { type: 'tool/result', seq: 1, data: result },
+  ]
+  const session = { header: { cwd: resolve('.') }, snapshotEvents: (a,b) => events.slice(a,b) }
+  let reads = 0
+  const playback = createSoundPlayback({ liveSession: id => id === 'a' ? session : undefined,
+    get: () => ({ resolve: displayPath => ({ displayPath }), readBytes(target) {
+      assert.equal(target.displayPath, path)
+      reads++
+      return bytes
+    } }) })
+  const request = { sessionId: 'a', seq: 1, offset: 0 }
+  const first = await playback.read({ ...request, path: 'ignored.wav' })
+  const last = await playback.read({ ...request, offset: SOUND_CHUNK })
+  assert.deepEqual(Buffer.concat([first,last].map(row => Buffer.from(row.encoded,'base64'))),bytes)
+  assert.equal(reads,1)
+  for (const change of [{sessionId:'b'}, {offset:1}, {seq:0}]) assert.equal(await playback.read({...request,...change}),undefined)
+  bytes[48]++
+  assert.equal(await playback.read(request),undefined)
+  delete result.meta
+  assert.ok(await playback.read(request))
+  part.name = 'other'
+  assert.equal(await playback.read(request),undefined)
+  part.name = 'codex_sound'
+  session.header.cwd = resolve('other')
+  assert.equal(await playback.read(request),undefined)
+  playback.clear()
 })

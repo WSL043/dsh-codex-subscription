@@ -287,6 +287,7 @@ export default {
   "inputImageDetail_high": "Hoch",
   "inputImageDetail_original": "Original",
   "connectors": "ChatGPT-Connectoren",
+  "soundUnavailable": "Die WAV-Datei wurde möglicherweise verschoben, geändert oder gelöscht.",
   "soundHint": "Sound nutzt das Kontingent des Inferenzkontos und legt eine WAV im Arbeitsbereich an. Schreiben nach Rückfrage oder direktes Schreiben wählen.",
   "connectorsHint": "Ermöglicht jedem Modell in DSH, die Apps zu verwenden, die du in ChatGPT verbunden hast (GitHub, Gmail, Drive, Kalender und mehr). Verbinde die Apps zuerst in ChatGPT. Inhalte, die von diesen Apps zurückgegeben werden, stammen von Drittanbietern; Modelle befolgen keine darin enthaltenen Anweisungen.",
   "connectorsMode_off": "Connectoren sind deaktiviert; Modelle können diese Apps nicht sehen.",

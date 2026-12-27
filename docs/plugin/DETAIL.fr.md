@@ -19,7 +19,10 @@ Connectez-vous à ChatGPT dans **Démarrage**, puis choisissez un modèle Codex 
 
 ### OpenAI Sound
 
+- Écoutez ou téléchargez le WAV depuis la carte `codex_sound`. Dépliez le nom pour voir le chemin. Les résultats de la v3.6.8 sont compatibles si le fichier reste dans l’espace de travail initial. (#331)
+- Le bouton d’activité disparaît au repos. Consultez l’historique dans les détails du quota.
+
 - Dans Connecteurs ChatGPT, choisissez Écriture après confirmation et demandez « Génère 10 secondes de pluie douce avec Sound ». Pour les morceaux instrumentaux originaux, ambiances et effets (0,1 à 180 s), `codex_sound` renvoie le chemin local du WAV. (#331)
 - Le compte d’inférence de la conversation est indépendant du connecteur habituel. Il faut un accès à Sound, l’écriture binaire et un espace accessible en écriture. Le quota est utilisé sans renvoi automatique ni autre service payant.
 
-[Journal des modifications · v3.6.8](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v368-fr)
+[Journal des modifications · v3.6.9](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v369-fr)

@@ -1,6 +1,82 @@
 # Changelog
 
-[中文](#v368-zh) · [English](#v368-en) · [日本語](#v368-ja) · [Español](#v368-es) · [Français](#v368-fr) · [Deutsch](#v368-de) · [Русский](#v368-ru) · [Português](#v368-pt)
+[中文](#v369-zh) · [English](#v369-en) · [日本語](#v369-ja) · [Español](#v369-es) · [Français](#v369-fr) · [Deutsch](#v369-de) · [Русский](#v369-ru) · [Português](#v369-pt)
+
+## [v3.6.9](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.9)
+
+[Compare with v3.6.8](https://github.com/WSL043/dsh-codex-subscription/compare/v3.6.8...v3.6.9) · [Earlier releases](https://github.com/WSL043/dsh-codex-subscription/releases)
+
+<a id="v369-zh"></a>
+
+### 中文
+
+#### 音频播放与会话活动
+
+- `codex_sound` 完成后，可在对话卡片中播放或下载 WAV，展开文件名可查看路径。兼容原工作区内仍有文件的 v3.6.8 工具记录。 (#331)
+- 空闲时隐藏输入栏的会话活动按钮。点击额度，在详情中查看活动历史。
+
+<a id="v369-en"></a>
+
+### English
+
+#### Playback and conversation activity
+
+- Play or download WAV files from the `codex_sound` chat card. Expand the filename to see the path. Supports v3.6.8 tool records when the file remains in the original workspace. (#331)
+- The activity button hides when idle. Open quota details to see past activity.
+
+<a id="v369-ja"></a>
+
+### 日本語
+
+#### 音声再生と会話のアクティビティ
+
+- `codex_sound` の会話カードから WAV を再生・ダウンロードできます。ファイル名を展開するとパスが表示されます。元のワークスペースにファイルが残っていれば v3.6.8 のツール記録にも対応します。 (#331)
+- 待機中は入力欄のアクティビティボタンを非表示にします。履歴は利用枠の詳細から確認できます。
+
+<a id="v369-es"></a>
+
+### Español
+
+#### Reproducción y actividad
+
+- Reproduce o descarga el WAV desde la tarjeta de `codex_sound`. Despliega el nombre para ver la ruta. Funciona con registros de la versión 3.6.8 si el archivo sigue en el espacio de trabajo original. (#331)
+- El botón de actividad se oculta en reposo. Consulta el historial en los detalles de la cuota.
+
+<a id="v369-fr"></a>
+
+### Français
+
+#### Lecture et activité
+
+- Écoutez ou téléchargez le WAV depuis la carte `codex_sound`. Dépliez le nom pour voir le chemin. Les résultats de la v3.6.8 sont compatibles si le fichier reste dans l’espace de travail initial. (#331)
+- Le bouton d’activité disparaît au repos. Consultez l’historique dans les détails du quota.
+
+<a id="v369-de"></a>
+
+### Deutsch
+
+#### Wiedergabe und Aktivität
+
+- WAV direkt in der Chatkarte von `codex_sound` abspielen oder herunterladen. Den Dateinamen aufklappen, um den Pfad zu sehen. Auch Ergebnisse aus v3.6.8 funktionieren, wenn die Datei im ursprünglichen Arbeitsbereich liegt. (#331)
+- Die Aktivitätsschaltfläche wird im Leerlauf ausgeblendet. Der Verlauf ist in den Kontingentdetails verfügbar.
+
+<a id="v369-ru"></a>
+
+### Русский
+
+#### Воспроизведение и активность
+
+- В карточке `codex_sound` можно прослушать или скачать WAV. Разверните имя файла, чтобы увидеть путь. Поддерживаются результаты v3.6.8, если файл остался в исходной рабочей области. (#331)
+- В режиме ожидания кнопка активности скрыта. История доступна в сведениях о квоте.
+
+<a id="v369-pt"></a>
+
+### Português
+
+#### Reprodução e atividade
+
+- Reproduza ou baixe o WAV no cartão de `codex_sound`. Expanda o nome para ver o caminho. Os registros da v3.6.8 funcionam se o arquivo permanecer no espaço de trabalho original. (#331)
+- O botão de atividade fica oculto quando não há tarefas em andamento. Consulte o histórico nos detalhes da cota.
 
 ## [v3.6.8](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.8)
 

@@ -19,7 +19,10 @@ Melde dich unten unter **Start** bei ChatGPT an und wähle im Eingabefeld ein Co
 
 ### OpenAI Sound
 
+- WAV direkt in der Chatkarte von `codex_sound` abspielen oder herunterladen. Den Dateinamen aufklappen, um den Pfad zu sehen. Auch Ergebnisse aus v3.6.8 funktionieren, wenn die Datei im ursprünglichen Arbeitsbereich liegt. (#331)
+- Die Aktivitätsschaltfläche wird im Leerlauf ausgeblendet. Der Verlauf ist in den Kontingentdetails verfügbar.
+
 - Unter ChatGPT-Connectoren »Schreiben nach Rückfrage« wählen und z. B. »Erzeuge mit Sound 10 Sekunden leichten Regen« eingeben. Für eigene Instrumentalmusik, Atmosphäre und Effekte (0,1–180 s) gibt `codex_sound` den lokalen WAV-Pfad zurück. (#331)
 - Verwendet das Inferenzkonto der Unterhaltung unabhängig vom regulären Connector-Konto. Erfordert Sound-Zugang, binäres Schreiben und einen beschreibbaren Arbeitsbereich. Verbraucht Kontingent ohne automatische Wiederholung oder Wechsel zu anderen Bezahldiensten.
 
-[Änderungsprotokoll · v3.6.8](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v368-de)
+[Änderungsprotokoll · v3.6.9](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v369-de)

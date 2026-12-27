@@ -16,6 +16,7 @@ const bundle = await rolldown({
     load(id) { if (id === entry) return `
       import { createRoot } from 'react-dom/client'
       import {useState} from 'react'
+      import {SoundOutput} from './client-sound.jsx'
       import {TaskActivity} from './client-task-activity.jsx'
       import {ReferenceQueue} from './client-reference-queue.jsx'
       import {LocalCheck} from './client-local-check.jsx'
@@ -48,7 +49,22 @@ const bundle = await rolldown({
           </footer>
           {show&&<ReferenceQueue item={item} service={service} revision={1} t={t} close={close}/>}</>
       }
-      createRoot(document.getElementById('root')).render(<Test/>)
+      const root=createRoot(document.getElementById('root'))
+      root.render(<Test/>)
+      window.checkSound=()=>{
+        const wav=new Uint8Array(48044)
+        const view=new DataView(wav.buffer)
+        const label=(i,s)=>wav.set(new TextEncoder().encode(s),i)
+        label(0,'RIFF');label(8,'WAVEfmt ');label(36,'data')
+        for(const [i,n] of [[4,48036],[16,16],[24,12000],[28,24000],[40,48000]]) view.setUint32(i,n,true)
+        for(const [i,n] of [[20,1],[22,1],[32,2],[34,16]]) view.setUint16(i,n,true)
+        const clip={seq:3,name:'sound.wav',seconds:2,bytes:wav.length}
+        const sound={call:async()=>({ok:true,value:{total:wav.length,offset:0,encoded:btoa(String.fromCharCode(...wav))}})}
+        const idle={call:async()=>({ok:true,value:{history:task.history}})}
+        window.historyRef={current:null}
+        root.render(<><TaskActivity available sessionId="idle" directory={directory} rpc={idle} t={t} activity={window.historyRef}/>
+          <SoundOutput node={{data:{clips:[clip]}}} rpc={sound} t={t} sessionId="idle"/></>)
+      }
     ` } }],
 })
 const { output } = await bundle.generate({ format: 'iife' })
@@ -109,6 +125,12 @@ try {
   if(process.argv[3]) await page.shot(process.argv[3])
   await interact(()=>document.querySelector('.dcsiv-references footer button:last-child').click())
   assert.deepEqual(await page.eval('sent'),['c.png','b.png'])
+  await interact(()=>window.checkSound())
+  await page.clickElement('.codexSoundCard>button','▶ 播放')
+  await page.until('document.querySelector(".codexSoundCard audio")?.currentTime>0.1',5000,'WAV playback')
+  assert.equal(await page.eval('document.querySelectorAll(".codexActivityButton").length'),0)
+  await interact(()=>window.historyRef.current())
+  await page.until('!!document.querySelector(".codexTaskPanel")',3000,'idle history')
   assert.deepEqual(page.problems,[])
   console.log('PASS: web history, runtime checks, task transport and keyboard, 340px reference order to draft')
 } finally {

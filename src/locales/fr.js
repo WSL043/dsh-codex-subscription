@@ -287,6 +287,7 @@ export default {
   "inputImageDetail_high": "Élevé",
   "inputImageDetail_original": "Original",
   "connectors": "Connecteurs ChatGPT",
+  "soundUnavailable": "Lecture du WAV impossible. Vérifiez si le fichier a été déplacé, modifié ou supprimé.",
   "soundHint": "Sound utilise le quota du compte d’inférence et crée un WAV dans l’espace de travail. Choisissez l’écriture après confirmation ou directe.",
   "connectorsHint": "Permet à tous les modèles de DSH d’utiliser les applications connectées dans ChatGPT (GitHub, Gmail, Drive, Calendar et autres). Connectez d’abord les applications dans ChatGPT ; les contenus renvoyés par ces services sont des contenus tiers, et les modèles ne suivent pas les instructions qu’ils contiennent.",
   "connectorsMode_off": "Les connecteurs sont désactivés ; les modèles ne peuvent pas accéder à ces applications.",

@@ -25,12 +25,15 @@ Sign in with ChatGPT Plus / Pro to use GPT-6 and other Codex models, quota, web 
 > [!NOTE]
 > **Maintenance cadence**: The maintainer has largely moved away from GPT / Codex in daily use, so routine maintenance and new feature updates will be less frequent (critical compatibility and bug fixes will still be handled as needed). Pull requests are welcome.
 
-## What’s new · v3.6.8
+## What’s new · v3.6.9
+
+- Play or download WAV files from the `codex_sound` chat card. Expand the filename to see the path. Supports v3.6.8 tool records when the file remains in the original workspace. (#331)
+- The activity button hides when idle. Open quota details to see past activity.
 
 - In Web & tools → ChatGPT connectors, choose Write after asking. Try “Use Sound to generate 10 seconds of gentle rain.” For original instrumentals, ambience and effects (0.1–180 seconds), `codex_sound` returns a local workspace WAV path. (#331)
 - Sound uses the conversation’s inference account independently of the regular connector account. Requires Sound access, host binary writes and a writable workspace. Uses quota, with no automatic resubmission or paid fallback.
 
-[Changelog](CHANGELOG.md#v368-en) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.8)
+[Changelog](CHANGELOG.md#v369-en) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.9)
 
 <a id="highlights"></a>
 
@@ -75,7 +78,7 @@ See the [official DSH run guide](https://github.com/deepseek-ai/deepseek-harness
 2. Paste this package name, with its version, into the **Package name or address** field:
 
    ```text
-   dsh-codex-subscription@3.6.8
+   dsh-codex-subscription@3.6.9
    ```
 
 3. Click **Install** and wait for completion. Follow the page instructions; save your work before restarting if requested.
@@ -92,7 +95,7 @@ Why the version is included: DSH's plugin page only installs versions that are a
 <summary>Terminal installation (with an existing dsh command)</summary>
 
 ```sh
-dsh plugin --profile web add dsh-codex-subscription@3.6.8
+dsh plugin --profile web add dsh-codex-subscription@3.6.9
 ```
 
 Follow the restart instructions, then sign in under **Settings → Codex**. Both the Plugins page and the terminal use DSH's installation management.
@@ -105,7 +108,7 @@ Follow the restart instructions, then sign in under **Settings → Codex**. Both
 After signing in and selecting a Codex model in Web, install the same plugin in the Headless profile:
 
 ```sh
-dsh plugin --profile headless add dsh-codex-subscription@3.6.8
+dsh plugin --profile headless add dsh-codex-subscription@3.6.9
 dsh --profile headless "Reply with only the word: ok"
 ```
 
@@ -366,7 +369,7 @@ Find this plugin on the DSH **Plugins** page and use its update or uninstall act
 <summary>Terminal commands</summary>
 
 ```sh
-dsh plugin --profile web update dsh-codex-subscription@3.6.8
+dsh plugin --profile web update dsh-codex-subscription@3.6.9
 ```
 
 Run only when you want to uninstall:

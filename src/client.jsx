@@ -1,6 +1,8 @@
 import { TaskActivity } from './client-task-activity.jsx'
 import { SleepCounter } from './client-sleep.jsx'
-import { useLayoutEffect } from 'react'
+import { SoundOutput } from './client-sound.jsx'
+import { soundConversationNode } from './sound-output.js'
+import { useLayoutEffect, useRef } from 'react'
 import { createSketchSessionRegistry, createSketchWorkspaceRegistry } from './sketch-session-state.js'
 import { withComposerSession, openComposerSession, createSessionOpeners } from './client-session-compat.js'
 import { ComposerImagePreviews, MessageImagePreviews, IMAGE_PREVIEWS_CSS } from './client-image-previews.jsx'
@@ -44,8 +46,9 @@ export const inject = [
 // Keep DSH's model picker and its child label slot together. Subscription-only actions use the additive right slot.
 function ComposerRight(props) {
   const { sessionId, optionsMenu } = props
+  const activity = useRef(null)
   useLayoutEffect(() => () => optionsMenu.clearSession(sessionId), [optionsMenu, sessionId])
-  return <><TaskActivity key={props.sessionId} {...props} /><SleepCounter {...props} /><CodexComposerQuota {...props} /><VoiceCallButton {...props} /><CodexSpeedShortcut {...props} /></>
+  return <><TaskActivity activity={activity} key={props.sessionId} {...props} /><SleepCounter {...props} /><CodexComposerQuota {...props} activity={activity} /><VoiceCallButton {...props} /><CodexSpeedShortcut {...props} /></>
 }
 
 export function apply(ctx) {
@@ -287,6 +290,11 @@ export function apply(ctx) {
     name: 'conversation.input.left', id: 'codex-image-workspace', order: 30,
     inject: sessionId => ({ preference, t, sessionId, workspaces: sketchWorkspaces, openSketch }),
   }, ImageWorkspace))
+  ctx.effect(() => uiConversation.events.register(soundConversationNode), 'codex-subscription: Sound player')
+  registerOptionalKeyedSlot(ctx.slots, {
+    name: 'conversation.chat.node', key: soundConversationNode.kind,
+    inject: sessionId => ({ sessionId, rpc, t }),
+  }, SoundOutput, incidents)
   const imageProps = sessionId => ({
       sessionId,
       rpc: rpc,

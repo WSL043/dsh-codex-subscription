@@ -27,8 +27,10 @@ test('the complete client registers native slots on desktop and scoped hosts wit
     for (const key of ['preference','rpc','accountStatus','diagnostics','defaultModel','t']) assert.equal(pluginSettings[key], oldSettings[key], key)
     assert.equal(pluginSettings.embedded, true)
     assert.equal(pluginSettings.rpc, quota.options.inject('session-a').rpc)
+    const nodes = host.entries.filter(entry => entry.options.name === 'conversation.chat.node')
+    assert.equal(nodes.find(e => e.options.key === 'codex-sound-output').options.inject('session-a').sessionId, 'session-a')
     const image = { id: 'original' }
-    assert.equal(await find('conversation.chat.node').options.inject('session-a').loadImage(image), 'blob:native-image')
+    assert.equal(await nodes.find(e => e.options.key === 'codex-image-output').options.inject('session-a').loadImage(image), 'blob:native-image')
     assert.deepEqual(host.images, [{ sessionId: 'session-a', image }])
   }
 })
