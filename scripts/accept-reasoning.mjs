@@ -57,6 +57,17 @@ await new Promise(resolve => server.listen(0,'127.0.0.1',resolve))
 let page
 try {
   page = await launchChrome({width:640,height:480})
+  // Reproduce the settings search jump before loading the React fixture.
+  // The sticky tab moves after the first measurement and its old centre
+  // lands on the section underneath it.
+  await page.eval(`(() => {
+    document.body.innerHTML = '<section style="height:300px"><button role="tab" style="position:fixed;top:178px;height:34px">はじめに</button></section>'
+    const tab = document.querySelector('[role=tab]')
+    document.addEventListener('click', event => { document.title = event.target === tab ? 'tab' : 'miss' })
+    tab.scrollIntoView = () => requestAnimationFrame(() => { tab.style.top = '154px' })
+  })()`)
+  await page.clickElement('button[role=tab]', 'はじめに')
+  assert.equal(await page.eval('document.title'), 'tab', 'search scroll must settle before clicking a sticky tab')
   await page.goto('http://127.0.0.1:' + server.address().port + '/', {waitMs:350})
   await page.until('document.querySelector(".codexEffortDefaults") !== null',3000,'render model defaults')
   const interact = async fn => {

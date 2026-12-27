@@ -70,6 +70,8 @@ jobs:
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Run user-path behavior scenarios
         run: pnpm run test:behavior
+      - name: Check sticky settings tabs and reasoning controls in headless Chrome
+        run: node scripts/accept-reasoning.mjs
       - run: pnpm run build
       - name: Verify committed runtime output
         run: git diff --exit-code -- lib

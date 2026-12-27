@@ -206,8 +206,30 @@ export async function launchChrome({ width = 1280, height = 800, captureWarnings
     },
     /** Click the centre of the first element matching a selector whose text matches `text` (optional). */
     async clickElement(selector, text) {
-      const point = await page.eval(`(() => { const want = ${JSON.stringify(text ?? null)}; const e = [...document.querySelectorAll(${JSON.stringify(selector)})].find(n => want === null || (n.textContent || '').trim() === want || (n.getAttribute('aria-label') || '') === want); if (!e) return null; e.scrollIntoView({block:'center'}); const r = e.getBoundingClientRect(); return {x: r.x + r.width / 2, y: r.y + r.height / 2} })()`)
-      if (point === null) throw new Error(`no element ${selector}${text ? ` "${text}"` : ''}`)
+      // Search focuses and scrolls its result on the next frame. Sticky tabs
+      // can move between measuring the centre and sending the pointer events.
+      const point = await page.eval(`(async () => {
+        const want = ${JSON.stringify(text ?? null)}
+        const find = () => [...document.querySelectorAll(${JSON.stringify(selector)})].find(n =>
+          want === null || n.textContent.trim() === want || n.getAttribute('aria-label') === want)
+        let previous, stable = 0
+        const deadline = performance.now() + 3000
+        while (performance.now() < deadline) {
+          await new Promise(resolve => requestAnimationFrame(resolve))
+          const el = find()
+          if (!el) { previous = undefined; stable = 0; continue }
+          if (el !== previous?.el) el.scrollIntoView({block:'nearest', behavior:'instant'})
+          const r = el.getBoundingClientRect()
+          const x = r.x + r.width / 2, y = r.y + r.height / 2
+          const hit = document.elementFromPoint(x, y)
+          if (hit && el.contains(hit) && el === previous?.el && x === previous.x && y === previous.y) {
+            if (++stable === 2) return { x, y }
+          } else stable = 0
+          previous = { el, x, y }
+        }
+        return null
+      })()`)
+      if (point === null) throw new Error(`No stable, unobstructed target for ${selector}${text ? ` "${text}"` : ''}`)
       await page.click(point.x, point.y)
     },
     async key(key, code, keyCode) {
