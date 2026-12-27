@@ -474,7 +474,9 @@ test('a pin change clears and refreshes only that session and late old-pin respo
   release()
 })
 
-test('a removed pinned account clears the old value and is reported unavailable, never as the global reading', async () => {
+test('a removed pinned account clears the old value and is reported unavailable, never as the global reading', async t => {
+  // A timestamp may contain the same digits as the global remaining percentage.
+  t.mock.method(Date, 'now', () => 1_782_000_000_082)
   const f = controllerFixture()
   const controller = f.make('s1')
   const release = controller.retain()
@@ -491,7 +493,11 @@ test('a removed pinned account clears the old value and is reported unavailable,
   await tick()
   assert.equal(controller.getSnapshot().error, 'Selected Codex account is unavailable')
   assert.equal(controller.getSnapshot().usage, undefined)
-  assert.equal(JSON.stringify(controller.getSnapshot()).includes('82'), false)
+  assert.equal(controller.getSnapshot().busy, false)
+  assert.deepEqual(f.calls, [
+    { endpoint: 'usage/session', sessionId: 's1', force: false },
+    { endpoint: 'usage/session', sessionId: 's1', force: false },
+  ])
   release()
 })
 
