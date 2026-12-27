@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- 切换会话推理账号时，只唤醒该会话的额度等待；固定账号不受全局切号影响。
+- Switching inference accounts wakes only that conversation’s quota wait. Global switches leave pinned waits alone.
+
 [中文](#v366-zh) · [English](#v366-en) · [日本語](#v366-ja) · [Español](#v366-es) · [Français](#v366-fr) · [Deutsch](#v366-de) · [Русский](#v366-ru) · [Português](#v366-pt)
 
 ## [v3.6.6](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.6)

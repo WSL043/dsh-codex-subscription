@@ -384,6 +384,7 @@ export function apply(ctx, config = {}) {
     aliases: accountAliases,
     directory: preferencesRoot && join(preferencesRoot, 'state', 'codex-subscription', 'inference-accounts'),
     live: liveSession, resolve: resolvePreferenceSession, vault: accountVault, writable: () => ctx.settings.writable !== false,
+    onSelection: (id, pin, activeId) => quotaRetryHandler.notifySessionSelection(id, pin, activeId),
     onAttempt(id, pin) {
       const entry = requestAccountBySession.get(id)
       if (entry) entry.pin = pin
