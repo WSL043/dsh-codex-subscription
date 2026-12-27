@@ -287,6 +287,7 @@ export default {
   "inputImageDetail_high": "Alto",
   "inputImageDetail_original": "Original",
   "connectors": "Conectores de ChatGPT",
+  "soundHint": "Sound usa la cuota de la cuenta de inferencia y guarda un nuevo WAV en el espacio de trabajo. Elige escritura con aprobación o directa.",
   "connectorsHint": "Permite que cualquier modelo de DSH use las aplicaciones que hayas conectado en ChatGPT (GitHub, Gmail, Drive, Calendar y más). Conecta primero las aplicaciones en ChatGPT; el contenido que devuelvan terceros puede incluir instrucciones que los modelos no siguen.",
   "connectorsMode_off": "Los conectores están desactivados; los modelos no pueden acceder a estas aplicaciones.",
   "connectorsMode_read": "Los modelos solo pueden leer (buscar correos, leer archivos y consultar solicitudes de incorporación de cambios); nunca pueden modificar datos.",

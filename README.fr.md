@@ -25,13 +25,12 @@ Connectez-vous avec ChatGPT Plus / Pro pour utiliser GPT-6 et d’autres modèle
 > [!NOTE]
 > **Fréquence de maintenance** : L'auteur utilisant moins GPT / Codex au quotidien, la maintenance courante et les nouvelles fonctionnalités seront moins fréquentes (les correctifs critiques et de compatibilité restent suivis selon les besoins). Les PR sont les bienvenus.
 
-## Nouveautés · v3.6.7
+## Nouveautés · v3.6.8
 
-- Dans Accueil, ouvrez Tester le quota dans la liste des comptes et confirmez 1 à 4 comptes. Chaque requête réelle peut consommer du quota et ne peut plus être annulée après envoi. Comparez le solde et les réinitialisations. Le succès ne garantit pas une nouvelle période. L’actualisation normale ne lance aucun test. (#323)
-- `codex_quota` permet à l’IA de lire le solde et les réinitialisations du compte épinglé sans révéler son identité. Les autres modèles y ont accès si leurs fonctions d’abonnement sont activées. (#329)
-- Changer de compte d’inférence réveille uniquement la conversation en attente. Épingler le même compte ne relance pas la requête et ne touche pas les autres conversations épinglées. (#330)
+- Dans Connecteurs ChatGPT, choisissez Écriture après confirmation et demandez « Génère 10 secondes de pluie douce avec Sound ». Pour les morceaux instrumentaux originaux, ambiances et effets (0,1 à 180 s), `codex_sound` renvoie le chemin local du WAV. (#331)
+- Le compte d’inférence de la conversation est indépendant du connecteur habituel. Il faut un accès à Sound, l’écriture binaire et un espace accessible en écriture. Le quota est utilisé sans renvoi automatique ni autre service payant.
 
-[Journal des modifications](CHANGELOG.md#v367-fr) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.7)
+[Journal des modifications](CHANGELOG.md#v368-fr) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.8)
 
 <a id="highlights"></a>
 
@@ -76,7 +75,7 @@ Consultez le [guide officiel de DSH](https://github.com/deepseek-ai/deepseek-har
 2. Collez ce nom de package, avec sa version, dans le champ **Nom ou adresse du package** :
 
    ```text
-   dsh-codex-subscription@3.6.7
+   dsh-codex-subscription@3.6.8
    ```
 
 3. Cliquez sur **Installer** et attendez la fin de l’installation. Suivez les instructions de la page ; enregistrez votre travail avant de redémarrer si cela vous est demandé.
@@ -93,7 +92,7 @@ Pourquoi inclure la version : la page des plugins de DSH n’installe que des ve
 <summary>Installation dans le terminal (avec une commande dsh déjà installée)</summary>
 
 ```sh
-dsh plugin --profile web add dsh-codex-subscription@3.6.7
+dsh plugin --profile web add dsh-codex-subscription@3.6.8
 ```
 
 Suivez les instructions de redémarrage, puis connectez-vous dans **Paramètres → Codex**. La page Plugins et le terminal utilisent tous deux le système de gestion des installations de DSH.
@@ -106,7 +105,7 @@ Suivez les instructions de redémarrage, puis connectez-vous dans **Paramètres 
 Après vous être connecté et avoir sélectionné un modèle Codex dans Web, installez le même plugin dans le profil Headless :
 
 ```sh
-dsh plugin --profile headless add dsh-codex-subscription@3.6.7
+dsh plugin --profile headless add dsh-codex-subscription@3.6.8
 dsh --profile headless "Reply with only the word: ok"
 ```
 
@@ -357,7 +356,7 @@ Trouvez ce plugin sur la page **Plugins** de DSH et utilisez l’action de mise 
 <summary>Commandes de terminal</summary>
 
 ```sh
-dsh plugin --profile web update dsh-codex-subscription@3.6.7
+dsh plugin --profile web update dsh-codex-subscription@3.6.8
 ```
 
 À exécuter uniquement si vous souhaitez désinstaller :

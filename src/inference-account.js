@@ -110,7 +110,7 @@ export function inferenceAccounts({ directory, vault, aliases, live, resolve, wr
       return typeof value === 'function' ? value.bind(target) : value
     } })
   }
-  return { current, created, menu, wrap, pickChild, quotaTarget,
+  return { current, created, menu, wrap, pickChild, quotaTarget, pin: session => choices.get(session),
     // Connector tools execute outside the model stream. Never infer their identity
     // from a later global selection, especially after failover or a cold restore.
     identity(session) {

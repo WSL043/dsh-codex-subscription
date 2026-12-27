@@ -922,6 +922,36 @@ test('connector menu is opt-in, distinct from inference and applies the host cei
   assert.equal(host.records.get('codex-subscription/accounts').payload.activeId, record.payload.activeId)
 })
 
+test('Sound approval names the inference pin, never the global connector, and a pin change invalidates it (#331)', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'sound-session-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const host = fakeContext()
+  const session = { id: 'audio', header: { createdAt: Date.now() }, requestContext: () => ({ provider: 'openai-codex' }) }
+  host.provided.set('sessions', new Map([[session.id, session]]))
+  host.provided.set('profileContext', { dir })
+  host.provided.set('fs', { resolve: async name => ({ displayPath: name }), writeBytes: () => assert.fail() })
+  host.provided.set('workingDirectory', { ensure: async () => dir })
+  applyPlugin(host.ctx, host.config)
+  await host.settleEffects()
+  const record = failoverVault()
+  host.records.set('codex-subscription/accounts', record)
+  const signal = new AbortController().signal
+  const pin = account => host.request('account/routing', { sessionId: session.id, account }, signal)
+  assert.equal((await host.request('preferences/update', { connectors:'ask' }, signal)).ok, true)
+  assert.equal((await pin(record.payload.accounts[1].id)).ok, true)
+  let asked = 0
+  host.provided.set('approval', { request: async ({reason}) => {
+    asked++
+    assert.match(reason, /Account 2/)
+    assert.equal((await pin('')).ok, true)
+    return 'allowed-once'
+  } })
+  const sound = host.tools.find(t => t.name === 'codex_sound')
+  await assert.rejects(sound.execute({description:'rain', seconds:1}, {agent:{session},signal}), /changed/)
+  assert.equal(asked, 1)
+  assert.equal(record.payload.activeId, record.payload.accounts[0].id)
+})
+
 test('saving a connector account through the plugin never switches the active login', async () => {
   const host = fakeContext()
   applyPlugin(host.ctx, host.config)
@@ -939,7 +969,9 @@ test('saving a connector account through the plugin never switches the active lo
   assert.equal((await host.ctx.credentials.readRecord(vaultKey)).payload.activeId, 'b')
   assert.equal((await host.request('preferences/status', {}, signal)).value.connectorAccount, 'a')
   assert.ok(host.tools.some(tool => tool.name === 'chatgpt_connectors_call'))
+  assert.ok(host.tools.some(tool => tool.name === 'codex_sound'))
   host.disposers.get('codex-subscription: ChatGPT connectors')()
+  assert.ok(!host.tools.some(tool => tool.name === 'codex_sound'))
   assert.ok(!host.tools.some(tool => tool.name === 'chatgpt_connectors_call'))
 })
 

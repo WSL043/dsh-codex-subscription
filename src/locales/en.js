@@ -287,6 +287,7 @@ export const en = {
   "inputImageDetail_high": "High",
   "inputImageDetail_original": "Original",
   "connectors": "ChatGPT connectors",
+  "soundHint": "Sound uses the conversation’s inference account and quota, saving a new WAV in the workspace. Choose Write after asking or Write directly.",
   "connectorsHint": "Lets any model in DSH use the apps you have connected in ChatGPT (GitHub, Gmail, Drive, Calendar and more). Connect the apps in ChatGPT first; what apps return is third-party content and models do not follow instructions inside it.",
   "connectorsMode_off": "Connectors are off; models cannot see these apps.",
   "connectorsMode_read": "Models can only read (search mail, read files, look up pull requests) and never change data.",

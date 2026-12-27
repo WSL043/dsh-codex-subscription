@@ -211,6 +211,7 @@ export function ConnectorsPreference({ preference, t, accountSnapshot, retryAcco
       <span id={`${radioId}-mode`} className="codexSubscriptionModeNote" data-danger={mode === 'write' || undefined} role="status">{modeDescription}</span>
       {snapshot.saving ? <span className="codexSubscriptionModeNote" role="status">{t('connectorSettingsSaving')}</span> : null}
     </div>
+    <p className="codexSubscriptionPreferenceHint"><strong>OpenAI Sound</strong> · {t('soundHint')}</p>
     {accountSnapshot ? <ConnectorAccountPreference preference={preference} t={t} value={value} accountSnapshot={accountSnapshot} retryAccount={retryAccount} writable={writable} saving={snapshot.saving} active={active} /> : null}
     <ConnectorDefaults preference={preference} snapshot={snapshot} accountSnapshot={accountSnapshot} t={t} />
   </>

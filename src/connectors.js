@@ -167,7 +167,8 @@ export function createConnectorsClient({ getAuth, readCredential, assertCurrent,
     },
     callTool(name, args, signal, readOnly) {
       // Don't discard the receipt for a write already sent using the approved account.
-      return rpc('tools/call', { name, arguments: args }, signal, CALL_TIMEOUT_MS, readOnly)
+      const timeout = name === 'sound.generate_audio' ? 180_000 : CALL_TIMEOUT_MS
+      return rpc('tools/call', { name, arguments: args }, signal, timeout, readOnly)
     },
   })
 }
@@ -357,6 +358,7 @@ export function createConnectorTools({ open, getApproval, allowed }) {
       if (mode !== 'read' && mode !== 'ask' && mode !== 'write') throw connectorsOff()
       const tool = await find(client, args.name, exec.signal)
       if (described && described.get(tool.name) !== tool) throw new Error('Connector tool metadata changed; describe it again')
+      if (tool.name === 'sound.generate_audio') throw new Error('Use codex_sound to generate and save a WAV with the session inference account.')
       const input = record(args.arguments) ? args.arguments : {}
       if (!tool.readOnly && mode !== 'write') {
         if (mode !== 'ask') throw new Error(`${tool.name} changes data and connectors are set to read-only; ask the user to allow writes in the plugin settings`)

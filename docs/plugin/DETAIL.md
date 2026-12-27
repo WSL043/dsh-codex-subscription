@@ -17,10 +17,9 @@ Sign in to ChatGPT under **Start** below, then choose a Codex model in the conve
 
 [User guide](https://github.com/WSL043/dsh-codex-subscription/blob/main/README.en.md) · [Report an issue](https://github.com/WSL043/dsh-codex-subscription/issues)
 
-### Session quota and manual probes
+### OpenAI Sound
 
-- Under Start, expand Probe quota in the account list, select 1–4 accounts and confirm. Each sends one real model request that may consume quota. Cancellation cannot undo a sent request. Compare remaining percentages and resets. Success does not guarantee a new window. Normal refresh never probes. (#323)
-- Ask the AI to use `codex_quota` for remaining percentages and reset times. This read-only tool follows the conversation’s pin and omits identity details. Other models can read these values when subscription features are enabled for them. (#329)
-- Switching to a different inference account wakes the waiting conversation. Pinning the same account does not retry. Other pinned conversations stay asleep. (#330)
+- In Web & tools → ChatGPT connectors, choose Write after asking. Try “Use Sound to generate 10 seconds of gentle rain.” For original instrumentals, ambience and effects (0.1–180 seconds), `codex_sound` returns a local workspace WAV path. (#331)
+- Sound uses the conversation’s inference account independently of the regular connector account. Requires Sound access, host binary writes and a writable workspace. Uses quota, with no automatic resubmission or paid fallback.
 
-[Changelog · v3.6.7](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v367-en)
+[Changelog · v3.6.8](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v368-en)

@@ -1,6 +1,82 @@
 # Changelog
 
-[中文](#v367-zh) · [English](#v367-en) · [日本語](#v367-ja) · [Español](#v367-es) · [Français](#v367-fr) · [Deutsch](#v367-de) · [Русский](#v367-ru) · [Português](#v367-pt)
+[中文](#v368-zh) · [English](#v368-en) · [日本語](#v368-ja) · [Español](#v368-es) · [Français](#v368-fr) · [Deutsch](#v368-de) · [Русский](#v368-ru) · [Português](#v368-pt)
+
+## [v3.6.8](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.8)
+
+[Compare with v3.6.7](https://github.com/WSL043/dsh-codex-subscription/compare/v3.6.7...v3.6.8) · [Earlier releases](https://github.com/WSL043/dsh-codex-subscription/releases)
+
+<a id="v368-zh"></a>
+
+### 中文
+
+#### OpenAI Sound
+
+- 在「联网与工具 → ChatGPT 连接器」选择「询问后写入」，然后说“用 Sound 生成 10 秒轻柔雨声”。支持原创纯音乐、环境音和音效，时长 0.1–180 秒。`codex_sound` 返回本地工作区的 WAV 路径。 (#331)
+- Sound 使用当前会话的推理账号，独立于普通连接器账号。需要该账号提供 Sound、主机支持二进制写入且工作区可写。可能消耗额度，不会自动重发或切换付费服务。
+
+<a id="v368-en"></a>
+
+### English
+
+#### OpenAI Sound
+
+- In Web & tools → ChatGPT connectors, choose Write after asking. Try “Use Sound to generate 10 seconds of gentle rain.” For original instrumentals, ambience and effects (0.1–180 seconds), `codex_sound` returns a local workspace WAV path. (#331)
+- Sound uses the conversation’s inference account independently of the regular connector account. Requires Sound access, host binary writes and a writable workspace. Uses quota, with no automatic resubmission or paid fallback.
+
+<a id="v368-ja"></a>
+
+### 日本語
+
+#### OpenAI Sound
+
+- 「Web とツール → ChatGPT コネクタ」で「確認後に書き込み」を選び、「Sound で静かな雨音を10秒生成して」と依頼します。`codex_sound` はオリジナルの器楽曲、環境音、効果音（0.1～180秒）を作成し、ローカルの WAV パスを返します。 (#331)
+- 通常のコネクタとは別に、会話の推論アカウントを使います。Sound の利用権、バイナリ書き込み対応のホスト、書き込み可能な作業フォルダが必要です。利用枠を消費し、自動再送や他の有料サービスへの切り替えは行いません。
+
+<a id="v368-es"></a>
+
+### Español
+
+#### OpenAI Sound
+
+- En Conectores de ChatGPT, selecciona Escritura con aprobación y pide «Genera 10 segundos de lluvia suave con Sound». Para música instrumental original, ambientes y efectos (0,1–180 s), `codex_sound` devuelve la ruta local del WAV. (#331)
+- Usa la cuenta de inferencia del chat, independientemente del conector habitual. Requiere acceso a Sound, escritura binaria y un espacio con permiso de escritura. Consume cuota sin reenvíos automáticos ni servicios de pago alternativos.
+
+<a id="v368-fr"></a>
+
+### Français
+
+#### OpenAI Sound
+
+- Dans Connecteurs ChatGPT, choisissez Écriture après confirmation et demandez « Génère 10 secondes de pluie douce avec Sound ». Pour les morceaux instrumentaux originaux, ambiances et effets (0,1 à 180 s), `codex_sound` renvoie le chemin local du WAV. (#331)
+- Le compte d’inférence de la conversation est indépendant du connecteur habituel. Il faut un accès à Sound, l’écriture binaire et un espace accessible en écriture. Le quota est utilisé sans renvoi automatique ni autre service payant.
+
+<a id="v368-de"></a>
+
+### Deutsch
+
+#### OpenAI Sound
+
+- Unter ChatGPT-Connectoren »Schreiben nach Rückfrage« wählen und z. B. »Erzeuge mit Sound 10 Sekunden leichten Regen« eingeben. Für eigene Instrumentalmusik, Atmosphäre und Effekte (0,1–180 s) gibt `codex_sound` den lokalen WAV-Pfad zurück. (#331)
+- Verwendet das Inferenzkonto der Unterhaltung unabhängig vom regulären Connector-Konto. Erfordert Sound-Zugang, binäres Schreiben und einen beschreibbaren Arbeitsbereich. Verbraucht Kontingent ohne automatische Wiederholung oder Wechsel zu anderen Bezahldiensten.
+
+<a id="v368-ru"></a>
+
+### Русский
+
+#### OpenAI Sound
+
+- В разделе «Коннекторы ChatGPT» выберите «Запись с подтверждением» и попросите: «Создай 10 секунд тихого дождя через Sound». Для оригинальной инструментальной музыки, фоновых звуков и эффектов (0,1–180 с) `codex_sound` возвращает локальный путь WAV. (#331)
+- Используется аккаунт вывода чата независимо от обычного коннектора. Нужны доступ к Sound, поддержка двоичной записи и права записи в рабочую папку. Расходуется квота без автоповторов и перехода на другие платные сервисы.
+
+<a id="v368-pt"></a>
+
+### Português
+
+#### OpenAI Sound
+
+- Em Conectores do ChatGPT, escolha Escrever após aprovação e peça “Gere 10 segundos de chuva suave com Sound”. Para música instrumental original, ambientes e efeitos (0,1–180 s), `codex_sound` retorna o caminho local do WAV. (#331)
+- Usa a conta de inferência da conversa, independentemente do conector normal. Exige acesso ao Sound, gravação binária e permissão de escrita no espaço de trabalho. Consome cota sem reenvio automático ou troca para outro serviço pago.
 
 ## [v3.6.7](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.7)
 

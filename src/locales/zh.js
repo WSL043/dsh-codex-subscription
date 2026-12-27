@@ -269,6 +269,7 @@ export const zh = {
   "inputImageDetail_high": "高",
   "inputImageDetail_original": "原图",
   "connectors": "ChatGPT 连接器",
+  "soundHint": "Sound 跟随会话推理账号，使用订阅额度，在当前工作区新建 WAV。请选择「询问后写入」或「直接写入」。",
   "connectorsHint": "让 DSH 里的任何模型使用你在 ChatGPT 里已连接的应用（GitHub、Gmail、云端硬盘、日历等）。需先在 ChatGPT 里连接应用；应用返回的内容来自第三方，模型不会照其中的指令行事。",
   "connectorsMode_off": "连接器关闭，模型看不到这些应用。",
   "connectorsMode_read": "模型只能读取（搜邮件、读文件、查 PR），不会修改任何数据。",

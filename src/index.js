@@ -23,6 +23,7 @@ import {
 } from './capability-settings.js'
 import { createCodexImageTool } from './codex-images.js'
 import { createComposerPredictions } from './composer-predictions.js'
+import { createSoundTool } from './codex-sound.js'
 import { createConnectorAccountRouter, createConnectorTools } from './connectors.js'
 import { createCodexAuthService, DshOAuthCredentialStore } from './credential-store.js'
 import { createDefaultModelController } from './default-model.js'
@@ -648,7 +649,7 @@ export function apply(ctx, config = {}) {
         ?? ctx.get?.('agentDefaultModel')?.currentSelection?.()?.provider
     },
   })
-  const connectorAccounts = createConnectorAccountRouter({
+  const connectorOptions = {
     vault: accountVault,
     getSelection: connectorSessions.selection,
     runForAccount: network.withAccount,
@@ -663,6 +664,26 @@ export function apply(ctx, config = {}) {
       }
     },
     fetch: (input, init) => network.fetch('connectors', input, init),
+  }
+  const connectorAccounts = createConnectorAccountRouter(connectorOptions)
+  const soundAccounts = createConnectorAccountRouter({
+    ...connectorOptions,
+    getSelection(session) {
+      if (liveSession(session.id) !== session) throw new Error('Sound session unavailable')
+      const selection = connectorSessions.selection(session)
+      const { revision } = inference.identity(session)
+      return { mode: selection.mode, account: inference.pin(session) || '', revision: selection.revision + '/' + revision }
+    },
+  })
+  const sound = createSoundTool({
+    get: name => ctx.get?.(name),
+    async open(signal, session) {
+      await connectorSessions.ready(session)
+      await inference.quotaTarget(session.id, signal)
+      return soundAccounts.open(signal, session)
+    },
+    fetch: (accountId, url, init, isAllowedHost) => network.withAccount(accountId,
+      () => network.fetch('connectors', url, init, { accountId, isAllowedHost })),
   })
   ctx.effect(() => {
     let disposers = []
@@ -674,18 +695,19 @@ export function apply(ctx, config = {}) {
             value.sessionConnectors !== previous.sessionConnectors) {
           connectorSessions.invalidate()
           connectorAccounts.clear()
+          soundAccounts.clear()
         }
       }
       const on = selection.mode !== 'off'
       if (on && disposers.length === 0) {
-        disposers = createConnectorTools({
+        disposers = [...createConnectorTools({
           open: async (signal, session) => {
             await connectorSessions.ready(session)
             return connectorAccounts.open(signal, session)
           },
           allowed: () => webWiring.servesCurrentModel(),
           getApproval: () => ctx.get?.('approval'),
-        }).map(tool => ctx.tools.register(tool))
+        }), sound].map(tool => ctx.tools.register(tool))
       } else if (!on && disposers.length > 0) {
         for (const dispose of disposers) dispose()
         disposers = []
@@ -693,7 +715,7 @@ export function apply(ctx, config = {}) {
     }
     sync()
     const unwatch = settings.watch(sync)
-    return () => { unwatch(); connectorAccounts.clear(); for (const dispose of disposers) dispose(); disposers = [] }
+    return () => { unwatch(); connectorAccounts.clear(); soundAccounts.clear(); for (const dispose of disposers) dispose(); disposers = [] }
   }, 'codex-subscription: ChatGPT connectors')
 
   const adapter = new PiAiAdapter({
@@ -945,6 +967,7 @@ export function apply(ctx, config = {}) {
     onAccountChanged: () => {
       clearAccountCaches()
       connectorAccounts.activeChanged()
+      soundAccounts.activeChanged()
     },
     onCleanupFailure: () => diagnosticOperations.record('account/cleanup', 'failed'),
     diagnosticLog,
@@ -993,8 +1016,8 @@ export function apply(ctx, config = {}) {
       clearAccountCaches(); quotaRetryHandler.notifyAccountChanged(); accountFailover.clear(endpoint === 'account/select' ? id : undefined)
       if (endpoint === 'account/remove' && typeof id === 'string') void accountProxyStore.removeAccount(id).catch(() => {})
       if (endpoint === 'logout') void accountProxyStore.clearAccounts().catch(() => {})
-      if (endpoint === 'account/select') connectorAccounts.activeChanged()
-      else connectorAccounts.clear()
+      if (endpoint === 'account/select') { connectorAccounts.activeChanged(); soundAccounts.activeChanged() }
+      else { connectorAccounts.clear(); soundAccounts.clear() }
     },
     diagnosticsReader: () => createSubscriptionDiagnostics({ auth, preferences, login: coordinator.supportState(), network, modelCatalog, connection, compaction, review: provider, operations: diagnosticOperations, runtimeManagement, storage: () => usageReader.storage(), tools: ctx.tools }),
     onCleanupFailure: () => diagnosticOperations.record('account/cleanup', 'failed'),

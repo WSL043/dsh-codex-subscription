@@ -25,13 +25,12 @@ ChatGPT Plus / Pro でサインインすると、DSH 内で GPT-6 などの Code
 > [!NOTE]
 > **メンテナンス頻度について**：作者の普段使いが他モデルへ移行し GPT / Codex の利用頻度が下がっているため、今後の更新・新機能追加の頻度を下げます（重要な互換性対応や不具合修正は必要に応じて継続します）。PR は歓迎します。
 
-## 主な変更点 · v3.6.7
+## 主な変更点 · v3.6.8
 
-- 「はじめに」のアカウント一覧で「利用枠をテスト」を開き、1～4 件を選んで確認します。各アカウントで実際の要求を1回送るため、利用枠を消費する場合があります。送信は取り消せません。前後の残量とリセット時刻を比較できますが、新しい期間の開始は保証されません。通常の更新では実行しません。 (#323)
-- 読み取り専用の `codex_quota` は会話に固定したアカウントの残量とリセット時刻を返し、本人情報は含みません。他のモデルにサブスクリプション機能を許可すると、そのモデルからも参照できます。 (#329)
-- 推論アカウントを変更するとその会話だけが待機を終了します。同じアカウントの固定では再試行せず、他の固定された会話には影響しません。 (#330)
+- 「Web とツール → ChatGPT コネクタ」で「確認後に書き込み」を選び、「Sound で静かな雨音を10秒生成して」と依頼します。`codex_sound` はオリジナルの器楽曲、環境音、効果音（0.1～180秒）を作成し、ローカルの WAV パスを返します。 (#331)
+- 通常のコネクタとは別に、会話の推論アカウントを使います。Sound の利用権、バイナリ書き込み対応のホスト、書き込み可能な作業フォルダが必要です。利用枠を消費し、自動再送や他の有料サービスへの切り替えは行いません。
 
-[変更履歴](CHANGELOG.md#v367-ja) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.7)
+[変更履歴](CHANGELOG.md#v368-ja) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.8)
 
 <a id="highlights"></a>
 
@@ -76,7 +75,7 @@ CLI と Web の Node.js 要件は [DSH の公式手順](https://github.com/deeps
 2. バージョンを含めた以下のパッケージ名を、**パッケージ名またはアドレス**欄に貼り付けます。
 
    ```text
-   dsh-codex-subscription@3.6.7
+   dsh-codex-subscription@3.6.8
    ```
 
 3. **インストール**をクリックし、完了するまで待ちます。ページの指示に従ってください。再起動を求められた場合は、その前に作業内容を保存してください。
@@ -93,7 +92,7 @@ CLI と Web の Node.js 要件は [DSH の公式手順](https://github.com/deeps
 <summary>ターミナルからインストール（dsh コマンドがすでにある場合）</summary>
 
 ```sh
-dsh plugin --profile web add dsh-codex-subscription@3.6.7
+dsh plugin --profile web add dsh-codex-subscription@3.6.8
 ```
 
 再起動の指示に従い、その後 **設定 → Codex** でサインインしてください。プラグインページとターミナルのどちらからインストールしても、DSH のインストール管理機能が使用されます。
@@ -106,7 +105,7 @@ dsh plugin --profile web add dsh-codex-subscription@3.6.7
 Web でサインインし、Codex モデルを選択した後、Headless プロファイルにも同じプラグインをインストールします。
 
 ```sh
-dsh plugin --profile headless add dsh-codex-subscription@3.6.7
+dsh plugin --profile headless add dsh-codex-subscription@3.6.8
 dsh --profile headless "Reply with only the word: ok"
 ```
 
@@ -357,7 +356,7 @@ DSH の **プラグイン** ページでこのプラグインを見つけ、更�
 <summary>ターミナルコマンド</summary>
 
 ```sh
-dsh plugin --profile web update dsh-codex-subscription@3.6.7
+dsh plugin --profile web update dsh-codex-subscription@3.6.8
 ```
 
 アンインストールする場合にのみ実行してください：

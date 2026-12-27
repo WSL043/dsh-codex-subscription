@@ -17,10 +17,9 @@ Inicia sesión en ChatGPT en **Inicio** y elige un modelo Codex en el cuadro de 
 
 [Guía de uso](https://github.com/WSL043/dsh-codex-subscription/blob/main/README.es.md) · [Informar de un problema](https://github.com/WSL043/dsh-codex-subscription/issues)
 
-### Cuota por conversación y pruebas manuales
+### OpenAI Sound
 
-- En Inicio, abre Probar cuota en la lista de cuentas y confirma entre 1 y 4 cuentas. Cada una envía una solicitud real que puede consumir cuota y no se puede retirar. Compara el saldo y los reinicios. El éxito no garantiza un nuevo periodo. La actualización normal no ejecuta pruebas. (#323)
-- `codex_quota` permite a la IA leer el saldo y los reinicios de la cuenta fijada sin revelar la identidad. Otros modelos pueden consultarlos si se les habilitan las funciones de suscripción. (#329)
-- Cambiar de cuenta de inferencia reanuda solo la conversación en espera. Fijar la misma cuenta no provoca un reintento ni afecta a otras conversaciones fijadas. (#330)
+- En Conectores de ChatGPT, selecciona Escritura con aprobación y pide «Genera 10 segundos de lluvia suave con Sound». Para música instrumental original, ambientes y efectos (0,1–180 s), `codex_sound` devuelve la ruta local del WAV. (#331)
+- Usa la cuenta de inferencia del chat, independientemente del conector habitual. Requiere acceso a Sound, escritura binaria y un espacio con permiso de escritura. Consume cuota sin reenvíos automáticos ni servicios de pago alternativos.
 
-[Registro de cambios · v3.6.7](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v367-es)
+[Registro de cambios · v3.6.8](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v368-es)
