@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import { DshOAuthAccountVault } from '../src/account-vault.js'
+import { createAccountFailover } from '../src/account-failover.js'
 import { createCodexAuthService, DshOAuthCredentialStore } from '../src/credential-store.js'
 import { CodexLoginCoordinator, createCodexRpcHandler } from '../src/login-coordinator.js'
 import { createCodexNetworkTransport } from '../src/oauth-network.js'
@@ -44,9 +45,11 @@ test('revocation follows the rejected token, never the active account or a repla
   setAuthFailureLogger((...args)=>log.push(args))
   t.after(()=>setAuthFailureLogger(undefined))
   let code = 'unauthorized'
+  let requests = 0
   const network = createCodexNetworkTransport({
     resolveAccountProxy:()=>({isolated:true,candidates:['http://mock.invalid']}),
-    fetchThroughProxy:async()=>Response.json({error:{code,message:'private-data'}},{status:401}),
+    fetchThroughProxy:async()=>{ requests++; return Response.json({error:{code,message:'private-data'}},{status:401}) },
+    isTokenRevoked:token=>vault.isRevoked(token),
     onTokenRevoked:token=>vault.noteRevoked(token),
   })
   t.after(()=>network.dispose())
@@ -65,8 +68,45 @@ test('revocation follows the rejected token, never the active account or a repla
   assert.equal(await vault.activeId(),'local-2')
   assert.doesNotMatch(JSON.stringify(log),/private-data|access-one/)
   await vault.modifyAccount('local-1', current=>({...current,access:'replacement'}))
-  await reject()
+  for (const area of ['catalog', 'quota']) {
+    await assert.rejects(network.fetch(area,'https://chatgpt.com/backend-api/codex/models',
+      {headers:{authorization:'Bearer access-one'}}), {code:'token-revoked', message:SIGN_IN_RENEW})
+  }
+  assert.equal(requests, 2, 'manual refresh and late requests never send a known revoked token')
+  code = 'unauthorized'
+  await network.fetch('catalog','https://chatgpt.com/backend-api/codex/models',
+    {headers:{authorization:'Bearer replacement'}})
+  assert.equal(requests, 3, 'a replacement credential for the same account can refresh')
   assert.ok((await vault.list()).every(a=>!a.needsRenewal))
+})
+
+test('nine-account recovery skips seven revoked credentials and accepts a renewed one (#315)', async () => {
+  const backend = memoryCredentials({ refs: { CODEX_OAUTH: JSON.stringify(oauth(0)) } })
+  let serial = 0
+  const vault = new DshOAuthAccountVault(backend, {
+    key: 'accounts', legacyRef: 'CODEX_OAUTH', createId: () => 'id-' + ++serial,
+  })
+  const accounts = await vault.list()
+  for (let i = 1; i < 9; i++) accounts.push(await vault.add('Account ' + i, oauth(i)))
+  for (let i = 1; i < 8; i++) vault.noteRevoked('access-' + i)
+  await vault.select(accounts[0].id)
+  const switches = []
+  const failover = createAccountFailover({
+    listAccounts: async () => (await vault.list()).filter(account => !account.needsRenewal),
+    activeAccountId: () => vault.activeId(),
+    switchAccount: async (id, options) => {
+      switches.push(id)
+      return vault.select(id, options)
+    },
+  })
+  const request = { agent: { session: { id: 'nine', append() {} } }, provider: 'openai-codex',
+    turn: 1, step: 1, failure: { code: 'QUOTA' } }
+  assert.deepEqual(await failover(request, assert.fail), { kind: 'retry' })
+  assert.deepEqual(switches, [accounts[8].id])
+  await vault.modifyAccount(accounts[1].id, old => ({ ...old, access: 'renewed' }))
+  vault.noteRevoked('access-1')
+  assert.deepEqual(await failover({ ...request, turn: 2 }, assert.fail), { kind: 'retry' })
+  assert.deepEqual(switches, [accounts[8].id, accounts[1].id])
 })
 
 test('manual switch forwards cancellation and returns only a safe lock error (#316)',async()=>{

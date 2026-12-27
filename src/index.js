@@ -211,6 +211,7 @@ export function apply(ctx, config = {}) {
     hasAccountProxies: () => accountProxyStore.hasAccountProxies(),
     resolveAccountForToken,
     onTokenRevoked: token => accountVault.noteRevoked(token),
+    isTokenRevoked: token => accountVault.isRevoked(token),
     resolveActiveAccountId: () => accountVault.activeId(),
   })
   ctx.effect(() => () => network.dispose(), 'codex-subscription: model SSE proxy pool')

@@ -169,9 +169,10 @@ export class DshOAuthAccountVault {
     this.#revoked.add(createHash('sha256').update(access).digest('hex'))
     if (this.#revoked.size > 256) this.#revoked.delete(this.#revoked.values().next().value)
   }
-  #needsRenewal(account) {
-    return this.#revoked.size > 0 && this.#revoked.has(createHash('sha256').update(account.credential.access).digest('hex'))
+  isRevoked(access) {
+    return this.#revoked.size > 0 && typeof access === 'string' && this.#revoked.has(createHash('sha256').update(access).digest('hex'))
   }
+  #needsRenewal(account) { return this.isRevoked(account.credential.access) }
 
   constructor(credentials, options) {
     if (credentials === undefined || credentials === null

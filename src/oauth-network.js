@@ -1,5 +1,5 @@
 import { createDiagnosticEvents } from './diagnostic-events.js'
-import { tokenRevoked } from './http-failure.js'
+import { SIGN_IN_RENEW, tokenRevoked } from './http-failure.js'
 import { createModelAttempt } from './model-attempt.js'
 import { diagnosticLog } from './diagnostic-log.js'
 import { createModelSseProxyPool } from './model-sse-proxy-pool.js'
@@ -225,6 +225,15 @@ async function fetchInCodexScope(scope, fetchBeforeScope, input, init) {
     ? scopedOptions.isAllowedHost(target.hostname)
     : allowedHosts.has(target.hostname)
   if (target.protocol !== 'https:' || !hostAllowed) return fetchBeforeScope(input, init)
+  // A manual refresh can bypass the catalog retry timer. Check only the
+  // outgoing token, after OAuth had a chance to supply a replacement.
+  if (scopedOptions.checkRevocation && target.origin === `https://${CODEX_SUBSCRIPTION_HOST}`) {
+    const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined))
+    const token = /^Bearer\s+(\S+)$/iu.exec(headers.get('authorization') ?? '')?.[1]
+    if (token && scopedOptions.isTokenRevoked?.(token)) {
+      throw Object.assign(new Error(SIGN_IN_RENEW), { code: 'token-revoked' })
+    }
+  }
   let accountId
   let accountPlan
   if (typeof scopedOptions.resolveAccountProxy === 'function') {
@@ -533,6 +542,7 @@ export function createCodexNetworkTransport(options = {}) {
       const explicitProxy = modelRequest ? (scoped.env ?? process.env)[MODEL_SSE_PROXY_ENV]?.trim() : undefined
       const value = await withCodexNetwork(operation, {
         ...scoped,
+        checkRevocation: area === 'catalog' || area === 'quota',
         getAccountId: () => accountScope.getStore(),
         ...(modelRequest ? { modelProxyPool } : {}),
         modelSseProxy: explicitProxy,
