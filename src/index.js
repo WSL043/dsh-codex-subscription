@@ -87,6 +87,7 @@ import { createSubscriptionConnection } from './subscription-connection.js'
 import { readSubscriptionCredentials } from './subscription-credentials.js'
 import { createResponseScopes } from './response-scopes.js'
 import { createSubscriptionPreferencesTool } from './subscription-preferences-tool.js'
+import { createCodexQuotaTool } from './quota-tool.js'
 import { createReasoningBridge } from './subscription-reasoning.js'
 import { createSubscriptionRpcHandler } from './subscription-rpc.js'
 import { inferenceAccounts } from './inference-account.js'
@@ -1005,6 +1006,10 @@ export function apply(ctx, config = {}) {
   const handler = diagnosticOperations.wrap((endpoint, payload, signal) => endpoint.startsWith('sketch/') ? sketchBridge.rpc(endpoint, payload) : subscriptionHandler(endpoint, payload, signal))
 
   ctx.effect(() => ctx.tools.register(createSubscriptionPreferencesTool(handler, () => ctx.get?.('approval'), responseScopes)), 'codex-subscription: response preferences tool')
+  ctx.effect(() => ctx.tools.register(createCodexQuotaTool({
+    rpc: handler, liveSession, quotaTarget: inference.quotaTarget,
+    allowed: session => settings.get().otherModels !== 'off' || session.requestContext?.()?.provider === PROVIDER,
+  })), 'codex-subscription: quota tool')
   ctx.inject(['connection'], connectionContext => connectionContext.effect(
     () => registerSubscriptionTransport(connectionContext.connection, handler),
     'codex-subscription: DSH-trusted account RPC',
