@@ -24,7 +24,7 @@ function matchesTarget({ mode, accountId }, target) {
   return mode === 'pinned' && typeof target === 'string' && target.length > 0 && target === accountId
 }
 
-export function createCodexQuotaTool({ rpc, liveSession, quotaTarget, allowed }) {
+export function createCodexQuotaTool({ rpc, liveSession, quotaTarget, epoch = () => 0, allowed }) {
   return defineTool({
     name: 'codex_quota',
     description: 'Read remaining Codex quota for this conversation’s inference account. Returns window lengths in seconds, remaining percentages, optional reset times and the reading time (UTC). Empty windows mean no quota data was reported.',
@@ -38,6 +38,7 @@ export function createCodexQuotaTool({ rpc, liveSession, quotaTarget, allowed })
       const current = () => sessionId && liveSession(sessionId) === session && allowed(session)
       if (!current()) throw new Error('Codex quota is unavailable for this session')
       try {
+        const revision = epoch()
         const result = await rpc('usage/session', { sessionId }, signal)
         signal.throwIfAborted()
         if (!result.ok) throw new Error('Quota unavailable')
@@ -45,7 +46,7 @@ export function createCodexQuotaTool({ rpc, liveSession, quotaTarget, allowed })
         // while the shared usage reader was waiting for a response.
         const target = await quotaTarget(sessionId, signal)
         signal.throwIfAborted()
-        if (!current() || !matchesTarget(result.value, target)) throw new Error('Session changed')
+        if (!current() || (result.value.mode === 'global' && revision !== epoch()) || !matchesTarget(result.value, target)) throw new Error('Session changed')
         return summary(result.value.usage)
       } catch {
         signal.throwIfAborted()

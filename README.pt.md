@@ -25,15 +25,13 @@ Entre com o ChatGPT Plus / Pro para usar GPT-6 e outros modelos Codex, a cota, a
 > [!NOTE]
 > **Frequência de manutenção**: Como o mantenedor tem usado menos GPT / Codex no dia a dia, a manutenção rotineira e novos recursos serão menos frequentes (correções críticas e de compatibilidade continuam conforme necessário). Pull requests são bem-vindos.
 
-## Novidades · v3.6.6
+## Novidades · v3.6.7
 
-- A cota no campo de entrada, os alertas e o silenciamento seguem a conta de inferência da conversa. Se a conta fixada estiver indisponível, um aviso substitui a cota global. (#319, #327)
-- Quando a cota acaba, a troca automática ignora contas indisponíveis e prioriza a que tiver o maior percentual mínimo restante entre os períodos ativos. Grupos grandes permitem até oito novas tentativas por etapa. A troca manual encerra a espera apenas da conta escolhida. (#326)
-- Com a troca automática e a nova tentativa após a renovação da cota ativadas, o sistema confere a cota da conta cuja espera termina antes de mudar para ela. (#328)
-- As atualizações de modelos e cotas ignoram credenciais revogadas. As novas credenciais podem ser usadas logo após entrar novamente. (#315)
-- Compatibilidade verificada com o DSH 0.4.0-rc.1. O teste das configurações em japonês aguarda a estabilização das abas após a pesquisa.
+- Em Início, abra Testar cota na lista de contas e confirme de 1 a 4 contas. Cada uma envia uma solicitação real que pode consumir cota. Não é possível desfazer o envio. Compare o saldo e as renovações. O sucesso não garante um novo período. A atualização normal não inicia testes. (#323)
+- Com `codex_quota`, a IA lê o saldo e as renovações da conta fixada sem revelar a identidade. Outros modelos podem consultar esses dados quando os recursos de assinatura estão ativados para eles. (#329)
+- Trocar a conta de inferência retoma apenas a conversa em espera. Fixar a mesma conta não gera outra tentativa nem afeta as demais conversas fixadas. (#330)
 
-[Histórico de alterações](CHANGELOG.md#v366-pt) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.6)
+[Histórico de alterações](CHANGELOG.md#v367-pt) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.7)
 
 <a id="highlights"></a>
 
@@ -78,7 +76,7 @@ Consulte o [guia oficial do DSH](https://github.com/deepseek-ai/deepseek-harness
 2. Cole o nome deste pacote, com a versão, no campo **Nome ou endereço do pacote**:
 
    ```text
-   dsh-codex-subscription@3.6.6
+   dsh-codex-subscription@3.6.7
    ```
 
 3. Clique em **Instalar** e aguarde a conclusão. Siga as instruções da página; salve seu trabalho antes de reiniciar, se solicitado.
@@ -95,7 +93,7 @@ Por que a versão está incluída: a página de plugins do DSH só instala vers�
 <summary>Instalação pelo terminal (com um comando dsh existente)</summary>
 
 ```sh
-dsh plugin --profile web add dsh-codex-subscription@3.6.6
+dsh plugin --profile web add dsh-codex-subscription@3.6.7
 ```
 
 Siga as instruções para reiniciar e entre em **Configurações → Codex**. Tanto a página Plugins quanto o terminal usam o gerenciamento de instalações do DSH.
@@ -108,7 +106,7 @@ Siga as instruções para reiniciar e entre em **Configurações → Codex**. Ta
 Depois de entrar e selecionar um modelo Codex na versão Web, instale o mesmo plugin no perfil Headless:
 
 ```sh
-dsh plugin --profile headless add dsh-codex-subscription@3.6.6
+dsh plugin --profile headless add dsh-codex-subscription@3.6.7
 dsh --profile headless "Reply with only the word: ok"
 ```
 
@@ -359,7 +357,7 @@ Encontre este plugin na página **Plugins** do DSH e use a opção de atualizaç
 <summary>Comandos do terminal</summary>
 
 ```sh
-dsh plugin --profile web update dsh-codex-subscription@3.6.6
+dsh plugin --profile web update dsh-codex-subscription@3.6.7
 ```
 
 Execute somente quando quiser desinstalar:

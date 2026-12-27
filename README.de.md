@@ -25,15 +25,13 @@ Melde dich mit ChatGPT Plus / Pro an, um GPT-6 und andere Codex-Modelle, Konting
 > [!NOTE]
 > **Wartungsfrequenz**: Da der Maintainer GPT / Codex im Alltag kaum noch nutzt, werden reguläre Updates und neue Funktionen seltener erscheinen (wichtige Kompatibilitäts- und Fehlerbehebungen erfolgen weiterhin nach Bedarf). Pull Requests sind willkommen.
 
-## Neu in dieser Version · v3.6.6
+## Neu in dieser Version · v3.6.7
 
-- Kontingentanzeige, Warnungen und Stummschaltung im Eingabefeld folgen dem Inferenzkonto der Unterhaltung. Ist das festgelegte Konto nicht verfügbar, erscheint ein Hinweis anstelle des globalen Kontingents. (#319, #327)
-- Bei erschöpftem Kontingent überspringt der automatische Wechsel bekannte nicht verfügbare Konten. Vorrang hat das Konto mit dem höchsten Mindestrestanteil über alle aktiven Zeitfenster. Große Gruppen erlauben bis zu acht Wiederholungen pro Schritt. Eine manuelle Auswahl beendet nur die Wartezeit des gewählten Kontos. (#326)
-- Sind automatischer Wechsel und Wiederholung nach Rücksetzung aktiv, wird das Kontingent eines früher verfügbaren Kontos vor dem Wechsel erneut geprüft. (#328)
-- Beim Aktualisieren von Modellen und Kontingenten werden widerrufene Zugangsdaten übersprungen. Neue Zugangsdaten sind nach der Anmeldung sofort nutzbar. (#315)
-- Kompatibilität mit DSH 0.4.0-rc.1 geprüft. Der Test der japanischen Einstellungen wartet nach einer Suche, bis die Registerkarten ihre Position halten.
+- Unter Start in der Kontoliste »Kontingent testen« öffnen und 1–4 Konten bestätigen. Pro Konto wird eine echte Anfrage gesendet. Sie kann Kontingent verbrauchen und lässt sich nicht zurücknehmen. Restanteil und Rücksetzzeiten lassen sich vergleichen. Ein neuer Zeitraum ist nicht garantiert. Normales Aktualisieren startet keinen Test. (#323)
+- Mit `codex_quota` liest die KI Restanteil und Rücksetzzeiten des festgelegten Kontos ohne Identitätsdaten. Andere Modelle erhalten Zugriff, wenn ihre Abofunktionen aktiviert sind. (#329)
+- Ein Wechsel des Inferenzkontos setzt nur die wartende Unterhaltung fort. Das Festlegen desselben Kontos löst keinen neuen Versuch aus und beeinflusst andere festgelegte Unterhaltungen nicht. (#330)
 
-[Änderungsprotokoll](CHANGELOG.md#v366-de) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.6)
+[Änderungsprotokoll](CHANGELOG.md#v367-de) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.7)
 
 <a id="highlights"></a>
 
@@ -78,7 +76,7 @@ Die Node.js-Anforderungen für CLI und Web findest du in der [offiziellen DSH-An
 2. Füge diesen Paketnamen einschließlich Version in das Feld **Paketname oder Adresse** ein:
 
    ```text
-   dsh-codex-subscription@3.6.6
+   dsh-codex-subscription@3.6.7
    ```
 
 3. Klicke auf **Installieren** und warte, bis der Vorgang abgeschlossen ist. Folge den Anweisungen auf der Seite; speichere deine Arbeit, bevor du neu startest, falls du dazu aufgefordert wirst.
@@ -95,7 +93,7 @@ Warum die Version angegeben ist: Auf der Plugin-Seite von DSH werden nur Version
 <summary>Installation über das Terminal (mit einem vorhandenen dsh-Befehl)</summary>
 
 ```sh
-dsh plugin --profile web add dsh-codex-subscription@3.6.6
+dsh plugin --profile web add dsh-codex-subscription@3.6.7
 ```
 
 Folge den Anweisungen zum Neustart und melde dich anschließend unter **Einstellungen → Codex** an. Sowohl die Plugins-Seite als auch das Terminal verwenden die Installationsverwaltung von DSH.
@@ -108,7 +106,7 @@ Folge den Anweisungen zum Neustart und melde dich anschließend unter **Einstell
 Melde dich an und wähle in Web ein Codex-Modell aus. Installiere anschließend dasselbe Plugin im Headless-Profil:
 
 ```sh
-dsh plugin --profile headless add dsh-codex-subscription@3.6.6
+dsh plugin --profile headless add dsh-codex-subscription@3.6.7
 dsh --profile headless "Reply with only the word: ok"
 ```
 
@@ -359,7 +357,7 @@ Suche dieses Plugin auf der DSH-Seite **Plugins** und verwende dort die Aktion z
 <summary>Terminalbefehle</summary>
 
 ```sh
-dsh plugin --profile web update dsh-codex-subscription@3.6.6
+dsh plugin --profile web update dsh-codex-subscription@3.6.7
 ```
 
 Nur ausführen, wenn du deinstallieren möchtest:

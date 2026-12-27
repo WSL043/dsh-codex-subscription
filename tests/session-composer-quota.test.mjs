@@ -92,6 +92,16 @@ test('codex_quota follows the calling session without forcing a refresh or expos
   assert.equal(f.calls.readAll + f.calls.selects + f.calls.modifies, 0)
 })
 
+test('codex_quota discards a global reading when the identity changes before delivery', async () => {
+  const f = rpcFixture()
+  let revision = 0
+  const { tool, exec } = quotaTool(f, 'global', {
+    epoch: () => revision,
+    quotaTarget: async () => { revision++; return '' },
+  })
+  await assert.rejects(tool.execute({}, exec), /Could not read Codex quota/)
+})
+
 test('codex_quota keeps zero, omits missing reset times and never includes other limits or account fields', async () => {
   const usage = usageOf(0)
   usage.planType = 'private'

@@ -1,11 +1,90 @@
 # Changelog
 
-## Unreleased
+[中文](#v367-zh) · [English](#v367-en) · [日本語](#v367-ja) · [Español](#v367-es) · [Français](#v367-fr) · [Deutsch](#v367-de) · [Русский](#v367-ru) · [Português](#v367-pt)
 
-- 切换会话推理账号时，只唤醒该会话的额度等待；固定账号不受全局切号影响。
-- Switching inference accounts wakes only that conversation’s quota wait. Global switches leave pinned waits alone.
+## [v3.6.7](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.7)
 
-[中文](#v366-zh) · [English](#v366-en) · [日本語](#v366-ja) · [Español](#v366-es) · [Français](#v366-fr) · [Deutsch](#v366-de) · [Русский](#v366-ru) · [Português](#v366-pt)
+[Compare with v3.6.6](https://github.com/WSL043/dsh-codex-subscription/compare/v3.6.6...v3.6.7) · [Earlier releases](https://github.com/WSL043/dsh-codex-subscription/releases)
+
+<a id="v367-zh"></a>
+
+### 中文
+
+#### 会话额度与手动探测
+
+- 在「开始」的账号列表展开「手动探测额度」，选择 1–4 个账号并确认。每个账号各发一次真实模型请求，可能消耗额度；取消无法撤回已发送的请求。可对比剩余比例和重置时间，请求成功不代表新窗口已启动。普通刷新不会探测。 (#323)
+- 让 AI 用 `codex_quota` 查询当前会话的剩余额度和重置时间。只读工具遵循固定账号，不返回身份信息。允许其他模型使用订阅功能时，它们也能读取这些数据。 (#329)
+- 等待额度恢复时，切换到不同的推理账号会唤醒当前会话。固定到同一账号不会触发重试，其他固定会话不受影响。 (#330)
+
+<a id="v367-en"></a>
+
+### English
+
+#### Session quota and manual probes
+
+- Under Start, expand Probe quota in the account list, select 1–4 accounts and confirm. Each sends one real model request that may consume quota. Cancellation cannot undo a sent request. Compare remaining percentages and resets. Success does not guarantee a new window. Normal refresh never probes. (#323)
+- Ask the AI to use `codex_quota` for remaining percentages and reset times. This read-only tool follows the conversation’s pin and omits identity details. Other models can read these values when subscription features are enabled for them. (#329)
+- Switching to a different inference account wakes the waiting conversation. Pinning the same account does not retry. Other pinned conversations stay asleep. (#330)
+
+<a id="v367-ja"></a>
+
+### 日本語
+
+#### 会話の利用枠と手動テスト
+
+- 「はじめに」のアカウント一覧で「利用枠をテスト」を開き、1～4 件を選んで確認します。各アカウントで実際の要求を1回送るため、利用枠を消費する場合があります。送信は取り消せません。前後の残量とリセット時刻を比較できますが、新しい期間の開始は保証されません。通常の更新では実行しません。 (#323)
+- 読み取り専用の `codex_quota` は会話に固定したアカウントの残量とリセット時刻を返し、本人情報は含みません。他のモデルにサブスクリプション機能を許可すると、そのモデルからも参照できます。 (#329)
+- 推論アカウントを変更するとその会話だけが待機を終了します。同じアカウントの固定では再試行せず、他の固定された会話には影響しません。 (#330)
+
+<a id="v367-es"></a>
+
+### Español
+
+#### Cuota por conversación y pruebas manuales
+
+- En Inicio, abre Probar cuota en la lista de cuentas y confirma entre 1 y 4 cuentas. Cada una envía una solicitud real que puede consumir cuota y no se puede retirar. Compara el saldo y los reinicios. El éxito no garantiza un nuevo periodo. La actualización normal no ejecuta pruebas. (#323)
+- `codex_quota` permite a la IA leer el saldo y los reinicios de la cuenta fijada sin revelar la identidad. Otros modelos pueden consultarlos si se les habilitan las funciones de suscripción. (#329)
+- Cambiar de cuenta de inferencia reanuda solo la conversación en espera. Fijar la misma cuenta no provoca un reintento ni afecta a otras conversaciones fijadas. (#330)
+
+<a id="v367-fr"></a>
+
+### Français
+
+#### Quota par conversation et tests manuels
+
+- Dans Accueil, ouvrez Tester le quota dans la liste des comptes et confirmez 1 à 4 comptes. Chaque requête réelle peut consommer du quota et ne peut plus être annulée après envoi. Comparez le solde et les réinitialisations. Le succès ne garantit pas une nouvelle période. L’actualisation normale ne lance aucun test. (#323)
+- `codex_quota` permet à l’IA de lire le solde et les réinitialisations du compte épinglé sans révéler son identité. Les autres modèles y ont accès si leurs fonctions d’abonnement sont activées. (#329)
+- Changer de compte d’inférence réveille uniquement la conversation en attente. Épingler le même compte ne relance pas la requête et ne touche pas les autres conversations épinglées. (#330)
+
+<a id="v367-de"></a>
+
+### Deutsch
+
+#### Kontingent pro Unterhaltung und manuelle Tests
+
+- Unter Start in der Kontoliste »Kontingent testen« öffnen und 1–4 Konten bestätigen. Pro Konto wird eine echte Anfrage gesendet. Sie kann Kontingent verbrauchen und lässt sich nicht zurücknehmen. Restanteil und Rücksetzzeiten lassen sich vergleichen. Ein neuer Zeitraum ist nicht garantiert. Normales Aktualisieren startet keinen Test. (#323)
+- Mit `codex_quota` liest die KI Restanteil und Rücksetzzeiten des festgelegten Kontos ohne Identitätsdaten. Andere Modelle erhalten Zugriff, wenn ihre Abofunktionen aktiviert sind. (#329)
+- Ein Wechsel des Inferenzkontos setzt nur die wartende Unterhaltung fort. Das Festlegen desselben Kontos löst keinen neuen Versuch aus und beeinflusst andere festgelegte Unterhaltungen nicht. (#330)
+
+<a id="v367-ru"></a>
+
+### Русский
+
+#### Квота чата и ручная проверка
+
+- На начальной вкладке откройте «Проверить квоту» в списке аккаунтов и подтвердите выбор 1–4 аккаунтов. Каждый отправит один реальный запрос. Он может расходовать квоту, отправку нельзя отменить. Сравните остаток и время сброса. Успех не гарантирует новый период. Обычное обновление не запускает проверку. (#323)
+- Через `codex_quota` модель читает остаток и время сброса закреплённого аккаунта без личных данных. Другим моделям это доступно при включении для них функций подписки. (#329)
+- Смена аккаунта для вывода возобновляет только ожидающий чат. Закрепление того же аккаунта не вызывает повторного запроса и не затрагивает другие закреплённые чаты. (#330)
+
+<a id="v367-pt"></a>
+
+### Português
+
+#### Cota por conversa e testes manuais
+
+- Em Início, abra Testar cota na lista de contas e confirme de 1 a 4 contas. Cada uma envia uma solicitação real que pode consumir cota. Não é possível desfazer o envio. Compare o saldo e as renovações. O sucesso não garante um novo período. A atualização normal não inicia testes. (#323)
+- Com `codex_quota`, a IA lê o saldo e as renovações da conta fixada sem revelar a identidade. Outros modelos podem consultar esses dados quando os recursos de assinatura estão ativados para eles. (#329)
+- Trocar a conta de inferência retoma apenas a conversa em espera. Fixar a mesma conta não gera outra tentativa nem afeta as demais conversas fixadas. (#330)
 
 ## [v3.6.6](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.6)
 

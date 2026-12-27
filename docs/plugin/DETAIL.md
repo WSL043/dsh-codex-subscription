@@ -17,4 +17,10 @@ Sign in to ChatGPT under **Start** below, then choose a Codex model in the conve
 
 [User guide](https://github.com/WSL043/dsh-codex-subscription/blob/main/README.en.md) · [Report an issue](https://github.com/WSL043/dsh-codex-subscription/issues)
 
-[Changelog · v3.6.6](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v366-en)
+### Session quota and manual probes
+
+- Under Start, expand Probe quota in the account list, select 1–4 accounts and confirm. Each sends one real model request that may consume quota. Cancellation cannot undo a sent request. Compare remaining percentages and resets. Success does not guarantee a new window. Normal refresh never probes. (#323)
+- Ask the AI to use `codex_quota` for remaining percentages and reset times. This read-only tool follows the conversation’s pin and omits identity details. Other models can read these values when subscription features are enabled for them. (#329)
+- Switching to a different inference account wakes the waiting conversation. Pinning the same account does not retry. Other pinned conversations stay asleep. (#330)
+
+[Changelog · v3.6.7](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v367-en)

@@ -25,15 +25,13 @@ Sign in with ChatGPT Plus / Pro to use GPT-6 and other Codex models, quota, web 
 > [!NOTE]
 > **Maintenance cadence**: The maintainer has largely moved away from GPT / Codex in daily use, so routine maintenance and new feature updates will be less frequent (critical compatibility and bug fixes will still be handled as needed). Pull requests are welcome.
 
-## What’s new · v3.6.6
+## What’s new · v3.6.7
 
-- Composer quota, alerts and mute settings follow the conversation’s inference account. An unavailable pinned account shows a notice instead of the global quota. (#319, #327)
-- On quota exhaustion, automatic switching skips known unavailable accounts and ranks candidates by their lowest remaining percentage across active windows. Large pools allow up to eight retries per step. Manual selection clears only the selected account’s cooldown. (#326)
-- With both automatic switching and quota retry enabled, an earlier cooldown on another account triggers a quota check before switching. (#328)
-- Model and quota refreshes skip confirmed revoked credentials. Signing in again makes the replacement credential usable immediately. (#315)
-- Verified compatibility with DSH 0.4.0-rc.1. The Japanese settings test now waits for tabs to stop moving after a search.
+- Under Start, expand Probe quota in the account list, select 1–4 accounts and confirm. Each sends one real model request that may consume quota. Cancellation cannot undo a sent request. Compare remaining percentages and resets. Success does not guarantee a new window. Normal refresh never probes. (#323)
+- Ask the AI to use `codex_quota` for remaining percentages and reset times. This read-only tool follows the conversation’s pin and omits identity details. Other models can read these values when subscription features are enabled for them. (#329)
+- Switching to a different inference account wakes the waiting conversation. Pinning the same account does not retry. Other pinned conversations stay asleep. (#330)
 
-[Changelog](CHANGELOG.md#v366-en) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.6)
+[Changelog](CHANGELOG.md#v367-en) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.7)
 
 <a id="highlights"></a>
 
@@ -78,7 +76,7 @@ See the [official DSH run guide](https://github.com/deepseek-ai/deepseek-harness
 2. Paste this package name, with its version, into the **Package name or address** field:
 
    ```text
-   dsh-codex-subscription@3.6.6
+   dsh-codex-subscription@3.6.7
    ```
 
 3. Click **Install** and wait for completion. Follow the page instructions; save your work before restarting if requested.
@@ -95,7 +93,7 @@ Why the version is included: DSH's plugin page only installs versions that are a
 <summary>Terminal installation (with an existing dsh command)</summary>
 
 ```sh
-dsh plugin --profile web add dsh-codex-subscription@3.6.6
+dsh plugin --profile web add dsh-codex-subscription@3.6.7
 ```
 
 Follow the restart instructions, then sign in under **Settings → Codex**. Both the Plugins page and the terminal use DSH's installation management.
@@ -108,7 +106,7 @@ Follow the restart instructions, then sign in under **Settings → Codex**. Both
 After signing in and selecting a Codex model in Web, install the same plugin in the Headless profile:
 
 ```sh
-dsh plugin --profile headless add dsh-codex-subscription@3.6.6
+dsh plugin --profile headless add dsh-codex-subscription@3.6.7
 dsh --profile headless "Reply with only the word: ok"
 ```
 
@@ -369,7 +367,7 @@ Find this plugin on the DSH **Plugins** page and use its update or uninstall act
 <summary>Terminal commands</summary>
 
 ```sh
-dsh plugin --profile web update dsh-codex-subscription@3.6.6
+dsh plugin --profile web update dsh-codex-subscription@3.6.7
 ```
 
 Run only when you want to uninstall:

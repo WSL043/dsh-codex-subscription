@@ -34,6 +34,7 @@ export async function applyAccountTransition({
   closeConnections,
   usageReader,
   accountUsageReader,
+  quotaProbe,
   planHistoryReader,
   usageProfileReader,
   resetCreditService,
@@ -51,6 +52,7 @@ export async function applyAccountTransition({
     () => modelCatalog?.clear?.(),
     () => onAccountChanged?.(endpoint, payload?.id),
   ]
+  if (endpoint === 'logout' || endpoint === 'account/remove') tasks.push(() => quotaProbe?.cancel())
   if (endpoint === 'logout') tasks.push(() => usageReader?.clear?.(), () => accountUsageReader?.clear?.())
   if (endpoint === 'login/status') tasks.push(() => accountUsageReader?.clear?.())
   if (endpoint === 'account/remove' && typeof payload?.id === 'string') tasks.push(() => usageReader?.clearScope?.(payload.id))

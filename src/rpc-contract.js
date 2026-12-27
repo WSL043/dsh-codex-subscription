@@ -5,7 +5,7 @@ export const INFERENCE_ACCOUNT_CHANGED_EVENT = 'codex-subscription:inference-acc
 export const USAGE_LOADED_EVENT = 'codex-subscription:usage-loaded'
 export const RPC_ENDPOINTS = Object.freeze([
   'status', 'login/start', 'login/status', 'login/submit', 'login/cancel', 'logout',
-  'account/select', 'account/remove', 'proxy/status', 'proxy/save', 'proxy/test', 'usage', 'usage/session', 'usage/accounts', 'usage/history', 'usage/profile', 'diagnostics',
+  'account/select', 'account/remove', 'proxy/status', 'proxy/save', 'proxy/test', 'usage', 'usage/session', 'usage/accounts', 'usage/probe', 'usage/history', 'usage/profile', 'diagnostics',
   'preferences/status', 'preferences/models', 'preferences/update',
   'account/alias',
   'account/routing',

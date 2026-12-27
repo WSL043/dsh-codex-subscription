@@ -25,15 +25,13 @@
 > [!NOTE]
 > **维护频率说明**：作者日常主力已转向其他模型，近期较少使用 GPT / Codex，本项目将降低日常维护与新功能迭代频率（仍会按需跟进关键兼容性与故障修复）。欢迎提交 PR。
 
-## 本版更新 · v3.6.6
+## 本版更新 · v3.6.7
 
-- 输入框的额度、提醒和静音设置跟随当前会话的推理账号。固定账号不可用时会明确提示，不会显示全局账号的额度。 (#319, #327)
-- 额度耗尽时，自动切号会跳过已知不可用的账号，按每个账号最紧张的有效窗口比较剩余比例，优先选择余量更大的账号。大账号池每步最多重试 8 次，手动切号只清除目标账号的冷却。 (#326)
-- 同时开启自动切号和额度恢复重试后，如果备用账号更早结束冷却，会在该时间点复查额度，确认可用再切换。 (#328)
-- 确认凭据已撤销后，刷新模型和额度时会跳过该凭据。重新登录后可立即使用新凭据。 (#315)
-- 已适配 DSH 0.4.0-rc.1，并改进了日语设置页的自动化验收，避免搜索滚动时点偏标签。
+- 在「开始」的账号列表展开「手动探测额度」，选择 1–4 个账号并确认。每个账号各发一次真实模型请求，可能消耗额度；取消无法撤回已发送的请求。可对比剩余比例和重置时间，请求成功不代表新窗口已启动。普通刷新不会探测。 (#323)
+- 让 AI 用 `codex_quota` 查询当前会话的剩余额度和重置时间。只读工具遵循固定账号，不返回身份信息。允许其他模型使用订阅功能时，它们也能读取这些数据。 (#329)
+- 等待额度恢复时，切换到不同的推理账号会唤醒当前会话。固定到同一账号不会触发重试，其他固定会话不受影响。 (#330)
 
-[更新日志](CHANGELOG.md#v366-zh) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.6)
+[更新日志](CHANGELOG.md#v367-zh) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.7)
 
 ## 核心功能
 
@@ -70,7 +68,7 @@ CLI 和 Web 的 Node.js 要求见 [DSH 官方运行说明](https://github.com/de
 2. 在 **包名或地址** 输入框中粘贴下面的包名（已带版本号）：
 
    ```text
-   dsh-codex-subscription@3.6.6
+   dsh-codex-subscription@3.6.7
    ```
 
 3. 点击 **安装**，等待安装完成；按页面提示操作，需要重启时先保存工作。
@@ -87,7 +85,7 @@ CLI 和 Web 的 Node.js 要求见 [DSH 官方运行说明](https://github.com/de
 <summary>终端安装（已能运行 dsh 命令）</summary>
 
 ```sh
-dsh plugin --profile web add dsh-codex-subscription@3.6.6
+dsh plugin --profile web add dsh-codex-subscription@3.6.7
 ```
 
 安装完成后按提示重启 DSH，再到 **设置 → Codex 订阅** 登录。插件页面和终端均由 DSH 管理安装。
@@ -100,7 +98,7 @@ dsh plugin --profile web add dsh-codex-subscription@3.6.6
 先在 Web 中完成登录并选择一次 Codex 模型，再把同一个插件安装到 Headless profile：
 
 ```sh
-dsh plugin --profile headless add dsh-codex-subscription@3.6.6
+dsh plugin --profile headless add dsh-codex-subscription@3.6.7
 dsh --profile headless "只回复：ok"
 ```
 
@@ -348,7 +346,7 @@ dsh --profile headless "只回复：ok"
 <summary>终端方式</summary>
 
 ```sh
-dsh plugin --profile web update dsh-codex-subscription@3.6.6
+dsh plugin --profile web update dsh-codex-subscription@3.6.7
 ```
 
 仅在需要卸载时运行：

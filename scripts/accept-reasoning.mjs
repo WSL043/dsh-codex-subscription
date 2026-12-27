@@ -16,6 +16,7 @@ const bundle = await rolldown({
     load(id) { if (id === entry) return `
       import { createRoot } from 'react-dom/client'
       import { DefaultReasoningEffortPreference } from './default-reasoning-preferences.jsx'
+      import { QuotaProbe } from './client-quota-probe.jsx'
       import { STYLE } from './client-styles.js'
       import { zh } from './locales/zh.js'
       document.head.appendChild(document.createElement('style')).textContent = STYLE
@@ -29,6 +30,20 @@ const bundle = await rolldown({
         subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn) },
         getSnapshot: () => state,
         set(patch) { state = {...state,...patch}; for (const fn of listeners) fn() }
+      }
+      window.showProbe = () => {
+        const root = document.createElement('section')
+        document.body.replaceChildren(root)
+        window.sent = []
+        const rpc = { async call(channel, endpoint, payload) {
+          window.sent.push({ endpoint, ...payload })
+          return { ok: true, value: { results: payload.ids.map(id => ({
+            id, status:'completed', windows:[{windowSeconds:18000,remainingPercent:0}]
+          })) } }
+        } }
+        const names = ['A','B','C','D','E']
+        createRoot(root).render(<QuotaProbe t={key=>zh[key]} accounts={names.map(id=>({id}))}
+          names={names} entries={{}} rpc={rpc} refresh={()=>{}} />)
       }
       createRoot(document.getElementById('root')).render(<DefaultReasoningEffortPreference preference={prefs} t={key=>zh[key] ?? key} />)
     ` } }],
@@ -135,6 +150,16 @@ try {
   await interact(() => prefs.set({availableModels:[]}))
   assert.equal(await page.eval("document.querySelectorAll('[role=menuitemcheckbox]').length"),0)
   assert.equal(await interact(() => document.querySelector('.codexEffortVisibility button').disabled),true)
+  await interact(() => window.showProbe())
+  await interact(() => document.querySelector('button[aria-expanded]').click())
+  assert.equal(await page.eval('document.querySelector("button[data-variant=primary]").disabled'), true)
+  await interact(() => [...document.querySelectorAll('[role=switch]')].slice(0,4).forEach(el=>el.click()))
+  assert.equal(await page.eval('document.querySelectorAll("[role=switch]")[4].disabled'), true)
+  assert.deepEqual(await page.eval('window.sent'), [])
+  await interact(() => document.querySelector('button[data-variant=primary]').click())
+  assert.deepEqual(await page.eval('window.sent'), [{endpoint:'usage/probe',confirmed:true,ids:['A','B','C','D']}])
+  assert.match(await page.eval('document.body.textContent'), /0%/)
+  assert.equal(await page.eval('document.querySelector("button[data-variant=primary]").disabled'), true)
   assert.deepEqual(page.problems,[])
   console.log('PASS: account capabilities, overrides, hidden default, restore, protected last level, keyboard, 340px, rapid toggles, sign-out')
 } finally {

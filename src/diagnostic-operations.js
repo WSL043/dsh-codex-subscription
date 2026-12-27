@@ -4,7 +4,7 @@ const actions = Object.freeze({
   'account/select': 'accounts', 'account/remove': 'accounts', 'preferences/update': 'settings',
   'account/cleanup': 'accounts',
   'predictions/generate': 'predictions',
-  usage: 'quota', 'preferences/models': 'models', 'storage/status': 'storage', 'storage/clear-forecast': 'storage',
+  usage: 'quota', 'usage/probe': 'quota', 'preferences/models': 'models', 'storage/status': 'storage', 'storage/clear-forecast': 'storage',
   'runtime/install': 'subagents', 'runtime/remove': 'subagents', 'runtime/cancel': 'subagents',
   'voice/start': 'transport', 'voice/stop': 'transport', 'voice/native/start': 'transport', 'voice/native/stop': 'transport',
   'remote/enable': 'transport', 'remote/pair': 'transport', 'remote/disable': 'transport',

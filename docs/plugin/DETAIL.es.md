@@ -17,4 +17,10 @@ Inicia sesión en ChatGPT en **Inicio** y elige un modelo Codex en el cuadro de 
 
 [Guía de uso](https://github.com/WSL043/dsh-codex-subscription/blob/main/README.es.md) · [Informar de un problema](https://github.com/WSL043/dsh-codex-subscription/issues)
 
-[Registro de cambios · v3.6.6](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v366-es)
+### Cuota por conversación y pruebas manuales
+
+- En Inicio, abre Probar cuota en la lista de cuentas y confirma entre 1 y 4 cuentas. Cada una envía una solicitud real que puede consumir cuota y no se puede retirar. Compara el saldo y los reinicios. El éxito no garantiza un nuevo periodo. La actualización normal no ejecuta pruebas. (#323)
+- `codex_quota` permite a la IA leer el saldo y los reinicios de la cuenta fijada sin revelar la identidad. Otros modelos pueden consultarlos si se les habilitan las funciones de suscripción. (#329)
+- Cambiar de cuenta de inferencia reanuda solo la conversación en espera. Fijar la misma cuenta no provoca un reintento ni afecta a otras conversaciones fijadas. (#330)
+
+[Registro de cambios · v3.6.7](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v367-es)

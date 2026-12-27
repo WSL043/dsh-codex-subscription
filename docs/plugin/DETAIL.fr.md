@@ -17,4 +17,10 @@ Connectez-vous à ChatGPT dans **Démarrage**, puis choisissez un modèle Codex 
 
 [Guide d’utilisation](https://github.com/WSL043/dsh-codex-subscription/blob/main/README.fr.md) · [Signaler un problème](https://github.com/WSL043/dsh-codex-subscription/issues)
 
-[Journal des modifications · v3.6.6](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v366-fr)
+### Quota par conversation et tests manuels
+
+- Dans Accueil, ouvrez Tester le quota dans la liste des comptes et confirmez 1 à 4 comptes. Chaque requête réelle peut consommer du quota et ne peut plus être annulée après envoi. Comparez le solde et les réinitialisations. Le succès ne garantit pas une nouvelle période. L’actualisation normale ne lance aucun test. (#323)
+- `codex_quota` permet à l’IA de lire le solde et les réinitialisations du compte épinglé sans révéler son identité. Les autres modèles y ont accès si leurs fonctions d’abonnement sont activées. (#329)
+- Changer de compte d’inférence réveille uniquement la conversation en attente. Épingler le même compte ne relance pas la requête et ne touche pas les autres conversations épinglées. (#330)
+
+[Journal des modifications · v3.6.7](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v367-fr)

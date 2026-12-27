@@ -17,4 +17,10 @@
 
 [使用指南](https://github.com/WSL043/dsh-codex-subscription/blob/main/README.zh-CN.md) · [反馈问题](https://github.com/WSL043/dsh-codex-subscription/issues)
 
-[更新日志 · v3.6.6](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v366-zh)
+### 会话额度与手动探测
+
+- 在「开始」的账号列表展开「手动探测额度」，选择 1–4 个账号并确认。每个账号各发一次真实模型请求，可能消耗额度；取消无法撤回已发送的请求。可对比剩余比例和重置时间，请求成功不代表新窗口已启动。普通刷新不会探测。 (#323)
+- 让 AI 用 `codex_quota` 查询当前会话的剩余额度和重置时间。只读工具遵循固定账号，不返回身份信息。允许其他模型使用订阅功能时，它们也能读取这些数据。 (#329)
+- 等待额度恢复时，切换到不同的推理账号会唤醒当前会话。固定到同一账号不会触发重试，其他固定会话不受影响。 (#330)
+
+[更新日志 · v3.6.7](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v367-zh)

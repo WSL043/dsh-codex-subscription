@@ -205,6 +205,7 @@ export function createSubscriptionRpcHandler({
   authHandler,
   usageReader,
   accountUsageReader,
+  quotaProbe,
   planHistoryReader,
   usageProfileReader,
   resetCreditService,
@@ -640,6 +641,9 @@ export function createSubscriptionRpcHandler({
       ok(await usageProfileReader.read({ force: payload?.force === true, signal })),
     error => publicError('internal', knownErrorMessage(USAGE_KNOWN_ERRORS, error, 'Could not read ChatGPT usage profile'))),
 
+    'usage/probe': (payload, signal) => rpcAction(signal, async () => ok(await quotaProbe.run(payload, signal)),
+    () => publicError('unavailable', 'Quota probe unavailable')),
+
     'usage/accounts': (payload, signal) => rpcAction(signal, async () =>
       ok({ accounts: await accountUsageReader.readAll({ force: payload?.force === true, signal }) }),
     () => publicError('internal', 'Could not read the usage of the signed-in accounts')),
@@ -681,7 +685,7 @@ export function createSubscriptionRpcHandler({
       // The account transaction has committed. Auxiliary cache failures must not
       // misreport that transaction or prevent the remaining invalidations.
       await applyAccountTransition({
-        endpoint, payload, closeConnections, usageReader, accountUsageReader, planHistoryReader,
+        endpoint, payload, closeConnections, usageReader, accountUsageReader, quotaProbe, planHistoryReader,
         usageProfileReader, resetCreditService, modelCatalog, onAccountChanged, onCleanupFailure,
       })
     } else if (result.ok === true && result.value?.authenticated === true

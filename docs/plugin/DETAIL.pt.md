@@ -17,4 +17,10 @@ Entre no ChatGPT em **Início** e escolha um modelo Codex no campo de conversa. 
 
 [Guia de uso](https://github.com/WSL043/dsh-codex-subscription/blob/main/README.pt.md) · [Relatar um problema](https://github.com/WSL043/dsh-codex-subscription/issues)
 
-[Histórico de alterações · v3.6.6](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v366-pt)
+### Cota por conversa e testes manuais
+
+- Em Início, abra Testar cota na lista de contas e confirme de 1 a 4 contas. Cada uma envia uma solicitação real que pode consumir cota. Não é possível desfazer o envio. Compare o saldo e as renovações. O sucesso não garante um novo período. A atualização normal não inicia testes. (#323)
+- Com `codex_quota`, a IA lê o saldo e as renovações da conta fixada sem revelar a identidade. Outros modelos podem consultar esses dados quando os recursos de assinatura estão ativados para eles. (#329)
+- Trocar a conta de inferência retoma apenas a conversa em espera. Fixar a mesma conta não gera outra tentativa nem afeta as demais conversas fixadas. (#330)
+
+[Histórico de alterações · v3.6.7](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v367-pt)

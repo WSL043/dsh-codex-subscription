@@ -7,6 +7,7 @@ import { CHANNEL, unwrap, accountStatusErrorText, maskEmail, notifyQuickQuota, a
 import { isAccessFailureMessage, SIGN_IN_RENEW } from './http-failure.js'
 import { recoveryCall } from './client-recovery.js'
 import { AccountQuota, useAccountQuotas } from './client-account-quota.jsx'
+import { QuotaProbe } from './client-quota-probe.jsx'
 import { AccountProxySection } from './client-account-proxy.jsx'
 const LOGIN_FAILURES = ['account-claim', 'network', 'token-exchange', 'callback', 'account-mismatch']
 export function AccountEmail({ candidate, fallback, t, emailVisible, onClick }) {
@@ -220,6 +221,7 @@ export function AccountCard({ rpc, t, account, setAccount, onSignedOut, active =
           {renewId === candidate.id ? loginContent : null}
         </div>
       })}
+      <QuotaProbe key={accountVisibilityKey} {...{ rpc, accounts, names, t }} entries={quotas.entries} disabled={busy || loginVisible} refresh={quotas.refresh} />
     </div> : null}
     {signedIn && adding && !loginVisible ? <div className="codexSubscriptionFlow"><div className="codexSubscriptionActions"><Button type="button" variant="primary" disabled={busy} onClick={() => begin('browser')}>{t('browserLogin')}</Button><Button type="button" variant="outline" disabled={busy} onClick={() => begin('device_code')}>{t('deviceLogin')}</Button><Button type="button" variant="outline" disabled={busy} onClick={() => { setAdding(false); setRenewId(undefined); setFlow(undefined); setError(undefined) }}>{t('cancel')}</Button></div></div> : null}
     {renewId === undefined ? loginContent : null}

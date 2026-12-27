@@ -87,6 +87,7 @@ import { createSubscriptionConnection } from './subscription-connection.js'
 import { readSubscriptionCredentials } from './subscription-credentials.js'
 import { createResponseScopes } from './response-scopes.js'
 import { createSubscriptionPreferencesTool } from './subscription-preferences-tool.js'
+import { createQuotaProbe } from './quota-probe.js'
 import { createCodexQuotaTool } from './quota-tool.js'
 import { createReasoningBridge } from './subscription-reasoning.js'
 import { createSubscriptionRpcHandler } from './subscription-rpc.js'
@@ -924,6 +925,8 @@ export function apply(ctx, config = {}) {
     void remoteControl.resetAccount().catch(() => {})
     remoteBridge.clearUploads(); subagentCatalog.clear(); usageProfileReader.clear(); voicePreview.clear(); composerPredictions.clear()
   }
+  const quotaProbe = createQuotaProbe({ vault: accountVault, accountBinding, network, accountUsageReader })
+  ctx.effect(() => () => quotaProbe.cancel(), 'codex-subscription: cancel manual probes')
   const { accountFailover, quotaRetryHandler } = registerPluginFailoverWiring({
     onAutoSwitch: (from, to, cause) => { previousAccount = { from, to, cause, time: Date.now() } },
     tasks,
@@ -949,6 +952,7 @@ export function apply(ctx, config = {}) {
 
   const subscriptionHandler = createSubscriptionRpcHandler({
     previousAccount: () => previousAccount,
+    quotaProbe,
     accountEpoch: () => accountTransitionEpoch,
     recoveryImages, liveSession,
     sleepMonitor: persistent.monitor,
@@ -1008,7 +1012,7 @@ export function apply(ctx, config = {}) {
 
   ctx.effect(() => ctx.tools.register(createSubscriptionPreferencesTool(handler, () => ctx.get?.('approval'), responseScopes)), 'codex-subscription: response preferences tool')
   ctx.effect(() => ctx.tools.register(createCodexQuotaTool({
-    rpc: handler, liveSession, quotaTarget: inference.quotaTarget,
+    rpc: handler, liveSession, epoch: () => accountTransitionEpoch, quotaTarget: inference.quotaTarget,
     allowed: session => settings.get().otherModels !== 'off' || session.requestContext?.()?.provider === PROVIDER,
   })), 'codex-subscription: quota tool')
   ctx.inject(['connection'], connectionContext => connectionContext.effect(

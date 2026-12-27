@@ -25,15 +25,13 @@ Inicia sesión con ChatGPT Plus / Pro para usar GPT-6 y otros modelos de Codex, 
 > [!NOTE]
 > **Frecuencia de mantenimiento**: El autor usa cada vez menos GPT / Codex en el día a día, por lo que las actualizaciones rutinarias y nuevas funciones serán menos frecuentes (las correcciones críticas y de compatibilidad seguirán atendiéndose según sea necesario). Se agradecen los PR.
 
-## Novedades · v3.6.6
+## Novedades · v3.6.7
 
-- La cuota del editor, las alertas y los silencios siguen la cuenta de inferencia de la conversación. Si la cuenta fijada no está disponible, se muestra un aviso en lugar de la cuota global. (#319, #327)
-- Al agotarse la cuota, el cambio automático descarta las cuentas no disponibles y prioriza la que conserve el mayor porcentaje mínimo entre los periodos activos. En grupos grandes se permiten hasta ocho reintentos por paso. La selección manual solo borra la espera de la cuenta elegida. (#326)
-- Si activas el cambio automático y el reintento al recuperar cuota, se comprueba la cuota de cualquier cuenta cuya espera termine antes de cambiar a ella. (#328)
-- Las consultas de modelos y cuota omiten las credenciales revocadas. Al volver a iniciar sesión, las nuevas se pueden usar de inmediato. (#315)
-- Se verificó la compatibilidad con DSH 0.4.0-rc.1. La prueba de ajustes en japonés espera a que las pestañas dejen de moverse tras una búsqueda.
+- En Inicio, abre Probar cuota en la lista de cuentas y confirma entre 1 y 4 cuentas. Cada una envía una solicitud real que puede consumir cuota y no se puede retirar. Compara el saldo y los reinicios. El éxito no garantiza un nuevo periodo. La actualización normal no ejecuta pruebas. (#323)
+- `codex_quota` permite a la IA leer el saldo y los reinicios de la cuenta fijada sin revelar la identidad. Otros modelos pueden consultarlos si se les habilitan las funciones de suscripción. (#329)
+- Cambiar de cuenta de inferencia reanuda solo la conversación en espera. Fijar la misma cuenta no provoca un reintento ni afecta a otras conversaciones fijadas. (#330)
 
-[Registro de cambios](CHANGELOG.md#v366-es) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.6)
+[Registro de cambios](CHANGELOG.md#v367-es) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.7)
 
 <a id="highlights"></a>
 
@@ -78,7 +76,7 @@ Consulta la [guía oficial de DSH](https://github.com/deepseek-ai/deepseek-harne
 2. Pega el nombre de este paquete, incluida su versión, en el campo **Nombre o dirección del paquete**:
 
    ```text
-   dsh-codex-subscription@3.6.6
+   dsh-codex-subscription@3.6.7
    ```
 
 3. Haz clic en **Instalar** y espera a que termine. Sigue las instrucciones de la página; guarda tu trabajo antes de reiniciar si se te solicita.
@@ -95,7 +93,7 @@ Por qué se incluye la versión: la página de complementos de DSH solo instala 
 <summary>Instalación desde la terminal (con un comando dsh existente)</summary>
 
 ```sh
-dsh plugin --profile web add dsh-codex-subscription@3.6.6
+dsh plugin --profile web add dsh-codex-subscription@3.6.7
 ```
 
 Sigue las instrucciones para reiniciar y luego inicia sesión en **Configuración → Codex**. Tanto la página Complementos como la terminal usan la administración de instalaciones de DSH.
@@ -108,7 +106,7 @@ Sigue las instrucciones para reiniciar y luego inicia sesión en **Configuració
 Después de iniciar sesión y seleccionar un modelo de Codex en Web, instala el mismo complemento en el perfil Headless:
 
 ```sh
-dsh plugin --profile headless add dsh-codex-subscription@3.6.6
+dsh plugin --profile headless add dsh-codex-subscription@3.6.7
 dsh --profile headless "Reply with only the word: ok"
 ```
 
@@ -359,7 +357,7 @@ Busca este plugin en la página **Complementos** de DSH y usa la opción de actu
 <summary>Comandos de terminal</summary>
 
 ```sh
-dsh plugin --profile web update dsh-codex-subscription@3.6.6
+dsh plugin --profile web update dsh-codex-subscription@3.6.7
 ```
 
 Ejecuta solo si quieres desinstalarlo:

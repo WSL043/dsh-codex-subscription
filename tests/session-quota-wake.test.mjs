@@ -128,6 +128,19 @@ test('a pin committed during a global usage read is not lost', { timeout: 4000 }
   assert.deepEqual(f.catalogs, [])
 })
 
+test('rapid pin changes during one read resume the original step only once', { timeout: 4000 }, async t => {
+  let release
+  const gate = new Promise(resolve => { release = resolve })
+  const f = await fixture(t, { gate })
+  const wait = await f.park('rapid', 'B')
+  await f.select('rapid', '')
+  await f.select('rapid', 'C')
+  f.global('B')
+  release()
+  await resumed(wait)
+  assert.deepEqual(f.catalogs, [])
+})
+
 for (const end of ['abort', 'dispose', 'remove', 'disable']) test(`${end} prevents a pinned retry`, { timeout: 4000 }, async t => {
   const f = await fixture(t)
   const wait = await f.park('one', 'B')

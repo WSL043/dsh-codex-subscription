@@ -17,4 +17,10 @@
 
 [利用ガイド](https://github.com/WSL043/dsh-codex-subscription/blob/main/README.ja.md) · [問題を報告](https://github.com/WSL043/dsh-codex-subscription/issues)
 
-[変更履歴 · v3.6.6](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v366-ja)
+### 会話の利用枠と手動テスト
+
+- 「はじめに」のアカウント一覧で「利用枠をテスト」を開き、1～4 件を選んで確認します。各アカウントで実際の要求を1回送るため、利用枠を消費する場合があります。送信は取り消せません。前後の残量とリセット時刻を比較できますが、新しい期間の開始は保証されません。通常の更新では実行しません。 (#323)
+- 読み取り専用の `codex_quota` は会話に固定したアカウントの残量とリセット時刻を返し、本人情報は含みません。他のモデルにサブスクリプション機能を許可すると、そのモデルからも参照できます。 (#329)
+- 推論アカウントを変更するとその会話だけが待機を終了します。同じアカウントの固定では再試行せず、他の固定された会話には影響しません。 (#330)
+
+[変更履歴 · v3.6.7](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v367-ja)

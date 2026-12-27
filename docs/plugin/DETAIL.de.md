@@ -17,4 +17,10 @@ Melde dich unten unter **Start** bei ChatGPT an und wähle im Eingabefeld ein Co
 
 [Anleitung](https://github.com/WSL043/dsh-codex-subscription/blob/main/README.de.md) · [Problem melden](https://github.com/WSL043/dsh-codex-subscription/issues)
 
-[Änderungsprotokoll · v3.6.6](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v366-de)
+### Kontingent pro Unterhaltung und manuelle Tests
+
+- Unter Start in der Kontoliste »Kontingent testen« öffnen und 1–4 Konten bestätigen. Pro Konto wird eine echte Anfrage gesendet. Sie kann Kontingent verbrauchen und lässt sich nicht zurücknehmen. Restanteil und Rücksetzzeiten lassen sich vergleichen. Ein neuer Zeitraum ist nicht garantiert. Normales Aktualisieren startet keinen Test. (#323)
+- Mit `codex_quota` liest die KI Restanteil und Rücksetzzeiten des festgelegten Kontos ohne Identitätsdaten. Andere Modelle erhalten Zugriff, wenn ihre Abofunktionen aktiviert sind. (#329)
+- Ein Wechsel des Inferenzkontos setzt nur die wartende Unterhaltung fort. Das Festlegen desselben Kontos löst keinen neuen Versuch aus und beeinflusst andere festgelegte Unterhaltungen nicht. (#330)
+
+[Änderungsprotokoll · v3.6.7](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v367-de)
