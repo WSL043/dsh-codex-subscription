@@ -20,7 +20,7 @@ import { createPreferenceController } from './preference-controller.js'
 import { createSessionPreferenceController } from './client-session-preferences.js'
 import { createDefaultModelController } from './default-model-controller.js'
 import { createAccountStatusController } from './account-status-controller.js'
-import { NS, CHANNEL, unwrap } from './client-shared.js'
+import { NS, CHANNEL, unwrap, QUICK_QUOTA_REFRESH_EVENT, QUOTA_PREFERENCE_EVENT } from './client-shared.js'
 import { createSubscriptionRpcClient } from './rpc-contract.js'
 import { CodexComposerQuota } from './client-composer-quota.jsx'
 import { CodexSpeedShortcut } from './client-speed-shortcut.jsx'
@@ -82,7 +82,11 @@ export function apply(ctx) {
     let mode = preference.getSnapshot().quickQuotaMode
     return preference.subscribe(() => {
       const next = preference.getSnapshot().quickQuotaMode
-      if (next !== mode) { mode = next; quotaUsage.invalidate({ preserveUsage: true }) }
+      if (next !== mode) {
+        mode = next
+        quotaUsage.invalidate({ preserveUsage: true })
+        window.dispatchEvent(new Event(QUOTA_PREFERENCE_EVENT))
+      }
     })
   }, 'codex-subscription: quota preference snapshot')
   const defaultModel = createDefaultModelController(rpc)
@@ -101,7 +105,7 @@ export function apply(ctx) {
     const disposeReset = ctx.on('connection/reset', () => {
       optionsMenu.set(undefined)
       sessionPreferences.reload()
-      quotaUsage.invalidate()
+      window.dispatchEvent(new Event(QUICK_QUOTA_REFRESH_EVENT))
       void preference.load()
       void preference.refreshModels()
       void accountStatus.reload()

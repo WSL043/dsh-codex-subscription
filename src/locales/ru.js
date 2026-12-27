@@ -985,6 +985,7 @@ export default {
   "quotaShortWeek": "нед.",
   "quotaShortDay": "дн.",
   "quotaDetails": "Остаток лимита",
+  "quotaUnavailable": "Квота недоступна",
   "quickQuotaStatus": "Лимит Codex: осталось {value}%",
   "quickQuotaForecastStatus": "Лимит Codex: осталось {value}%; при текущем темпе хватит примерно на {duration}",
   "quickQuotaForecastCalibrating": "Идёт калибровка",

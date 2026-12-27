@@ -980,6 +980,7 @@ export default {
   "quotaShortWeek": "週",
   "quotaShortDay": "日",
   "quotaDetails": "利用可能な残量",
+  "quotaUnavailable": "利用枠を表示できません",
   "quickQuotaStatus": "Codex の利用枠：残り {value}%",
   "quickQuotaForecastStatus": "Codex の利用枠：残り {value}%、現在のペースで約 {duration}",
   "quickQuotaForecastCalibrating": "予測を調整中",

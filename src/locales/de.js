@@ -985,6 +985,7 @@ export default {
   "quotaShortWeek": "Wo.",
   "quotaShortDay": "Tag",
   "quotaDetails": "Verbleibendes Nutzungskontingent",
+  "quotaUnavailable": "Kontingent nicht verfügbar",
   "quickQuotaStatus": "Codex-Nutzungskontingent: {value}% verbleibend",
   "quickQuotaForecastStatus": "Codex-Nutzungskontingent: {value}% verbleibend; bei aktuellem Tempo etwa {duration}",
   "quickQuotaForecastCalibrating": "Wird kalibriert",

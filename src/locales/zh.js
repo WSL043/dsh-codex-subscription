@@ -983,6 +983,7 @@ export const zh = {
   "quotaShortWeek": "周",
   "quotaShortDay": "日",
   "quotaDetails": "剩余额度",
+  "quotaUnavailable": "额度不可用",
   "quickQuotaStatus": "Codex 剩余额度 {value}%",
   "quickQuotaForecastStatus": "Codex 剩余额度 {value}%，按当前速度预计可用 {duration}",
   "quickQuotaForecastCalibrating": "校准中",

@@ -1,4 +1,5 @@
-export { CHANNEL, unwrap } from './rpc-contract.js'
+import { CHANNEL, unwrap, QUICK_QUOTA_REFRESH_EVENT, QUOTA_PREFERENCE_EVENT, INFERENCE_ACCOUNT_CHANGED_EVENT } from './rpc-contract.js'
+export { CHANNEL, unwrap, QUICK_QUOTA_REFRESH_EVENT, QUOTA_PREFERENCE_EVENT, INFERENCE_ACCOUNT_CHANGED_EVENT }
 import { useCallback, useSyncExternalStore } from 'react'
 import { quotaForecastView, formatQuotaRunout } from './quota-forecast-view.js'
 import { ACCESS_DENIED, DEVICE_LIMIT, PURCHASE_LIMIT, SIGN_IN_RENEW } from './http-failure.js'
@@ -11,8 +12,6 @@ export const usageFailureText = (message, t) => t(ACCESS_FAILURE_KEYS.get(messag
 export const NS = 'settings.codexSubscription'
 export const PROJECT_URL = 'https://github.com/WSL043/dsh-codex-subscription'
 export const SUPPORT_ISSUE_URL = `${PROJECT_URL}/issues/new?template=install-problem.yml`
-export const QUICK_QUOTA_REFRESH_EVENT = 'dsh-codex-subscription:refresh-quick-quota'
-
 export const accountStatusErrorText = (error, t) => {
   const key = {
     'credential-unavailable': 'accountCredentialUnavailable',

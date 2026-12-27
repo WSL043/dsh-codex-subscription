@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { CHANNEL, unwrap } from './rpc-contract.js'
+import { CHANNEL, unwrap, INFERENCE_ACCOUNT_CHANGED_EVENT } from './rpc-contract.js'
 import { accountNames } from './account-names.js'
 
 export function useInferenceAccount(rpc, t, sessionId) {
@@ -32,6 +32,14 @@ export function useInferenceAccount(rpc, t, sessionId) {
       try {
         const result = unwrap(await rpc.call(CHANNEL, 'account/routing', sessionId ? { sessionId, account } : { account }))
         setState({ ...result, sessionId })
+        try {
+          if (typeof window !== 'undefined') {
+            const detail = { sessionId, account: result.account }
+            window.dispatchEvent(typeof CustomEvent === 'function'
+              ? new CustomEvent(INFERENCE_ACCOUNT_CHANGED_EVENT, { detail })
+              : Object.assign(new Event(INFERENCE_ACCOUNT_CHANGED_EVENT), { detail }))
+          }
+        } catch {}
         return true
       } catch { setState({ ...state, failed: true }); return false }
     },

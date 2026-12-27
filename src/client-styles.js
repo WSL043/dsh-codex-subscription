@@ -79,6 +79,8 @@ export const STYLE = `
 .codexComposerQuota[data-warning=true]{color:var(--dsw-alias-state-error-primary)}
 .codexComposerQuota[data-warning=true] progress{accent-color:var(--dsw-alias-state-error-primary)}
 .codexComposerQuota[data-warning=true] progress::-webkit-progress-value{background:var(--dsw-alias-state-error-primary)}
+.codexComposerQuota[data-unavailable=true]{cursor:default;color:var(--dsw-alias-label-tertiary)}
+.codexComposerQuota[data-unavailable=true]:hover{background:transparent}
 .codexQuotaThresholds{display:flex;gap:14px;flex-wrap:wrap;font-size:12px}.codexQuotaThresholds label{display:flex;align-items:center;gap:5px}.codexQuotaThresholds input{width:64px}.codexQuotaThresholds [role=alert]{color:var(--dsw-alias-label-error)}
 .codexImagePreference{align-items:flex-start;padding:10px 0}
 .codexImagePreference>.codexSubscriptionPreferenceCopy{flex:1;min-width:0}

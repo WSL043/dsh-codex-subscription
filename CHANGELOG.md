@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- [#319](https://github.com/WSL043/dsh-codex-subscription/issues/319): 输入框额度、告警与静音跟随会话推理账号；固定账号不可用时不再显示全局账号的额度。
+- [#319](https://github.com/WSL043/dsh-codex-subscription/issues/319): Composer quota, alerts and muting follow the conversation’s inference account. An unavailable pin no longer displays the global account’s quota.
+
 [中文](#v365-zh) · [English](#v365-en) · [日本語](#v365-ja) · [Español](#v365-es) · [Français](#v365-fr) · [Deutsch](#v365-de) · [Русский](#v365-ru) · [Português](#v365-pt)
 
 ## [v3.6.5](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.5)

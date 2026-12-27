@@ -10,6 +10,8 @@ test('the complete client registers native slots on desktop and scoped hosts wit
     const quota = find('conversation.input.right')
     assert.equal(quota.scope, 'root', 'quota and voice remain available before a session scope mounts')
     assert.equal(quota.options.inject('session-a').directory, remote ? host.stores.scoped : host.stores.root)
+    assert.equal(quota.options.inject('session-a').sessionId, 'session-a')
+    assert.equal(quota.options.inject('session-b').sessionId, 'session-b')
     assert.equal(find('conversation.input.model'), undefined, 'the native picker must retain its label contributions')
     const settings = find('settings.section')
     const oldSettings = settings.options.inject()

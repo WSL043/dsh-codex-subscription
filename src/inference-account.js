@@ -84,6 +84,20 @@ export function inferenceAccounts({ directory, vault, aliases, live, resolve, wr
       }
     } finally { await run(() => iterator.return?.()) }
   }
+  // Resolve the inference account a conversation's quota belongs to with the same
+  // sidecar and child initialization the request route uses. Read-only: it never
+  // selects an account, edits a preference or consults connector identity. An empty
+  // result means "follow global"; a pinned account id is returned even if that
+  // account has since been removed so the caller can report it as unavailable.
+  async function quotaTarget(sessionId, signal) {
+    const session = await resolve(sessionId, signal)
+    if (!session) throw Object.assign(new Error('Session unavailable'), { code: 'session-unavailable' })
+    try { await starting.get(sessionId) } catch {
+      throw Object.assign(new Error('Unable to initialize the child account'), { code: 'account-unavailable' })
+    }
+    signal?.throwIfAborted()
+    return choices.get(session)
+  }
   function wrap(adapter) {
     return new Proxy(adapter, { get(target, key) {
       if (key === 'stream') return options => route(o => target.stream(o), options)
@@ -95,7 +109,7 @@ export function inferenceAccounts({ directory, vault, aliases, live, resolve, wr
       return typeof value === 'function' ? value.bind(target) : value
     } })
   }
-  return { current, created, menu, wrap, pickChild,
+  return { current, created, menu, wrap, pickChild, quotaTarget,
     // Connector tools execute outside the model stream. Never infer their identity
     // from a later global selection, especially after failover or a cold restore.
     identity(session) {

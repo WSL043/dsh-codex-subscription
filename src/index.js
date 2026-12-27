@@ -912,8 +912,10 @@ export function apply(ctx, config = {}) {
   ctx.effect(() => settings.watch(value => { if (value.composerPredictions !== 'on') composerPredictions.clear() }))
 
   let previousAccount
+  let accountTransitionEpoch = 0
   const clearAccountCaches = () => {
     previousAccount = undefined
+    accountTransitionEpoch += 1
     tasks.clear()
     recoveryImages.clear()
     void remoteControl.resetAccount().catch(() => {})
@@ -944,6 +946,7 @@ export function apply(ctx, config = {}) {
 
   const subscriptionHandler = createSubscriptionRpcHandler({
     previousAccount: () => previousAccount,
+    accountEpoch: () => accountTransitionEpoch,
     recoveryImages, liveSession,
     sleepMonitor: persistent.monitor,
     tasks,

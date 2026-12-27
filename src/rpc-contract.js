@@ -1,7 +1,11 @@
 export const CHANNEL = '/codex-subscription'
+export const QUICK_QUOTA_REFRESH_EVENT = 'dsh-codex-subscription:refresh-quick-quota'
+export const QUOTA_PREFERENCE_EVENT = 'codex-subscription:quota-preference'
+export const INFERENCE_ACCOUNT_CHANGED_EVENT = 'codex-subscription:inference-account'
+export const USAGE_LOADED_EVENT = 'codex-subscription:usage-loaded'
 export const RPC_ENDPOINTS = Object.freeze([
   'status', 'login/start', 'login/status', 'login/submit', 'login/cancel', 'logout',
-  'account/select', 'account/remove', 'proxy/status', 'proxy/save', 'proxy/test', 'usage', 'usage/accounts', 'usage/history', 'usage/profile', 'diagnostics',
+  'account/select', 'account/remove', 'proxy/status', 'proxy/save', 'proxy/test', 'usage', 'usage/session', 'usage/accounts', 'usage/history', 'usage/profile', 'diagnostics',
   'preferences/status', 'preferences/models', 'preferences/update',
   'account/alias',
   'account/routing',

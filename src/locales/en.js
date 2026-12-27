@@ -1001,6 +1001,7 @@ export const en = {
   "quotaShortWeek": "wk",
   "quotaShortDay": "day",
   "quotaDetails": "Remaining quota",
+  "quotaUnavailable": "Quota unavailable",
   "quickQuotaStatus": "Codex quota: {value}% remaining",
   "quickQuotaForecastStatus": "Codex quota: {value}% remaining; about {duration} at the current pace",
   "quickQuotaForecastCalibrating": "Calibrating",

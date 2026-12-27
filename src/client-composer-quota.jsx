@@ -1,16 +1,16 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { useAnchoredPosition, useDismissOnOutsidePointer, usePopover } from './client-primitives.jsx'
 import { QUICK_QUOTA_MODE_BAR, QUICK_QUOTA_MODE_FORECAST, QUICK_QUOTA_MODE_OFF } from './settings-contract.js'
-import { fill, percent, uiLocale, windowLabel, usePreferenceSnapshot, formatQuotaForecast } from './client-shared.js'
+import { fill, percent, uiLocale, windowLabel, usePreferenceSnapshot, formatQuotaForecast, usageFailureText } from './client-shared.js'
 import { useQuickQuota } from './client-quota.jsx'
 import { quotaWarning } from './capability-settings.js'
 
-export function CodexComposerQuota({ preference, rpc, t, directory, openSettings }) {
+export function CodexComposerQuota({ preference, rpc, t, directory, openSettings, sessionId }) {
   const preferenceSnapshot = usePreferenceSnapshot(preference)
   const modelState = useSyncExternalStore(listener => directory.subscribe(listener), () => directory.getSnapshot())
   const current = modelState.current
   const quotaEnabled = preferenceSnapshot.status === 'ready' && preferenceSnapshot.quickQuotaMode !== QUICK_QUOTA_MODE_OFF && current?.provider === 'openai-codex'
-  const quotas = useQuickQuota(rpc, quotaEnabled, current?.model)
+  const { quotas, error: quotaError } = useQuickQuota(rpc, quotaEnabled, sessionId, current?.model)
   const [open, setOpen] = useState(false)
   const [mutedPeriod, setMutedPeriod] = useState(null)
   // Only the vault's random local alias is used, never a login or credential.
@@ -56,7 +56,7 @@ export function CodexComposerQuota({ preference, rpc, t, directory, openSettings
   usePopover(panel, visible)
   const position = useAnchoredPosition({ open: visible, anchorRef: trigger, panelRef: panel, side: 'top', gap: 8, margin: 12 })
   useDismissOnOutsidePointer(trigger, visible, dismiss, panel)
-  useEffect(() => { dismiss() }, [current?.model, quotaEnabled])
+  useEffect(() => { dismiss() }, [current?.model, quotaEnabled, sessionId])
   useEffect(() => {
     if (!visible) return
     const escape = event => {
@@ -68,12 +68,13 @@ export function CodexComposerQuota({ preference, rpc, t, directory, openSettings
     document.addEventListener('keydown', escape)
     return () => document.removeEventListener('keydown', escape)
   }, [visible])
+  if (quotaEnabled && quotaError !== undefined) return quotaUnavailableView(quotaError, t)
   if (!quotaEnabled || !quotas?.length) return null
   const shortQuota = quotas.find(quota => Math.abs(quota.windowSeconds - 18000) < 60)
   const tightest = quotas.reduce((a,b) => a.remainingPercent <= b.remainingPercent ? a : b)
   const compactQuotas = [shortQuota && shortQuota.remainingPercent === tightest.remainingPercent ? shortQuota : tightest]
   const forecastMode = preferenceSnapshot.quickQuotaMode === QUICK_QUOTA_MODE_FORECAST
-  const reached = !quotas[0]?.refreshError && quotaWarning({ fetchedAt: quotas[0]?.fetchedAt, rateLimits: [{ id: 'current', windows: quotas }] }, preferenceSnapshot.quotaAlerts, Date.now(), preferenceSnapshot)
+  const reached = quotaWarning({ fetchedAt: quotas[0]?.fetchedAt, rateLimits: [{ id: 'current', windows: quotas }] }, preferenceSnapshot.quotaAlerts, Date.now(), preferenceSnapshot)
   const warning = reached && mutedPeriod !== period
   const label = quotas.map(quota => `${windowLabel(quota.windowSeconds, t)}: ${fill(t('remaining'), { value: percent(quota.remainingPercent) })}`).join('; ')
   return <>
@@ -92,7 +93,7 @@ export function CodexComposerQuota({ preference, rpc, t, directory, openSettings
       style={{ ...position, visibility: position ? 'visible' : 'hidden' }}>
       {quotas.map((quota, index) => <div className="codexQuotaDetail" key={`${quota.windowSeconds}-${index}`}>
         <div><span>{windowLabel(quota.windowSeconds, t)}</span><strong>{fill(t('remaining'), { value: percent(quota.remainingPercent) })}</strong><span className="codexQuotaReset">{shortReset(quota, t)}</span></div>
-        {forecastMode ? <p>{formatQuotaForecast(quota.forecast, t, quota)}</p> : null}
+        {forecastMode && quota.forecast !== undefined ? <p>{formatQuotaForecast(quota.forecast, t, quota)}</p> : null}
       </div>)}
       {reached && quotas.every(q => Number.isSafeInteger(q.resetsAt)) ? <button type="button" className="codexQuotaSettingsLink" aria-pressed={mutedPeriod === period}
         onClick={toggleMute}>{mutedPeriod === period ? '✓ ' : ''}{t('periodSilent')}</button> : null}
@@ -105,6 +106,10 @@ function shortWindow(seconds, t) {
   if (Math.abs(seconds - 604800) < 60) return t('quotaShortWeek')
   if (Math.abs(seconds - 86400) < 60) return t('quotaShortDay')
   return seconds < 86400 ? `${Math.round(seconds / 360) / 10}h` : `${Math.round(seconds / 8640) / 10}d`
+}
+function quotaUnavailableView(error, t) {
+  return <span className="codexComposerQuota" data-unavailable="true" role="status"
+    title={usageFailureText(error, t)} aria-label={`${t('quotaDetails')}: ${t('quotaUnavailable')}`}>{t('quotaUnavailable')}</span>
 }
 function shortReset(quota, t) {
   if (!Number.isSafeInteger(quota.resetsAt)) return t('resetUnknown')

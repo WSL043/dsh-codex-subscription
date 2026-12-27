@@ -1,7 +1,7 @@
 import { connectorAccess, validSource } from './connector-policy.js'
 import { safeTimeline } from './activity-summary.js'
 import { effortChoices, hiddenEfforts, modelEfforts } from './effort-visibility.js'
-import { REQUEST_BLOCKED, isAccessFailureMessage } from './http-failure.js'
+import { REQUEST_BLOCKED, SIGN_IN_RENEW, isAccessFailureMessage } from './http-failure.js'
 import { PREFERENCE_FIELDS } from './preference-fields.js'
 import {
   ACCOUNT_FAILOVER_FIELD,
@@ -199,6 +199,7 @@ export function createSubscriptionRpcHandler({
   accountProxyStore,
   accountVault,
   inferenceAccounts,
+  accountEpoch,
   connectorSessions,
   accountAliases,
   authHandler,
@@ -580,6 +581,60 @@ export function createSubscriptionRpcHandler({
     usage: (payload, signal) => rpcAction(signal, async () =>
       ok(await usageReader.read({ force: payload?.force === true, signal })),
     error => publicError('internal', knownErrorMessage(USAGE_KNOWN_ERRORS, error, 'Could not read ChatGPT usage'))),
+
+    // Quota of the inference account this conversation actually uses. Pinned
+    // accounts are read strictly through their own credential store; only a
+    // follow-global conversation reads the active account. No account is selected
+    // and no bulk account roster is read.
+    'usage/session': (payload, signal) => rpcAction(signal, async () => {
+      if (payload === null || typeof payload !== 'object' || Array.isArray(payload)
+        || Object.keys(payload).some(key => key !== 'sessionId' && key !== 'force')
+        || typeof payload.sessionId !== 'string' || payload.sessionId.length === 0 || payload.sessionId.length > 512
+        || (payload.force !== undefined && typeof payload.force !== 'boolean')) {
+        return publicError('invalid-input', 'Invalid quota request')
+      }
+      if (!inferenceAccounts || typeof inferenceAccounts.quotaTarget !== 'function' || !accountUsageReader || !usageReader) {
+        return publicError('unavailable', 'Session quota is unavailable')
+      }
+      let target
+      try { target = await inferenceAccounts.quotaTarget(payload.sessionId, signal) }
+      catch (error) {
+        if (error?.code === 'session-unavailable') return publicError('not-found', 'Session unavailable')
+        if (error?.code === 'account-unavailable') return publicError('unavailable', 'Unable to initialize the child account')
+        throw error
+      }
+      signal?.throwIfAborted()
+      if (typeof target !== 'string') throw new Error('Invalid inference account preference')
+      if (target.length > 0) {
+        if (typeof accountVault?.list === 'function') {
+          const account = (await accountVault.list()).find(item => item.id === target)
+          signal?.throwIfAborted()
+          if (!account) return publicError('unavailable', 'Selected Codex account is unavailable')
+          if (account.needsRenewal) return publicError('unavailable', SIGN_IN_RENEW)
+        } else if (!await accountVault?.readAccount?.(target)) {
+          signal?.throwIfAborted()
+          return publicError('unavailable', 'Selected Codex account is unavailable')
+        }
+        const usage = await accountUsageReader.readAccount(target, { force: payload.force === true, signal })
+        signal?.throwIfAborted()
+        return ok({ mode: 'pinned', accountId: target, usage })
+      }
+      // Follow global. The reading must belong to the account id returned with it:
+      // if a committed switch happens while reading, retry instead of pairing the
+      // old reading with the new account (or the new reading with the old id).
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const epoch = accountEpoch?.() ?? 0
+        const before = await accountVault?.activeId?.()
+        signal?.throwIfAborted()
+        const usage = await usageReader.read({ force: payload.force === true, signal })
+        const after = await accountVault?.activeId?.()
+        if (epoch === (accountEpoch?.() ?? 0) && before === after) {
+          return ok({ mode: 'global', ...(typeof after === 'string' && after.length > 0 ? { accountId: after } : {}), usage })
+        }
+        signal?.throwIfAborted()
+      }
+      return publicError('unavailable', 'Codex active account changed while reading quota')
+    }, error => publicError('internal', knownErrorMessage(USAGE_KNOWN_ERRORS, error, 'Could not read ChatGPT usage'))),
 
     'usage/profile': (payload, signal) => rpcAction(signal, async () =>
       ok(await usageProfileReader.read({ force: payload?.force === true, signal })),

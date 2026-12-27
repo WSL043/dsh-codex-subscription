@@ -985,6 +985,7 @@ export default {
   "quotaShortWeek": "sem",
   "quotaShortDay": "dia",
   "quotaDetails": "Cota restante",
+  "quotaUnavailable": "Cota indisponível",
   "quickQuotaStatus": "Cota do Codex: {value}% restante",
   "quickQuotaForecastStatus": "Cota do Codex: {value}% restante; cerca de {duration} no ritmo atual",
   "quickQuotaForecastCalibrating": "Calibrando",

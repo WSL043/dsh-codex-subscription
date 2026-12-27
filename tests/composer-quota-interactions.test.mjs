@@ -14,11 +14,18 @@ function harness() {
   assert.ok(shortcut, 'use the actual authored shortcut handler')
   const states = [], refs = [], effects = [], timers = new Map(), listeners = new Map()
   let stateIndex, refIndex, effectIndex, dirty, serial = 0, opened = 0
-  let model = 'model-a', enabled = true, outside
+  let model = 'model-a', enabled = true, outside, quotaError
+  let quotasValue = [{ remainingPercent: 80 }], sessionId = 'session-a'
+  const quickCalls = []
   const hooks = {
     usePreferenceSnapshot: () => ({ status: 'ready', quickQuotaMode: enabled ? 'forecast' : 'off' }),
     useSyncExternalStore: () => ({ current: { provider: 'openai-codex', model } }),
-    QUICK_QUOTA_MODE_OFF: 'off', useQuickQuota: () => [{ remainingPercent: 80 }],
+    QUICK_QUOTA_MODE_OFF: 'off',
+    useQuickQuota: (_rpc, active, session, quickModel) => {
+      quickCalls.push({ active, session, model: quickModel })
+      return { quotas: active ? (quotaError === undefined ? quotasValue : undefined) : undefined, error: active ? quotaError : undefined }
+    },
+    quotaUnavailableView: (error, t) => ({ unavailable: error, label: t('quotaUnavailable') }),
     useState(initial) {
       const index = stateIndex++
       if (!(index in states)) states[index] = initial
@@ -43,18 +50,18 @@ function harness() {
       removeEventListener(type, callback) { if (listeners.get(type) === callback) listeners.delete(type) },
     },
   }
-  const component = new Function(...Object.keys(hooks), 'preference', 'rpc', 't', 'directory', 'openSettings',
+  const component = new Function(...Object.keys(hooks), 'preference', 'rpc', 't', 'directory', 'openSettings', 'sessionId',
     `${body}\nreturn {open,pinned,enter,leave,click:()=>{${click}},shortcut:()=>{${shortcut}}}`)
   let view
   const render = () => {
     do {
       dirty = false; stateIndex = refIndex = effectIndex = 0
-      view = component(...Object.values(hooks), {}, {}, key => key, {}, () => { opened++ })
+      view = component(...Object.values(hooks), {}, {}, key => key, {}, () => { opened++ }, sessionId)
       for (const effect of effects) if (effect.pending) {
         effect.pending = false; effect.cleanup?.(); effect.cleanup = effect.callback()
       }
     } while (dirty)
-    return { open: view.open, pinned: view.pinned.current, timers: timers.size }
+    return { open: view?.open, pinned: view?.pinned?.current, timers: timers.size }
   }
   render()
   return {
@@ -64,6 +71,10 @@ function harness() {
     click() { view.click(); return render() },
     shortcut() { view.shortcut(); return render() },
     opened: () => opened,
+    lastView: () => view,
+    quickCalls: () => quickCalls,
+    setQuotaError(value) { quotaError = value; return render() },
+    changeSession(value) { sessionId = value; return render() },
     changeModel(value) { model = value; return render() },
     enable(value) { enabled = value; return render() },
     wait() { const pending = [...timers.values()]; timers.clear(); pending.forEach(callback => callback()); return render() },
@@ -129,4 +140,27 @@ test('model changes, outside pointer and Escape clear stale timers or pins', () 
 test('unmount cancels a delayed hover dismissal', () => {
   const h = harness(); h.enter(); h.leave()
   assert.equal(h.dispose(), 0)
+})
+
+test('the composer passes its sessionId to the session quota and closes a pinned panel on session change', () => {
+  const h = harness()
+  assert.deepEqual(h.click(), { open: true, pinned: true, timers: 0 })
+  assert.equal(h.lastView().open, true)
+  assert.deepEqual(h.changeSession('session-b'), { open: false, pinned: false, timers: 0 })
+  assert.ok(h.quickCalls().some(call => call.session === 'session-b' && call.model === 'model-a'))
+  h.changeSession('session-a')
+  h.click()
+  assert.deepEqual(h.changeModel('model-b'), { open: false, pinned: false, timers: 0 })
+  h.dispose()
+})
+
+test('an unreadable or removed account renders an unavailable marker without any percentage or warning', () => {
+  const h = harness()
+  const summary = h.setQuotaError('Selected Codex account is unavailable')
+  assert.equal(summary.open, undefined)
+  assert.equal(summary.pinned, undefined)
+  assert.deepEqual(h.lastView(), { unavailable: 'Selected Codex account is unavailable', label: 'quotaUnavailable' })
+  assert.deepEqual(h.state(), { open: undefined, pinned: undefined, timers: 0 })
+  assert.deepEqual(h.setQuotaError(undefined), { open: false, pinned: false, timers: 0 })
+  h.dispose()
 })

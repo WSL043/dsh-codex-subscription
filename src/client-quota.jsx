@@ -1,8 +1,9 @@
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { selectModelQuotaWindows } from './sidebar-quota.js'
 import { recoveryCall } from './client-recovery.js'
 import { QUICK_QUOTA_REFRESH_EVENT } from './client-shared.js'
 import { createUsageController } from './usage-controller.js'
+import { createSessionQuotaController } from './session-quota.js'
 import { SIGN_IN_RENEW } from './http-failure.js'
 
 const controllers = new WeakMap()
@@ -35,7 +36,26 @@ export function useQuotaUsage(rpc, enabled) {
   return { ...snapshot, refresh: controller.refresh }
 }
 
-export function useQuickQuota(rpc, enabled, model) {
-  const snapshot = useQuotaUsage(rpc, enabled)
-  return enabled ? selectModelQuotaWindows(snapshot.usage, model).map(window => ({ ...window, alertScope: snapshot.usage.alertScope, fetchedAt: snapshot.usage.fetchedAt, now: snapshot.now, refreshError: snapshot.error !== undefined })) : undefined
+const EMPTY_QUOTA = Object.freeze({ usage: undefined, busy: false, error: undefined, now: 0 })
+const subscribeNothing = () => () => {}
+const snapshotNothing = () => EMPTY_QUOTA
+
+// The composer quota follows the conversation's inference account. Each mounted
+// session owns a controller keyed by its sessionId, so switching sessions swaps
+// to a fresh empty snapshot immediately instead of inheriting the previous one.
+export function useSessionQuota(rpc, enabled, sessionId) {
+  const controller = useMemo(() => enabled && rpc && typeof sessionId === 'string' && sessionId.length > 0
+    ? createSessionQuotaController(rpc, sessionId) : undefined, [rpc, enabled, sessionId])
+  const snapshot = useSyncExternalStore(controller ? controller.subscribe : subscribeNothing, controller ? controller.getSnapshot : snapshotNothing)
+  useEffect(() => controller ? controller.retain() : undefined, [controller])
+  return snapshot
+}
+
+export function useQuickQuota(rpc, enabled, sessionId, model) {
+  const snapshot = useSessionQuota(rpc, enabled, sessionId)
+  const error = enabled ? snapshot.error : undefined
+  const quotas = enabled && error === undefined && snapshot.usage !== undefined
+    ? selectModelQuotaWindows(snapshot.usage, model).map(window => ({ ...window, alertScope: snapshot.usage.alertScope, fetchedAt: snapshot.usage.fetchedAt, now: snapshot.now }))
+    : undefined
+  return { quotas, error }
 }
