@@ -418,6 +418,26 @@ test('image execution uses the owning session provider even without a current in
   host.disposers.get('codex-subscription: image tool availability')()
 })
 
+test('codex_quota respects the current provider and the other-models switch and unregisters on disposal', async () => {
+  const host = fakeContext()
+  host.config.otherModels = 'off'
+  let provider = 'custom-model'
+  const session = { id: 'owned', requestContext: () => ({ provider }) }
+  host.provided.set('sessions', new Map([[session.id, session]]))
+  applyPlugin(host.ctx, host.config)
+  const quota = host.tools.find(tool => tool.name === 'codex_quota')
+  const exec = { agent: { session }, signal: new AbortController().signal }
+  await assert.rejects(quota.execute({}, exec), /unavailable for this session/)
+  provider = 'openai-codex'
+  // Allowed, but this host has no signed-in account.
+  await assert.rejects(quota.execute({}, exec), /Could not read Codex quota/)
+  provider = 'custom-model'
+  await host.updateSettings({ otherModels: 'on' })
+  await assert.rejects(quota.execute({}, exec), /Could not read Codex quota/)
+  host.disposers.get('codex-subscription: quota tool')()
+  assert.ok(!host.tools.includes(quota))
+})
+
 for (const searchProvider of ['auto', 'dsh', 'codex']) {
   for (const legacy of [false, true]) {
     test(`other-models off bypasses subscription/account search in ${searchProvider}, legacy=${legacy}`, async () => {
@@ -452,7 +472,7 @@ test('account routes register without directly accessing the web server', () => 
   const host = fakeContext({ webServer: false })
   assert.doesNotThrow(() => applyPlugin(host.ctx, host.config))
   assert.equal(host.handled.length, RPC_ENDPOINTS.length)
-  assert.deepEqual(host.tools.map(tool => tool.name).sort(), ['codex_image_generate', 'codex_subscription_preferences'])
+  assert.deepEqual(host.tools.map(tool => tool.name).sort(), ['codex_image_generate', 'codex_quota', 'codex_subscription_preferences'])
 })
 
 test('optional Codex fetch reports live routing support, fails closed signed out, and unload restores the native registry', async () => {
@@ -702,7 +722,7 @@ test('plugin registers one Codex route, subscription image tool, and DSH-trusted
   assert.ok(profile.modelErrors instanceof Map, 'the host adapter reads model diagnostics from the profile on resolution')
   assert.equal(profile.modelErrors.get('gpt-5.5'), undefined, 'a serviceable model records no diagnostic')
   assert.deepEqual(host.searchProviders.map(provider => provider.id), ['codex-subscription', 'codex-subscription-dsh', 'codex-subscription-auto'])
-  assert.deepEqual(host.tools.map(tool => tool.name).sort(), ['codex_image_generate', 'codex_subscription_preferences'])
+  assert.deepEqual(host.tools.map(tool => tool.name).sort(), ['codex_image_generate', 'codex_quota', 'codex_subscription_preferences'])
   // One request snapshot listener plus two recovery listeners: account failover
   // (prepended) and the quota-reset wait.
   assert.equal(host.listeners.filter(listener => listener.event === 'agent/request').length, 1)

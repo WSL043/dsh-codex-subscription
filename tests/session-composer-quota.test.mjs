@@ -4,6 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createSubscriptionRpcHandler } from '../src/subscription-rpc.js'
+import { createCodexQuotaTool } from '../src/quota-tool.js'
 import { inferenceAccounts } from '../src/inference-account.js'
 import { createSessionQuotaController, sessionQuotaUsage } from '../src/session-quota.js'
 import { QUICK_QUOTA_REFRESH_EVENT, QUOTA_PREFERENCE_EVENT, INFERENCE_ACCOUNT_CHANGED_EVENT, USAGE_LOADED_EVENT } from '../src/rpc-contract.js'
@@ -60,6 +61,81 @@ function rpcFixture(overrides = {}) {
     setAccounts(next) { accounts = next },
   }
 }
+
+function quotaTool(f, id, overrides = {}) {
+  const session = { id }
+  const controller = new AbortController()
+  const exec = { agent: { session }, signal: controller.signal }
+  const tool = createCodexQuotaTool({
+    rpc: f.handler,
+    liveSession: key => key === id ? session : undefined,
+    quotaTarget: async key => f.targets.get(key),
+    allowed: () => true,
+    ...overrides,
+  })
+  return { tool, exec, controller }
+}
+
+test('codex_quota follows the calling session without forcing a refresh or exposing account details', async () => {
+  const f = rpcFixture()
+  for (const [id, remainingPercent] of [['pinned', 47], ['global', 82]]) {
+    const { tool, exec } = quotaTool(f, id)
+    assert.equal(tool.isConcurrencySafe({}), true)
+    const result = await tool.execute({}, exec)
+    assert.deepEqual(result, {
+      fetchedAt: '1970-01-01T00:00:01.000Z',
+      windows: [{ windowSeconds: 604800, remainingPercent, resetsAt: new Date(1900000000000).toISOString() }],
+    })
+  }
+  assert.deepEqual(f.calls.readAccount, [{ id: 'b', force: false, aborted: false }])
+  assert.equal(f.calls.usage, 1)
+  assert.equal(f.calls.readAll + f.calls.selects + f.calls.modifies, 0)
+})
+
+test('codex_quota keeps zero, omits missing reset times and never includes other limits or account fields', async () => {
+  const usage = usageOf(0)
+  usage.planType = 'private'
+  usage.rateLimits[0].windows.push({ windowSeconds: 18000, remainingPercent: 91.5, name: 'private' })
+  usage.rateLimits.unshift({ id: 'code_review', windows: [{ remainingPercent: 64 }] })
+  const f = rpcFixture({ usageReader: { async read() { return usage } } })
+  const { tool, exec } = quotaTool(f, 'global')
+  const result = await tool.execute({}, exec)
+  assert.deepEqual(result.windows, [
+    { windowSeconds: 604800, remainingPercent: 0, resetsAt: new Date(1900000000000).toISOString() },
+    { windowSeconds: 18000, remainingPercent: 91.5 },
+  ])
+  assert.deepEqual(Object.keys(result).sort(), ['fetchedAt', 'windows'])
+  usage.rateLimits.pop()
+  assert.deepEqual((await tool.execute({}, exec)).windows, [])
+})
+
+test('codex_quota rejects overrides, disabled callers and stale sessions before reading', async () => {
+  const f = rpcFixture()
+  const { tool, exec } = quotaTool(f, 'global')
+  for (const args of [{ sessionId: 'pinned' }, { accountId: 'b' }, { force: true }]) {
+    await assert.rejects(tool.execute(args, exec), /no arguments/)
+  }
+  const disabled = quotaTool(f, 'global', { allowed: () => false })
+  await assert.rejects(disabled.tool.execute({}, disabled.exec), /unavailable/)
+  await assert.rejects(tool.execute({}, { ...exec, agent: { session: { id: 'global' } } }), /unavailable/)
+  assert.equal(f.calls.usage + f.calls.readAccount.length, 0)
+})
+
+test('codex_quota discards a changed pin, redacts failures and propagates cancellation', async () => {
+  const pending = deferred()
+  const f = rpcFixture({ accountUsageReader: { async readAccount() { return pending.promise } } })
+  const { tool, exec, controller } = quotaTool(f, 'pinned')
+  const reading = tool.execute({}, exec)
+  await tick()
+  f.targets.set('pinned', '')
+  pending.resolve(usageOf(47))
+  await assert.rejects(reading, /Could not read Codex quota/)
+  assert.equal(f.calls.usage, 0)
+  const failed = quotaTool(f, 'global', { rpc: async () => { throw new Error('private') } })
+  await assert.rejects(failed.tool.execute({}, failed.exec), { message: 'Could not read Codex quota for this session' })
+  controller.abort()
+  await assert.rejects(tool.execute({}, exec), { name: 'AbortError' })
+})
 
 test('a pinned conversation reads only that account, never the global reading or the account roster', async () => {
   const f = rpcFixture()
