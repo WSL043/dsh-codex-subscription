@@ -17,6 +17,12 @@ Connectez-vous à ChatGPT dans **Démarrage**, puis choisissez un modèle Codex 
 
 [Guide d’utilisation](https://github.com/WSL043/dsh-codex-subscription/blob/main/README.fr.md) · [Signaler un problème](https://github.com/WSL043/dsh-codex-subscription/issues)
 
+### Sous-tâches et connexion directe
+
+- Consultez le nombre de tâches, l’étape, la durée, la consommation et les résultats dans l’activité, ou annulez une tâche. Badges Better Sidebar disponibles. Le cumul, la dernière entrée et la fenêtre sont distincts. (#332 · @Glacierelk)
+- Les sous-tâches proposent l’adaptateur DSH compatible (téléchargé depuis npm dans un cache privé) et la priorité au Codex CLI global. Un chemin vide active la détection automatique.
+- La connexion directe expérimentale de Skydive sous Windows est désactivée par défaut. Le protocole non documenté peut évoluer. Demandez à Skydive de lire un nombre. Autorisez une fois puis choisissez la fenêtre dans la zone de saisie. OpenAI reçoit la tâche et la fenêtre en lecture seule avec le quota de la conversation. Sans micro, contrôle ni nouvel essai. Si besoin, utilisez DSH Web en local. Arrêt à tout moment. (#333)
+
 ### OpenAI Sound
 
 - Écoutez ou téléchargez le WAV depuis la carte `codex_sound`. Dépliez le nom pour voir le chemin. Les résultats de la v3.6.8 sont compatibles si le fichier reste dans l’espace de travail initial. (#331)
@@ -25,4 +31,4 @@ Connectez-vous à ChatGPT dans **Démarrage**, puis choisissez un modèle Codex 
 - Dans Connecteurs ChatGPT, choisissez Écriture après confirmation et demandez « Génère 10 secondes de pluie douce avec Sound ». Pour les morceaux instrumentaux originaux, ambiances et effets (0,1 à 180 s), `codex_sound` renvoie le chemin local du WAV. (#331)
 - Le compte d’inférence de la conversation est indépendant du connecteur habituel. Il faut un accès à Sound, l’écriture binaire et un espace accessible en écriture. Le quota est utilisé sans renvoi automatique ni autre service payant.
 
-[Journal des modifications · v3.6.9](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v369-fr)
+[Journal des modifications · v3.7.0](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v370-fr)

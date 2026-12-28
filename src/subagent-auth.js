@@ -70,7 +70,7 @@ export async function createSubagentTokens({ resolveAuth, store, refresh, signal
  * Only the documented external-auth handshake and thread policy are adapted.
  * No token is passed in argv, environment, logs or a second auth.json.
  */
-export function authenticatedSubagentChild(child, { Transport, getTokens, thread, signal }) {
+export function authenticatedSubagentChild(child, { Transport, getTokens, thread, signal, watch }) {
   const stdin = new PassThrough()
   const stdout = new PassThrough()
   const host = new Transport(stdin, stdout)
@@ -117,11 +117,14 @@ export function authenticatedSubagentChild(child, { Transport, getTokens, thread
     }
     if (method === 'thread/start') {
       if (!initialized) throw new Error('Codex initialization incomplete')
+      watch?.phase('nativeAuth')
       await login()
+      watch?.phase('nativeStart')
       const result = await server.request(method, { ...params, ...thread }, signal)
       if (result.model !== thread.model) throw new Error('Codex did not apply the selected subtask model')
       const effort = thread.config?.model_reasoning_effort
       if (effort !== undefined && result.reasoningEffort !== effort) throw new Error('Codex did not apply the selected subtask reasoning effort')
+      watch?.phase('task_waiting', { model: result.model, effort: result.reasoningEffort, verified: true })
       return result
     }
     return server.request(method, params, signal)
@@ -130,7 +133,10 @@ export function authenticatedSubagentChild(child, { Transport, getTokens, thread
   server.onRequest((method, params) => method === 'account/chatgptAuthTokens/refresh'
     ? authorize(params.previousAccountId ?? undefined, true)
     : host.request(method, params, signal))
-  server.onNotification((method, params) => host.notify(method, params))
+  server.onNotification((method, params) => {
+    try { watch?.notify(method, params) } catch { /* Never interrupt protocol forwarding. */ }
+    return host.notify(method, params)
+  })
   host.start()
   server.start()
   child.done.then(close, close)

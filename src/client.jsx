@@ -1,8 +1,11 @@
+import { SkydivePrompt } from './client-skydive-direct.jsx'
 import { TaskActivity } from './client-task-activity.jsx'
 import { SleepCounter } from './client-sleep.jsx'
 import { SoundOutput } from './client-sound.jsx'
 import { soundConversationNode } from './sound-output.js'
-import { useLayoutEffect, useRef } from 'react'
+import { usePreferenceSnapshot } from './client-shared.js'
+import { createNativeActivity, createNativeBadgeStore, nativeBadgeView } from './client-native-activity.js'
+import { useCallback, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import { createSketchSessionRegistry, createSketchWorkspaceRegistry } from './sketch-session-state.js'
 import { withComposerSession, openComposerSession, createSessionOpeners } from './client-session-compat.js'
 import { ComposerImagePreviews, MessageImagePreviews, IMAGE_PREVIEWS_CSS } from './client-image-previews.jsx'
@@ -47,8 +50,18 @@ export const inject = [
 function ComposerRight(props) {
   const { sessionId, optionsMenu } = props
   const activity = useRef(null)
+  const prefs = usePreferenceSnapshot(props.preference)
+  const nativeEnabled = prefs.subagentBackend === 'codex'
   useLayoutEffect(() => () => optionsMenu.clearSession(sessionId), [optionsMenu, sessionId])
-  return <><TaskActivity activity={activity} key={props.sessionId} {...props} /><SleepCounter {...props} /><CodexComposerQuota {...props} activity={activity} /><VoiceCallButton {...props} /><CodexSpeedShortcut {...props} /></>
+  return <>
+    {sessionId && props.available && prefs.skydiveWindows && prefs.skydive === 'on' && prefs.skydiveWindowsMode === 'direct'
+      && <SkydivePrompt key={'sky:' + sessionId} {...props} />}
+    <TaskActivity nativeEnabled={nativeEnabled} activity={activity} key={sessionId} {...props} />
+    <SleepCounter {...props} />
+    <CodexComposerQuota {...props} activity={activity} />
+    <VoiceCallButton {...props} />
+    <CodexSpeedShortcut {...props} />
+  </>
 }
 
 export function apply(ctx) {
@@ -77,6 +90,7 @@ export function apply(ctx) {
     return () => tag.remove()
   }, 'codex-subscription: style')
   const rpc = createSubscriptionRpcClient(ctx.get('connection').rpc, incidents)
+  const nativeActivity = createNativeActivity(rpc)
   const preference = createPreferenceController(rpc)
   const sessionPreferences = createSessionPreferenceController(rpc)
   const optionsMenu = createModelOptionsMenu()
@@ -123,6 +137,7 @@ export function apply(ctx) {
     }
   }, 'codex-subscription: preferences and account status')
   const t = ctx.locale.bind(NS)
+  installNativeBadges(ctx, rpc, t)
   registerSubscriptionSettings(ctx, { preference, rpc, accountStatus, t, diagnostics, defaultModel, webSettingsContext: ctx }, CodexSection, ProjectAction)
   ctx.slots.inject('shell.overlay', () => ctx.slots.register({
     name: 'shell.overlay', id: 'codex-subscription-model-options', inject: () => ({ optionsMenu }),
@@ -148,6 +163,7 @@ export function apply(ctx) {
       available: sessions.subagentAddress(sessionId) === undefined,
       preference,
       rpc: rpc,
+      nativeActivity,
       t,
       openSettings: subscriptionSettingsOpener(ctx),
       directory: (scopedDirectories ?? rootDirectories).directoryFor(sessionId).store,
@@ -320,4 +336,29 @@ export function apply(ctx) {
     name: 'tool.call.toolview', key: 'codex_image_generate', locale: NS,
     inject: imageProps,
   }, CodexImageToolRow, incidents)
+}
+
+function installNativeBadges(ctx, rpc, t) {
+  ctx.inject(['betterSidebar'], scope => scope.effect(() => {
+    const sidebar = scope.get('betterSidebar')
+    if (typeof sidebar?.registerAgentCardBadge !== 'function') return () => {}
+    const store = createNativeBadgeStore(rpc)
+    function CodexBadge({ sessionId }) {
+      const subscribe = useCallback(fn => store.subscribe(sessionId, fn), [sessionId])
+      const view = nativeBadgeView(useSyncExternalStore(subscribe, () => store.read(sessionId)), t)
+      if (!view) return null
+      return <span title={view.title} aria-label={view.title} style={{
+        display: 'inline-block', fontSize: 10, lineHeight: 1, fontVariantNumeric: 'tabular-nums',
+        fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: view.color,
+      }}>{view.text}</span>
+    }
+    try {
+      const unregister = sidebar.registerAgentCardBadge({ id: 'codex-subscription-status', Component: CodexBadge })
+      return () => { store.dispose(); unregister() }
+    } catch {
+      store.dispose()
+      console.warn('Codex task badges unavailable; use the composer button')
+      return () => {}
+    }
+  }, 'Codex subscription: task card status'))
 }

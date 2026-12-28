@@ -1,3 +1,7 @@
+import { NativeRow } from './client-native-row.jsx'
+import { useCallback } from 'react'
+
+const noTasks = { rows: [] }
 import { readOriginalImage } from './original-image-download.js'
 import { useState, useImperativeHandle, useRef, useEffect, useId, useSyncExternalStore } from 'react'
 import { CHANNEL, unwrap } from './rpc-contract.js'
@@ -16,7 +20,7 @@ const secs = ms => {
 
 export function TaskActivity(props) {
   const selection = useSyncExternalStore(fn => props.directory.subscribe(fn), () => props.directory.getSnapshot())
-  if (!props.available || selection.current?.provider !== 'openai-codex') return null
+  if (!props.available || (!props.nativeEnabled && selection.current?.provider !== 'openai-codex')) return null
   return typeof props.useConversation === 'function' ? <Watched {...props} /> : <ActivityPanel {...props} />
 }
 function Watched(props) {
@@ -26,8 +30,12 @@ function Watched(props) {
   })
   return <ActivityPanel {...props} busy={!!turn && turn !== 'closed'} />
 }
-function ActivityPanel({ sessionId, rpc, busy, t, activity }) {
+function ActivityPanel({ sessionId, rpc, busy, t, activity, nativeActivity, nativeEnabled }) {
   const [open, setOpen] = useState(false)
+  const feed = sessionId && (nativeEnabled || open) ? nativeActivity : null
+  const subscribe = useCallback(fn => feed?.subscribe(sessionId, fn) ?? (() => {}), [feed, sessionId])
+  const native = useSyncExternalStore(subscribe, () => feed?.read(sessionId) ?? noTasks)
+  const count = native.rows.filter(row => !row.end).length
   const [result, setResult] = useState()
   const [saving,setSaving] = useState(false)
   const [saveError,setSaveError] = useState(false)
@@ -88,22 +96,28 @@ function ActivityPanel({ sessionId, rpc, busy, t, activity }) {
     } catch { setSaveError(true) }
     finally { refresh(v=>v+1); setSaving(false) }
   }
-  const hasContent = !!(data?.live || data?.wait || data?.history?.length || data?.started ||
+  const hasContent = !!(native.rows.length || data?.live || data?.wait || data?.history?.length || data?.started ||
     data?.audio?.length || data?.image || data?.recovery || data?.speeds || data?.ultra || budget || savedImage?.id === sessionId)
   useImperativeHandle(activity, () => () => setOpen(true), [])
-  const active = data?.wait || data?.live || data?.recovery || data?.children?.some(child => child.status === 'running')
+  const active = count || data?.wait || data?.live || data?.recovery || data?.children?.some(child => child.status === 'running')
+  const title = count ? t('subagentBackendTitle') + ' · ' + count : phase
   if (!open && !active) return null
   return <>
-    <button type="button" ref={trigger} className="codexActivityButton" aria-label={phase} title={phase} aria-expanded={open}
+    <button type="button" ref={trigger} className="codexActivityButton" aria-label={title} title={title} aria-expanded={open}
       aria-haspopup="dialog" aria-controls={open ? id : undefined} onClick={() => setOpen(v=>!v)}>
       <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true"><path d="M1 10h4l3-7 4 14 3-7h4"/></svg>
-      {(data?.wait || data?.live) && <span>{data.wait ? secs(data.wait.until-Date.now()) : phase}</span>}
+      {count > 0 && <b className="codexNativeCount">{native.error ? '?' : count}</b>}
+      {!count && (data?.wait || data?.live) && <span>{data.wait ? secs(data.wait.until-Date.now()) : phase}</span>}
     </button>
     {open && <section className="codexQuotaPopover codexTaskPanel" id={id} ref={panel} popover="manual" role="dialog" tabIndex={-1}
       aria-label={t('sessionActivity')} style={{...position,visibility:position?'visible':'hidden'}}>
       <header><strong>{t('sessionActivity')}</strong>
         <button type="button" aria-label={t('close')} onClick={() => { close(); trigger.current?.focus() }}><IconCloseOutline16 /></button>
       </header>
+      {native.error && <button onClick={() => feed.refresh(sessionId)}>{t('nativeOffline')} · {t('accountRetry')}</button>}
+      {[...native.rows.filter(row => !row.end), ...native.rows.filter(row => row.end)].map(row =>
+        <NativeRow key={row.id} row={row} rpc={rpc} sessionId={sessionId} refresh={() => feed.refresh(sessionId)}
+          time={native.time} error={native.error} t={t} />)}
       {result?.error && <button onClick={()=>refresh(v=>v+1)}>{t('accountRetry')}</button>}
       {!result?.error && !hasContent && <div role="status">{busy ? t('task_running') : t('emptyResults')}</div>}
       {data?.live && <div>{phase} · {secs(Date.now()-data.live.start)} {data.live.last && ' · ' + time(data.live.last)}</div>}

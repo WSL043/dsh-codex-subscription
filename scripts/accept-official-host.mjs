@@ -256,50 +256,62 @@ async function runChromeUiVerification(url) {
     await chrome.until('document.body && document.body.innerText.trim().length > 0', 20_000, 'DSH web app root')
     await chrome.wait(1200)
 
-    const navCheck = await openCodexSettings(chrome)
-    const { tabs } = navCheck
-    const selectedTab = "document.querySelector('.codexSettingsTabs [aria-selected=true]')?.textContent?.trim()"
-    await chrome.until("!!document.querySelector('.codexSettingsSearch input')", 10000, 'settings search input')
-    await chrome.eval(`(() => {
-      const input = document.querySelector('.codexSettingsSearch input')
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input, 'effortVisibility')
-      input.dispatchEvent(new Event('input', {bubbles:true}))
-    })()`)
-    await chrome.until("!!document.querySelector('.codexSettingsSearch button')", 10000, 'reasoning search result')
-    await chrome.eval("document.querySelector('.codexSettingsSearch button').click()")
-    await chrome.until(`${selectedTab} === ${JSON.stringify(tabs[1])} && !!document.querySelector('.codexEffortVisibility button')`,
-      10000, 'reasoning settings after search')
-    const searchPage = await chrome.eval(`(() => {
-      return {
-        disabled: document.querySelector('.codexEffortVisibility button')?.disabled,
-        levels: document.querySelectorAll('.codexEffortVisibility input, .codexEffortVisibility summary').length,
-        tab: document.querySelector('.codexSettingsTabs [aria-selected=true]')?.textContent?.trim()
+    // A cold host can mount its preview notice after the settings tabs have
+    // already opened. Re-enter only on that specific interruption, once.
+    async function verifySettings() {
+      const navCheck = await openCodexSettings(chrome)
+      const { tabs } = navCheck
+      const selectedTab = "document.querySelector('.codexSettingsTabs [aria-selected=true]')?.textContent?.trim()"
+      await chrome.until("!!document.querySelector('.codexSettingsSearch input')", 10000, 'settings search input')
+      await chrome.eval(`(() => {
+        const input = document.querySelector('.codexSettingsSearch input')
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input, 'effortVisibility')
+        input.dispatchEvent(new Event('input', {bubbles:true}))
+      })()`)
+      await chrome.until("!!document.querySelector('.codexSettingsSearch button')", 10000, 'reasoning search result')
+      await chrome.eval("document.querySelector('.codexSettingsSearch button').click()")
+      await chrome.until(`${selectedTab} === ${JSON.stringify(tabs[1])} && !!document.querySelector('.codexEffortVisibility button')`,
+        10000, 'reasoning settings after search')
+      const searchPage = await chrome.eval(`(() => {
+        return {
+          disabled: document.querySelector('.codexEffortVisibility button')?.disabled,
+          levels: document.querySelectorAll('.codexEffortVisibility input, .codexEffortVisibility summary').length,
+          tab: document.querySelector('.codexSettingsTabs [aria-selected=true]')?.textContent?.trim()
+        }
+      })()`)
+      assert.deepEqual(searchPage, {disabled:true,levels:0,tab:tabs[1]}, 'No effort choices without an account catalog')
+      console.log('Settings search and signed-out reasoning controls:', searchPage)
+      const visitedTabs = []
+      for (const label of tabs) {
+        const selector = '.codexSettingsTabs button[role="tab"]'
+        await chrome.clickElement(selector, label)
+        await chrome.until(`${selectedTab} === ${JSON.stringify(label)}`, 10000, 'selected settings tab ' + label)
+        // A cold profile may still be loading its preference and runtime RPCs.
+        // Wait for the actual Windows capability before checking its initial state.
+        if (process.platform === 'win32' && visitedTabs.length === 2) {
+          await chrome.until("!!document.querySelector('[role=tabpanel]:not([hidden]) section[aria-label=Skydive] .dcsSwitch')",
+            15000, 'Windows Skydive settings loaded')
+        }
+        if (process.env.DSH_ACCEPT_SHOTS) await chrome.shot(join(process.env.DSH_ACCEPT_SHOTS, 'tab-' + visitedTabs.length + '.png'))
+        assert.deepEqual(chrome.problems, [], 'Settings page errors: ' + JSON.stringify(chrome.problems))
+        const selected = await chrome.eval(selectedTab)
+        assert.equal(selected, label, 'Settings tab must actually open')
+        if (process.platform === 'win32' && visitedTabs.length === 2) {
+          const toggle = "document.querySelector('[role=tabpanel]:not([hidden]) section[aria-label=Skydive] .dcsSwitch')"
+          assert.equal(await chrome.eval(toggle + "?.getAttribute('aria-checked')"), 'false')
+          console.log('Windows Skydive switch is present and off by default')
+        }
+        visitedTabs.push(label)
       }
-    })()`)
-    assert.deepEqual(searchPage, {disabled:true,levels:0,tab:tabs[1]}, 'No effort choices without an account catalog')
-    console.log('Settings search and signed-out reasoning controls:', searchPage)
-    const visitedTabs = []
-    for (const label of tabs) {
-      const selector = '.codexSettingsTabs button[role="tab"]'
-      await chrome.clickElement(selector, label)
-      await chrome.until(`${selectedTab} === ${JSON.stringify(label)}`, 10000, 'selected settings tab ' + label)
-      // A cold profile may still be loading its preference and runtime RPCs.
-      // Wait for the actual Windows capability before checking its initial state.
-      if (process.platform === 'win32' && visitedTabs.length === 2) {
-        await chrome.until("!!document.querySelector('[role=tabpanel]:not([hidden]) section[aria-label=Skydive] .dcsSwitch')",
-          15000, 'Windows Skydive settings loaded')
-      }
-      if (process.env.DSH_ACCEPT_SHOTS) await chrome.shot(join(process.env.DSH_ACCEPT_SHOTS, 'tab-' + visitedTabs.length + '.png'))
-      assert.deepEqual(chrome.problems, [], 'Settings page errors: ' + JSON.stringify(chrome.problems))
-      const selected = await chrome.eval(selectedTab)
-      assert.equal(selected, label, 'Settings tab must actually open')
-      if (process.platform === 'win32' && visitedTabs.length === 2) {
-        const toggle = "document.querySelector('[role=tabpanel]:not([hidden]) section[aria-label=Skydive] .dcsSwitch')"
-        assert.equal(await chrome.eval(toggle + "?.getAttribute('aria-checked')"), 'false')
-        console.log('Windows Skydive switch is present and off by default')
-      }
-      visitedTabs.push(label)
+
+      return {navCheck,visitedTabs}
     }
+    const {navCheck,visitedTabs} = await verifySettings().catch(async error => {
+      if (!/timed out waiting for/.test(error.message) || chrome.problems.length ||
+          !await chrome.eval("!document.querySelector('.codexSettingsTabs') && /Preview Notice|预览版说明|プレビューに関するお知らせ/i.test(document.body.innerText)")) throw error
+      console.log('Late first-run preview interrupted settings. Reopening and checking all tabs.')
+      return verifySettings()
+    })
 
     // The 5th tab is "Phone & more" where DiagnosticsCard lives.
     const moreTabChecks = await chrome.eval(`(async () => {

@@ -64,7 +64,7 @@ const CHILD_FEATURES_OFF = Object.freeze({
 })
 
 /** Reuse the official DSH process/turn provider; keep only subscription auth here. */
-export function createSubscriptionSubagent({ ctx, nativeHome, resolveAuth, store, vault, withAccount, refresh, loadRuntime, resolveProxy = resolveCodexOAuthProxy, maintenance = () => false, defaults, childBinding, parentSpeed, reportSpeed, modelMetadata }) {
+export function createSubscriptionSubagent({ nativeMonitor, ctx, nativeHome, resolveAuth, store, vault, withAccount, refresh, loadRuntime, resolveProxy = resolveCodexOAuthProxy, maintenance = () => false, defaults, childBinding, parentSpeed, reportSpeed, modelMetadata }) {
   // Module imports are cached by Node. Recheck the optional executable before
   // each child so a repair, cancelled update or manual removal cannot reuse
   // stale preparation state.
@@ -81,8 +81,9 @@ export function createSubscriptionSubagent({ ctx, nativeHome, resolveAuth, store
       const controller = new AbortController()
       active.add(controller)
       const signal = AbortSignal.any([request.signal, controller.signal])
-      let run
+      let run, watch
       try {
+        watch = nativeMonitor?.begin(request, controller, signal)
         const inheritedSpeed = parentSpeed?.(request.parent)
         await defaults?.ready(request.agentOptions, signal)
         signal.throwIfAborted()
@@ -101,23 +102,32 @@ export function createSubscriptionSubagent({ ctx, nativeHome, resolveAuth, store
           // when the child model cannot use the parent's effective tier.
           thread.serviceTier = mode === 'fast' ? 'priority' : mode === 'ultrafast' ? 'ultrafast' : 'default'
         }
-        const { official, Transport, argv } = await load()
+        const { official, Transport, argv, version, source } = await load()
+        watch?.phase('nativeStart', { version, source })
         const proxy = await resolveProxy({ ...(getTokens.vaultAccountId ? { accountId: getTokens.vaultAccountId } : {}), target: new URL('https://chatgpt.com/'), signal })
         signal.throwIfAborted()
         await mkdir(nativeHome, { recursive: true })
-        const env = { CODEX_HOME: nativeHome, ...(proxy ? { HTTPS_PROXY: proxy, HTTP_PROXY: proxy, ALL_PROXY: proxy, https_proxy: proxy, http_proxy: proxy, all_proxy: proxy, NO_PROXY: '', no_proxy: '' } : {}) }
+        const env = { CODEX_HOME: nativeHome, ...(process.versions.electron || process.env.ELECTRON_RUN_AS_NODE === '1' ? { ELECTRON_RUN_AS_NODE: '1' } : {}), ...(proxy ? { HTTPS_PROXY: proxy, HTTP_PROXY: proxy, ALL_PROXY: proxy, https_proxy: proxy, http_proxy: proxy, all_proxy: proxy, NO_PROXY: '', no_proxy: '' } : {}) }
         let delegate
         official.apply({
           subagents: { registerProvider(value) { delegate = value } },
           subprocess: { spawn: spec => authenticatedSubagentChild(ctx.subprocess.spawn({ ...spec, argv, env: { ...spec.env, ...env } }), {
-            Transport, getTokens, thread, signal,
+            Transport, getTokens, thread, signal, watch,
           }) },
           logger: { warn: () => ctx.logger?.warn?.('Codex subscription subtask failed') },
         }, { model: thread.model, env, permissionMode: 'never', disposeGraceMs: 1000 })
         run = await delegate.start({ ...request, agentOptions: undefined, signal })
-        const result = run.result.finally(() => active.delete(controller))
+        watch?.bind(run.id)
+        const result = run.result.then(value => {
+          watch?.end(value)
+          return value
+        }, error => {
+          watch?.end(null, error)
+          throw error
+        }).finally(() => active.delete(controller))
         return { ...run, result, async dispose() { controller.abort(); await run.dispose(); active.delete(controller) } }
       } catch (error) {
+        watch?.end(null, error)
         controller.abort()
         await run?.dispose()
         active.delete(controller)

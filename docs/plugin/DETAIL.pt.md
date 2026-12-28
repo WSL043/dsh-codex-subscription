@@ -17,6 +17,12 @@ Entre no ChatGPT em **Início** e escolha um modelo Codex no campo de conversa. 
 
 [Guia de uso](https://github.com/WSL043/dsh-codex-subscription/blob/main/README.pt.md) · [Relatar um problema](https://github.com/WSL043/dsh-codex-subscription/issues)
 
+### Subtarefas e conexão direta
+
+- Confira contagem, etapa, duração, uso e resultados na atividade ou cancele uma tarefa. Há indicadores no Better Sidebar. Total de tokens, última entrada e janela do modelo ficam separados. (#332 · @Glacierelk)
+- Nas subtarefas, ative o adaptador compatível com DSH (baixado do npm em cache privado) e a preferência pelo Codex CLI global. Deixe o caminho vazio para detecção automática.
+- A conexão direta experimental do Skydive no Windows vem desativada. O protocolo não documentado pode mudar. Peça ao Skydive para ler um número. Aprove uma vez e escolha a janela no editor. A OpenAI recebe a tarefa e a janela somente para leitura com a cota da conversa. Sem microfone, controle ou novas tentativas. Se necessário, use o DSH Web local. Pare quando quiser. (#333)
+
 ### OpenAI Sound
 
 - Reproduza ou baixe o WAV no cartão de `codex_sound`. Expanda o nome para ver o caminho. Os registros da v3.6.8 funcionam se o arquivo permanecer no espaço de trabalho original. (#331)
@@ -25,4 +31,4 @@ Entre no ChatGPT em **Início** e escolha um modelo Codex no campo de conversa. 
 - Em Conectores do ChatGPT, escolha Escrever após aprovação e peça “Gere 10 segundos de chuva suave com Sound”. Para música instrumental original, ambientes e efeitos (0,1–180 s), `codex_sound` retorna o caminho local do WAV. (#331)
 - Usa a conta de inferência da conversa, independentemente do conector normal. Exige acesso ao Sound, gravação binária e permissão de escrita no espaço de trabalho. Consome cota sem reenvio automático ou troca para outro serviço pago.
 
-[Histórico de alterações · v3.6.9](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v369-pt)
+[Histórico de alterações · v3.7.0](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v370-pt)

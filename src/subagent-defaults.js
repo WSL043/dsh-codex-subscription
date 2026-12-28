@@ -7,6 +7,14 @@ export const normalizeSubagentModel = value => typeof value === 'string' && /^[a
 export const normalizeSubagentEffort = value => SUBAGENT_EFFORTS.includes(value) ? value : 'auto'
 const permits = (routes, id) => Array.isArray(routes) && routes.some(route => route.provider === PROVIDER && route.model === id)
 
+// On 0.4 the service itself samples live policy for every delegation.
+export function readModelSelection(service) {
+  if (typeof service?.allowedRoutes !== 'function') return service?.current?.()
+  const routes = service.allowedRoutes()
+  if (routes !== undefined && !Array.isArray(routes)) throw new Error('Invalid subagent policy')
+  return { liveRoutes: true, enabled: routes !== undefined, allowedModels: routes ?? [] }
+}
+
 export function createSubagentDefaults({ readSettings, catalog, modelSelection, projections }) {
   function models(settings, selection) {
     if (!selection || typeof selection.enabled !== 'boolean') return []
@@ -42,11 +50,15 @@ export function createSubagentDefaults({ readSettings, catalog, modelSelection, 
       const id = chosen || (parentRoute.provider === PROVIDER ? parentRoute.model : undefined)
       if (!id) return requested
       try {
-        const model = models(settings, modelSelection()).find(candidate => candidate.id === id)
-        const registry = projections()
-        if (!model || typeof registry?.stateOf !== 'function') return requested
-        const allowed = registry.stateOf(parent.session, 'subagentModelSelectionPolicy')
-        if (allowed != null && !permits(allowed, id)) return requested
+        const selection = modelSelection()
+        const model = models(settings, selection).find(candidate => candidate.id === id)
+        if (!model) return requested
+        if (!selection.liveRoutes) {
+          const registry = projections()
+          if (typeof registry?.stateOf !== 'function') return requested
+          const allowed = registry.stateOf(parent.session, 'subagentModelSelectionPolicy')
+          if (allowed != null && !permits(allowed, id)) return requested
+        }
         if (!chosen && !model.efforts.includes(effort)) return requested
         return {
           ...(chosen ? { model: chosen } : {}),

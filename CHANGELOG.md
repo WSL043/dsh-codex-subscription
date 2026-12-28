@@ -1,6 +1,90 @@
 # Changelog
 
-[中文](#v369-zh) · [English](#v369-en) · [日本語](#v369-ja) · [Español](#v369-es) · [Français](#v369-fr) · [Deutsch](#v369-de) · [Русский](#v369-ru) · [Português](#v369-pt)
+[中文](#v370-zh) · [English](#v370-en) · [日本語](#v370-ja) · [Español](#v370-es) · [Français](#v370-fr) · [Deutsch](#v370-de) · [Русский](#v370-ru) · [Português](#v370-pt)
+
+## [v3.7.0](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.7.0)
+
+[Compare with v3.6.9](https://github.com/WSL043/dsh-codex-subscription/compare/v3.6.9...v3.7.0) · [Earlier releases](https://github.com/WSL043/dsh-codex-subscription/releases)
+
+<a id="v370-zh"></a>
+
+### 中文
+
+#### 独立子任务与窗口直连
+
+- 在会话活动里查看运行数量、阶段、耗时、用量和结果，按任务确认取消。支持 Better Sidebar 徽标。累计 Token、最近输入和窗口上限分别显示。 (#332 · @Glacierelk)
+- 在「联网与工具 → 独立子任务」可选自动匹配 DSH 适配器（按需从 npm 下载到独立缓存），或优先使用全局 Codex CLI。路径留空自动查找，保存后生效。
+- Windows Skydive 新增默认关闭的「窗口直连」实验模式。使用非公开协议，服务更新可能影响兼容性。 在对话里说“用 Skydive 读出窗口里的数字”。单次批准后，点输入栏的「选取窗口」。只读，所选窗口画面和任务发给 OpenAI，使用会话账号额度。无麦克风、键鼠操作或自动重试。若宿主无法选窗，请使用本机 DSH Web。可随时停止。 (#333)
+
+<a id="v370-en"></a>
+
+### English
+
+#### Independent subtasks and direct window sharing
+
+- Open session activity for running count, phases, time, usage, result previews and per-task cancellation. Supports Better Sidebar badges. Total tokens, last input and model window are separate. (#332 · @Glacierelk)
+- Web & tools → Independent subtasks offers optional adapter matching (downloaded from npm to a private cache as needed) and global Codex CLI preference. Leave the path blank for automatic detection and save.
+- Windows Skydive adds opt-in direct window sharing. This experiment uses an undocumented protocol that may change. Ask “Use Skydive to read the number in a window.” Approve once, then choose a window in the composer. Read-only. OpenAI receives the task and selected window using conversation quota. No microphone, input control or retries. Use local DSH Web if the picker is unavailable. Stop anytime. (#333)
+
+<a id="v370-ja"></a>
+
+### 日本語
+
+#### 独立サブタスクとウィンドウ直結
+
+- 会話のアクティビティから実行数、段階、時間、使用量、結果を確認し、個別に停止できます。Better Sidebar にも対応。累計トークン、直近の入力、モデル上限を区別します。 (#332 · @Glacierelk)
+- 独立サブタスクの設定で DSH アダプターの自動選択（必要時に npm から専用キャッシュへ取得）とグローバル Codex CLI の優先使用を選べます。パスは空欄で自動検出します。
+- Windows Skydive のウィンドウ直結は初期状態でオフです。非公開プロトコルの変更で使えなくなる場合があります。 「Skydive でウィンドウの数字を読んで」と依頼し、今回のみ許可して入力欄でウィンドウを選択します。読み取り専用。画面と依頼を OpenAI に送り、会話の利用枠を消費します。マイク・操作・再試行なし。選択できない場合はローカルの DSH Web へ。いつでも停止できます。 (#333)
+
+<a id="v370-es"></a>
+
+### Español
+
+#### Subtareas y conexión directa
+
+- Consulta actividad, número de tareas, fase, tiempo, consumo y resultados o cancela una tarea. Incluye indicadores de Better Sidebar. Distingue tokens acumulados, última entrada y ventana del modelo. (#332 · @Glacierelk)
+- En subtareas puedes activar el adaptador compatible con DSH (descarga de npm en caché privada) y preferir el Codex CLI global. Deja la ruta vacía para la detección automática.
+- La conexión directa experimental de Skydive en Windows está desactivada por defecto. El protocolo no documentado puede cambiar. Pide a Skydive que lea un número. Aprueba una vez y elige una ventana en el editor. OpenAI recibe la tarea y la ventana en modo de solo lectura con la cuota de la conversación. Sin micrófono, control ni reintentos. Usa DSH Web local si no aparece el selector. Puedes detenerlo en cualquier momento. (#333)
+
+<a id="v370-fr"></a>
+
+### Français
+
+#### Sous-tâches et connexion directe
+
+- Consultez le nombre de tâches, l’étape, la durée, la consommation et les résultats dans l’activité, ou annulez une tâche. Badges Better Sidebar disponibles. Le cumul, la dernière entrée et la fenêtre sont distincts. (#332 · @Glacierelk)
+- Les sous-tâches proposent l’adaptateur DSH compatible (téléchargé depuis npm dans un cache privé) et la priorité au Codex CLI global. Un chemin vide active la détection automatique.
+- La connexion directe expérimentale de Skydive sous Windows est désactivée par défaut. Le protocole non documenté peut évoluer. Demandez à Skydive de lire un nombre. Autorisez une fois puis choisissez la fenêtre dans la zone de saisie. OpenAI reçoit la tâche et la fenêtre en lecture seule avec le quota de la conversation. Sans micro, contrôle ni nouvel essai. Si besoin, utilisez DSH Web en local. Arrêt à tout moment. (#333)
+
+<a id="v370-de"></a>
+
+### Deutsch
+
+#### Unteraufgaben und Direktverbindung
+
+- Die Aktivitätsansicht zeigt Anzahl, Phase, Dauer, Nutzung und Ergebnisse und erlaubt einzelne Abbrüche. Mit Better Sidebar kompatibel. Gesamttokens, letzte Eingabe und Kontextfenster werden getrennt angezeigt. (#332 · @Glacierelk)
+- Unteraufgaben können den passenden DSH-Adapter von npm in einen privaten Cache laden und die globale Codex CLI bevorzugen. Für die automatische Erkennung den Pfad leer lassen.
+- Die experimentelle Skydive-Direktverbindung unter Windows ist standardmäßig aus. Das undokumentierte Protokoll kann sich ändern. Skydive bitten, eine Zahl zu lesen. Einmal bestätigen und am Eingabefeld ein Fenster wählen. OpenAI erhält Aufgabe und Fensterbild mit dem Kontingent der Unterhaltung. Nur Lesen, kein Mikrofon, keine Steuerung oder Wiederholung. Bei fehlender Auswahl DSH Web lokal nutzen. Jederzeit stoppbar. (#333)
+
+<a id="v370-ru"></a>
+
+### Русский
+
+#### Подзадачи и прямое подключение
+
+- В активности чата доступны число задач, этап, время, расход, результаты и отмена отдельной задачи. Есть значки Better Sidebar. Общий расход токенов, последний ввод и окно контекста показаны отдельно. (#332 · @Glacierelk)
+- В настройках подзадач можно включить подбор адаптера DSH (загрузка из npm в отдельный кеш) и приоритет глобального Codex CLI. Для автопоиска оставьте путь пустым.
+- Экспериментальное прямое подключение Skydive в Windows по умолчанию отключено. Недокументированный протокол может измениться. Попросите Skydive прочитать число. Разрешите один раз и выберите окно в поле ввода. Задание и изображение окна отправляются в OpenAI с расходом квоты чата. Только чтение, без микрофона, управления и повторов. Если выбор недоступен, используйте локальный DSH Web. Можно остановить в любой момент. (#333)
+
+<a id="v370-pt"></a>
+
+### Português
+
+#### Subtarefas e conexão direta
+
+- Confira contagem, etapa, duração, uso e resultados na atividade ou cancele uma tarefa. Há indicadores no Better Sidebar. Total de tokens, última entrada e janela do modelo ficam separados. (#332 · @Glacierelk)
+- Nas subtarefas, ative o adaptador compatível com DSH (baixado do npm em cache privado) e a preferência pelo Codex CLI global. Deixe o caminho vazio para detecção automática.
+- A conexão direta experimental do Skydive no Windows vem desativada. O protocolo não documentado pode mudar. Peça ao Skydive para ler um número. Aprove uma vez e escolha a janela no editor. A OpenAI recebe a tarefa e a janela somente para leitura com a cota da conversa. Sem microfone, controle ou novas tentativas. Se necessário, use o DSH Web local. Pare quando quiser. (#333)
 
 ## [v3.6.9](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.9)
 

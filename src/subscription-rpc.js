@@ -166,6 +166,12 @@ function buildPreferencePatch(payload) {
     }
     patch[CONNECTOR_ACCOUNT_FIELD] = id
   }
+  if (['subagentAutoAdapter', 'subagentPreferGlobal', 'subagentGlobalPath'].some(key => Object.hasOwn(payload ?? {}, key))) {
+    const { subagentAutoAdapter, subagentPreferGlobal, subagentGlobalPath } = payload
+    if (typeof subagentAutoAdapter !== 'boolean' || typeof subagentPreferGlobal !== 'boolean' ||
+        typeof subagentGlobalPath !== 'string' || subagentGlobalPath.length > 4096 || /[\x00-\x1f]/u.test(subagentGlobalPath)) return { error: publicError('invalid-input', 'Invalid runtime preferences') }
+    Object.assign(patch, { subagentAutoAdapter, subagentPreferGlobal, subagentGlobalPath: subagentGlobalPath.trim() })
+  }
   if (Object.hasOwn(payload ?? {}, 'subagentDefaultModel')) {
     if (normalizeSubagentModel(payload.subagentDefaultModel) !== payload.subagentDefaultModel) {
       return { error: publicError('internal', 'Invalid subtask model') }
@@ -192,7 +198,8 @@ function buildPreferencePatch(payload) {
 }
 
 export function createSubscriptionRpcHandler({
-  tasks, inspectSubagent, checkSkydive,
+  nativeMonitor,
+  tasks, inspectSubagent, checkSkydive, directSkydive,
   recoveryImages, liveSession,
   previousAccount,
   sleepMonitor,
@@ -501,8 +508,17 @@ export function createSubscriptionRpcHandler({
 
     'activity/web': () => ok(safeTimeline().filter(e => /^(fetch|search)/.test(e.event))),
     'subagent/check': () => ok(inspectSubagent?.() ?? null),
+    'skydive/pending': p => ok(directSkydive?.status(p ?? {}) ?? null),
+    'skydive/finish': p => ok(directSkydive?.finish(p ?? {}) ?? false),
+    'skydive/offer': (p, signal) => rpcAction(signal, async () => ok(await directSkydive.offer(p, signal)),
+      () => publicError('not-found', 'Skydive unavailable')),
     'skydive/check': (_payload, signal) => rpcAction(signal, async () => ok(await checkSkydive?.(signal) ?? 'unknown'),
       () => ok('unknown')),
+    'activity/native': p => ok(typeof p?.sessionId === 'string' && liveSession?.(p.sessionId)?.id === p.sessionId ? nativeMonitor?.read(p.sessionId) ?? [] : []),
+    'activity/native-badges': p => ok(nativeMonitor?.badges(p?.ids) ?? []),
+    'activity/native-result': p => ok(typeof p?.sessionId === 'string' && liveSession?.(p.sessionId)?.id === p.sessionId ? nativeMonitor?.result(p.sessionId, p.id) ?? '' : ''),
+    'activity/native-stop': p => ok(typeof p?.sessionId === 'string' && liveSession?.(p.sessionId)?.id === p.sessionId
+      && nativeMonitor?.cancel(p.sessionId, p.id) === true),
     'activity/status': payload => {
       const id = payload?.sessionId
       const task = tasks?.read(id)

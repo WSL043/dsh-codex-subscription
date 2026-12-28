@@ -25,15 +25,19 @@
 > [!NOTE]
 > **维护频率说明**：作者日常主力已转向其他模型，近期较少使用 GPT / Codex，本项目将降低日常维护与新功能迭代频率（仍会按需跟进关键兼容性与故障修复）。欢迎提交 PR。
 
-## 本版更新 · v3.6.9
+## 本版更新 · v3.7.0
+
+- 在会话活动里查看运行数量、阶段、耗时、用量和结果，按任务确认取消。支持 Better Sidebar 徽标。累计 Token、最近输入和窗口上限分别显示。 (#332 · @Glacierelk)
+- 在「联网与工具 → 独立子任务」可选自动匹配 DSH 适配器（按需从 npm 下载到独立缓存），或优先使用全局 Codex CLI。路径留空自动查找，保存后生效。
+- Windows Skydive 新增默认关闭的「窗口直连」实验模式。使用非公开协议，服务更新可能影响兼容性。 在对话里说“用 Skydive 读出窗口里的数字”。单次批准后，点输入栏的「选取窗口」。只读，所选窗口画面和任务发给 OpenAI，使用会话账号额度。无麦克风、键鼠操作或自动重试。若宿主无法选窗，请使用本机 DSH Web。可随时停止。 (#333)
+
+[更新日志](CHANGELOG.md#v370-zh) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.7.0)
+
+### OpenAI Sound
 
 - `codex_sound` 完成后，可在对话卡片中播放或下载 WAV，展开文件名可查看路径。兼容原工作区内仍有文件的 v3.6.8 工具记录。 (#331)
-- 空闲时隐藏输入栏的会话活动按钮。点击额度，在详情中查看活动历史。
-
 - 在「联网与工具 → ChatGPT 连接器」选择「询问后写入」，然后说“用 Sound 生成 10 秒轻柔雨声”。支持原创纯音乐、环境音和音效，时长 0.1–180 秒。`codex_sound` 返回本地工作区的 WAV 路径。 (#331)
 - Sound 使用当前会话的推理账号，独立于普通连接器账号。需要该账号提供 Sound、主机支持二进制写入且工作区可写。可能消耗额度，不会自动重发或切换付费服务。
-
-[更新日志](CHANGELOG.md#v369-zh) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.6.9)
 
 ## 核心功能
 
@@ -70,7 +74,7 @@ CLI 和 Web 的 Node.js 要求见 [DSH 官方运行说明](https://github.com/de
 2. 在 **包名或地址** 输入框中粘贴下面的包名（已带版本号）：
 
    ```text
-   dsh-codex-subscription@3.6.9
+   dsh-codex-subscription@3.7.0
    ```
 
 3. 点击 **安装**，等待安装完成；按页面提示操作，需要重启时先保存工作。
@@ -87,7 +91,7 @@ CLI 和 Web 的 Node.js 要求见 [DSH 官方运行说明](https://github.com/de
 <summary>终端安装（已能运行 dsh 命令）</summary>
 
 ```sh
-dsh plugin --profile web add dsh-codex-subscription@3.6.9
+dsh plugin --profile web add dsh-codex-subscription@3.7.0
 ```
 
 安装完成后按提示重启 DSH，再到 **设置 → Codex 订阅** 登录。插件页面和终端均由 DSH 管理安装。
@@ -100,7 +104,7 @@ dsh plugin --profile web add dsh-codex-subscription@3.6.9
 先在 Web 中完成登录并选择一次 Codex 模型，再把同一个插件安装到 Headless profile：
 
 ```sh
-dsh plugin --profile headless add dsh-codex-subscription@3.6.9
+dsh plugin --profile headless add dsh-codex-subscription@3.7.0
 dsh --profile headless "只回复：ok"
 ```
 
@@ -348,7 +352,7 @@ dsh --profile headless "只回复：ok"
 <summary>终端方式</summary>
 
 ```sh
-dsh plugin --profile web update dsh-codex-subscription@3.6.9
+dsh plugin --profile web update dsh-codex-subscription@3.7.0
 ```
 
 仅在需要卸载时运行：

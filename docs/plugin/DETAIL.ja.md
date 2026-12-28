@@ -17,6 +17,12 @@
 
 [利用ガイド](https://github.com/WSL043/dsh-codex-subscription/blob/main/README.ja.md) · [問題を報告](https://github.com/WSL043/dsh-codex-subscription/issues)
 
+### 独立サブタスクとウィンドウ直結
+
+- 会話のアクティビティから実行数、段階、時間、使用量、結果を確認し、個別に停止できます。Better Sidebar にも対応。累計トークン、直近の入力、モデル上限を区別します。 (#332 · @Glacierelk)
+- 独立サブタスクの設定で DSH アダプターの自動選択（必要時に npm から専用キャッシュへ取得）とグローバル Codex CLI の優先使用を選べます。パスは空欄で自動検出します。
+- Windows Skydive のウィンドウ直結は初期状態でオフです。非公開プロトコルの変更で使えなくなる場合があります。 「Skydive でウィンドウの数字を読んで」と依頼し、今回のみ許可して入力欄でウィンドウを選択します。読み取り専用。画面と依頼を OpenAI に送り、会話の利用枠を消費します。マイク・操作・再試行なし。選択できない場合はローカルの DSH Web へ。いつでも停止できます。 (#333)
+
 ### OpenAI Sound
 
 - `codex_sound` の会話カードから WAV を再生・ダウンロードできます。ファイル名を展開するとパスが表示されます。元のワークスペースにファイルが残っていれば v3.6.8 のツール記録にも対応します。 (#331)
@@ -25,4 +31,4 @@
 - 「Web とツール → ChatGPT コネクタ」で「確認後に書き込み」を選び、「Sound で静かな雨音を10秒生成して」と依頼します。`codex_sound` はオリジナルの器楽曲、環境音、効果音（0.1～180秒）を作成し、ローカルの WAV パスを返します。 (#331)
 - 通常のコネクタとは別に、会話の推論アカウントを使います。Sound の利用権、バイナリ書き込み対応のホスト、書き込み可能な作業フォルダが必要です。利用枠を消費し、自動再送や他の有料サービスへの切り替えは行いません。
 
-[変更履歴 · v3.6.9](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v369-ja)
+[変更履歴 · v3.7.0](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v370-ja)

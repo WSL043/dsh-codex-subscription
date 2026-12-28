@@ -38,6 +38,11 @@ try {
     await page.wait(70)
     return result
   }
+  await run(()=>document.querySelector('.codexSkydiveGuide [role=switch]').click())
+  assert.match(await run(()=>document.querySelector('.codexSkydiveSteps').innerText),/OpenAI/)
+  assert.equal(await run(()=>!!document.querySelector('.codexSkydiveCheck')),false)
+  await run(()=>document.querySelector('.codexSkydiveGuide [role=switch]').click())
+  assert.equal(await run(()=>document.querySelector('.codexSkydiveGuide input').checked),true)
   assert.deepEqual(page.problems,[])
   await page.until('!!document.querySelector(".codexSubscriptionPickerSetting")',3000,'model visibility control')
   // #307 regression guard: column-flex composer card with .codexDraftMedia must NEVER vertically clip #composer-scroll/#composer-input.

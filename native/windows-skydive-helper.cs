@@ -37,16 +37,29 @@ static class DesktopBridge {
     static readonly string[] stops = { "Stop", "Stop Skydive", "停止", "停止 Skydive", "停止する", "Stopp", "Detener", "Arrêter", "Parar", "Остановить" };
     static readonly string[] sends = { "Send", "Submit", "发送", "送信", "Senden", "Enviar", "Envoyer", "Отправить" };
     static void Reply(object value) { Console.WriteLine(json.Serialize(value)); }
+    [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint access, bool inherit, int id);
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
+    [DllImport("kernel32.dll", CharSet=CharSet.Unicode)]
+    static extern bool QueryFullProcessImageName(IntPtr handle, uint flags, StringBuilder path, ref uint length);
+
     static bool Official(Process p) {
+        IntPtr handle=IntPtr.Zero;
         try {
-            uint n=512;
+            using(var self=Process.GetCurrentProcess()) if(p.SessionId!=self.SessionId) return false;
+            // PROCESS_QUERY_LIMITED_INFORMATION suffices for both identity checks.
+            handle=OpenProcess(0x1000,false,p.Id);
+            if(handle==IntPtr.Zero) return false;
+            uint n=512,size=32768;
             var name=new StringBuilder((int)n);
-            return p.SessionId==Process.GetCurrentProcess().SessionId &&
-                GetPackageFamilyName(p.Handle,ref n,name)==0 &&
+            var path=new StringBuilder((int)size);
+            return GetPackageFamilyName(handle,ref n,name)==0 &&
                 name.ToString()=="OpenAI.Codex_2p2nqsd0c76g0" &&
-                p.MainModule.FileName.EndsWith(@"\app\resources\skydive\Skydive.exe",StringComparison.OrdinalIgnoreCase);
+                QueryFullProcessImageName(handle,0,path,ref size) &&
+                path.ToString().EndsWith(@"\app\resources\skydive\Skydive.exe",StringComparison.OrdinalIgnoreCase);
         } catch {
             return false;
+        } finally {
+            if(handle!=IntPtr.Zero) CloseHandle(handle);
         }
     }
     static List<AutomationElement> Controls(ControlType type) {

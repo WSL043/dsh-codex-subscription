@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Button } from './client-primitives.jsx'
-import { Radios } from './client-preferences-shared.jsx'
+import { Radios, SwitchRow } from './client-preferences-shared.jsx'
 import { SettingsLabel } from './client-hint.jsx'
 import { CHANNEL, unwrap } from './rpc-contract.js'
 
@@ -27,6 +27,9 @@ export function WindowsSkydiveGuide({ snapshot, preference, rpc, t, active }) {
     }
   }
   return <div className="codexSkydiveGuide">
+    <SwitchRow loaded t={t} title={t('skydiveMode_direct')} checked={mode === 'direct'} disabled={snapshot.saving || !snapshot.writable}
+      onChange={enabled => void preference.set({skydiveWindowsMode:enabled ? 'direct' : 'status'})} />
+    {mode === 'direct' ? <div className="codexSkydiveSteps">{t('skydiveHow_direct')}</div> : <>
     <div className="codexSubscriptionPreference">
       <SettingsLabel>{t('skydivePermission')}</SettingsLabel>
       <Radios snapshot={snapshot} preference={preference} field="skydiveWindowsMode" values={['status','text','frame']}
@@ -34,6 +37,7 @@ export function WindowsSkydiveGuide({ snapshot, preference, rpc, t, active }) {
         text={value => t('skydiveMode_' + value)} />
     </div>
     <div id={id} className="codexSkydiveSteps">
+      <div>{t('nativeBridge')}</div>
       <div>{t('skydiveOpen')}</div>
       <div>{t('skydiveHow_' + mode)}</div>
       {mode !== 'status' && <div>{t('skydiveApprove')}</div>}
@@ -44,5 +48,6 @@ export function WindowsSkydiveGuide({ snapshot, preference, rpc, t, active }) {
       </Button>
       <span role="status">{t(!result ? 'skydiveLocal' : result === 'checking' ? 'runtimeLoading' : 'skydiveResult_' + result)}</span>
     </div>
+    </>}
   </div>
 }

@@ -56,7 +56,7 @@ import {
   supportsCodexFastMode,
 } from './settings-contract.js'
 import { normalizeSubagentEffort, normalizeSubagentModel } from './subagent-defaults.js'
-import { inspectSubagentRuntime } from './subagent-runtime.js'
+import { inspectSubagentRuntime, runtimePreferences, globalCli } from './subagent-runtime.js'
 
 export function createPluginPreferencesService({
   ctx,
@@ -112,7 +112,8 @@ export function createPluginPreferencesService({
         subagentDefaultEffort: normalizeSubagentEffort(settings.get().subagentDefaultEffort),
         subagentModels: subagentDefaults.list(),
         subagentBackendAvailable: subagentBackend !== undefined,
-        subagentRuntimeInstalled: inspectSubagentRuntime(undefined, subagentCli).installed,
+        ...runtimePreferences(settings.get()),
+        subagentRuntimeInstalled: inspectSubagentRuntime(undefined, subagentCli, process.platform, settings.get()).installed,
         ...readCapabilitySettings(settings.get()),
         [QUICK_QUOTA_MODE_FIELD]: normalizeQuickQuotaMode(
           settings.get()[QUICK_QUOTA_MODE_FIELD],
@@ -166,6 +167,9 @@ export function createPluginPreferencesService({
       }
     },
     update: async patch => {
+      if (Object.hasOwn(patch, 'subagentPreferGlobal') && patch.subagentPreferGlobal && patch.subagentGlobalPath && !globalCli(process.platform, patch.subagentGlobalPath)) {
+        throw new Error('Select an installed global Codex CLI')
+      }
       if (patch.skydive === 'off' && process.platform === 'win32') patch.skydiveWindowsMode = 'status'
       if (patch.skydive === 'on' && !['darwin','win32'].includes(process.platform)) throw new Error('Skydive requires a Mac or Windows host')
       const subagentBackend = getSubagentBackend()

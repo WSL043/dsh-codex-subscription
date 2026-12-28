@@ -78,11 +78,13 @@ import {
 } from './settings-contract.js'
 import { createSketchAgentBridge } from './sketch-agent-bridge.js'
 import { createSketchAgentTool } from './sketch-agent-tool.js'
+import { createDirectSkydive, skydiveAnswer } from './skydive-direct.js'
 import { watchSkydive } from './skydive-tool.js'
 import { createSkydiveProbe } from './windows-skydive.js'
 import { createSubagentBackendSwitcher, createSubscriptionSubagent, loadSubagentRuntime, presetEntries, subagentConfigListener } from './subagent-backend.js'
 import { createSubagentCli } from './subagent-cli.js'
-import { createSubagentDefaults, normalizeSubagentModel } from './subagent-defaults.js'
+import { createSubagentDefaults, normalizeSubagentModel, readModelSelection } from './subagent-defaults.js'
+import { createNativeMonitor, installNativeActivityBridge } from './subagent-activity.js'
 import { hostDshVersion, inspectSubagentRuntime } from './subagent-runtime.js'
 import { createCompactionBridge } from './subscription-compaction.js'
 import { createSubscriptionConnection } from './subscription-connection.js'
@@ -136,6 +138,9 @@ const settingsFields = {
   [ACCOUNT_FAILOVER_FIELD]: z.boolean().default(DEFAULT_ACCOUNT_FAILOVER),
   [CUSTOM_INSTRUCTIONS_FIELD]: z.string().max(CUSTOM_INSTRUCTIONS_LIMIT).default(''),
   subagentDefaultModel: z.transform(z.string().max(80), normalizeSubagentModel).default(''),
+  subagentAutoAdapter: z.boolean(),
+  subagentPreferGlobal: z.boolean(),
+  subagentGlobalPath: z.string().max(4096),
   [CONNECTOR_ACCOUNT_FIELD]: z.string().max(MAX_CONNECTOR_ACCOUNT_LENGTH).default(DEFAULT_CONNECTOR_ACCOUNT),
   sessionConnectors: z.boolean().default(false),
   childConnectors: z.boolean().default(false),
@@ -229,8 +234,9 @@ export function apply(ctx, config = {}) {
   let resolveAuth = async () => undefined
   let subagentBackend
   const subagentCli = createSubagentCli({ profile: () => ctx.get?.('profileContext') })
+  const inspectRuntime = () => inspectSubagentRuntime(undefined, subagentCli, process.platform, settings.get())
   const runtimeManagement = createRuntimeManagement({
-    inspect: () => inspectSubagentRuntime(undefined, subagentCli),
+    inspect: inspectRuntime,
     cli: subagentCli,
     active: () => subagentBackend?.activeCount() ?? 0,
     selectDsh: async () => { if (subagentBackend) await subagentBackend.select('dsh'); else await settings.update({ subagentBackend: 'dsh' }) },
@@ -247,7 +253,7 @@ export function apply(ctx, config = {}) {
   })
   const subagentCatalog = createOfficialModelCatalog({
     subagent: true,
-    nativeVersion: () => inspectSubagentRuntime(undefined, subagentCli).version,
+    nativeVersion: () => inspectRuntime().version,
     getAuth: options => resolveAuth(options),
     readCredential: options => store.read(PROVIDER, options),
     baseModels: () => baseProvider.getModels(),
@@ -257,11 +263,12 @@ export function apply(ctx, config = {}) {
   const subagentDefaults = createSubagentDefaults({
     readSettings: settings.get,
     catalog: subagentCatalog,
-    modelSelection: () => ctx.get?.('subagentModelSelection')?.current(),
+    modelSelection: () => readModelSelection(ctx.get?.('subagentModelSelection')),
     projections: () => ctx.get?.('sessionProjections'),
   })
   const resolveAgent = () => ctx.get?.('agents')?.currentInitiator?.()
   const tasks = createTaskMonitor()
+  const nativeMonitor = createNativeMonitor()
   const persistent = createPersistentPreset({ catalog: modelCatalog, resolveAgent })
   const ultra = createUltraExecutionPreset({
     tasks,
@@ -287,7 +294,15 @@ export function apply(ctx, config = {}) {
   })
   let remoteControl
   onProxyChanged = () => { connection.dispose({ drain: true }); network.drainModelProxyPool(); void remoteControl?.resetAccount?.().catch(() => {}) }
-  ctx.on('subagent/start', event => tasks.child(event, true))
+  ctx.on('subagent/start', event => {
+    tasks.child(event, true)
+    if (event.local || !nativeMonitor.ownsRunning(event.parentSessionId, event.id)) return
+    try {
+      const events = ctx.get('sessions')?.get(event.parentSessionId)?.snapshotEvents()
+      const entry = events?.findLast(e => e.type === 'subagent/catalog' && e.data?.childId === event.id)
+      nativeMonitor.name(event.parentSessionId, event.id, entry?.data?.name)
+    } catch { /* A missing display name must not affect delegation. */ }
+  })
   ctx.on('subagent/end', event => tasks.child(event, false))
   const requestAccountBySession = new Map()
   // The settings surface edits DSH's own default model instead of keeping a
@@ -553,6 +568,7 @@ export function apply(ctx, config = {}) {
 
   ctx.inject(['subagents', 'subprocess', 'sandboxPolicy'], scoped => {
     const instance = createSubscriptionSubagent({
+      nativeMonitor,
       ctx: scoped,
       nativeHome: dshHomePath('state', 'codex-subscription', 'native-subagent'),
       resolveAuth,
@@ -565,7 +581,7 @@ export function apply(ctx, config = {}) {
       withAccount: network.withAccount,
       refresh: provider.auth.oauth.refresh,
       resolveProxy: opts => network.resolveProxyForAccount(opts),
-      loadRuntime: () => loadSubagentRuntime({ cli: subagentCli }),
+      loadRuntime: () => loadSubagentRuntime({ cli: subagentCli, settings: settings.get() }),
       maintenance: runtimeManagement.blocked,
       defaults: subagentDefaults,
       parentSpeed,
@@ -576,6 +592,8 @@ export function apply(ctx, config = {}) {
       },
     })
     scoped.subagents.registerProvider(instance.provider)
+    scoped.effect(() => installNativeActivityBridge(scoped.subagents, nativeMonitor, message => scoped.logger.warn(message)),
+      'codex-subscription: external activity')
     const switcher = createSubagentBackendSwitcher({
       entries: () => [...scoped.loader.entries(), ...presetEntries(scoped)],
       prepare: instance.prepare,
@@ -626,7 +644,17 @@ export function apply(ctx, config = {}) {
     originalImages,
     fetch: (input, init) => network.fetch('image', input, init),
   }))), 'codex-subscription: image tool availability')
-  ctx.effect(() => watchSkydive(ctx, settings), 'codex-subscription: Skydive')
+  const directSkydive = process.platform === 'win32' ? createDirectSkydive({
+    enabled: () => settings.get().skydive === 'on' && settings.get().skydiveWindowsMode === 'direct',
+    identity: session => liveSession(session.id) === session ? inference.identity(session).id : undefined,
+    exchange: async (account, sdp, signal) => {
+      const binding = accountBinding(account)
+      const credential = await readSubscriptionCredentials(binding.resolveAuth, options => binding.store.read(PROVIDER, options), signal)
+      return skydiveAnswer(sdp, credential, (url, init) => network.withAccount(account,
+        () => network.fetch('connectors', url, init, { accountId: account })), signal)
+    },
+  }) : undefined
+  ctx.effect(() => watchSkydive(ctx, settings, { direct: directSkydive }), 'codex-subscription: Skydive')
 
   const connectorSelection = (value = settings.get()) => ({
     account: value[CONNECTOR_ACCOUNT_FIELD] ?? DEFAULT_CONNECTOR_ACCOUNT,
@@ -977,15 +1005,17 @@ export function apply(ctx, config = {}) {
   })
 
   const subscriptionHandler = createSubscriptionRpcHandler({
+    nativeMonitor,
     previousAccount: () => previousAccount,
     quotaProbe,
     accountEpoch: () => accountTransitionEpoch,
     recoveryImages, liveSession,
     sleepMonitor: persistent.monitor,
     tasks,
+    directSkydive,
     checkSkydive: process.platform === 'win32' ? createSkydiveProbe(settings) : undefined,
     inspectSubagent: () => {
-      const runtime = inspectSubagentRuntime(undefined, subagentCli)
+      const runtime = inspectRuntime()
       return {
         adapter: !!runtime.adapterInstalled, present: !!runtime.present,
         installed: !!runtime.installed, version: /^\d+\.\d+\.\d+[\w.-]{0,60}$/.test(runtime.version) ? runtime.version : undefined,

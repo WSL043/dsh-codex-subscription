@@ -21,6 +21,14 @@ export const STYLE = `
 .codexTaskPanel>.codexInlineStats{display:flex}
 .codexTaskPanel>.codexInlineStats+.codexInlineStats{border-top:0}
 .codexTaskPanel>.codexInlineStats time{font-size:12px;color:var(--dsw-alias-label-tertiary)}
+.codexDirectShare{display:flex;align-items:center;gap:4px;font-size:12px;flex-wrap:wrap}
+.codexDirectShare button{border:1px solid currentColor;padding:3px 6px;border-radius:7px;cursor:pointer;color:inherit;background:transparent}
+.codexDirectShare span{font-weight:600}
+.codexDirectShare span::before{content:'●';color:#e15252;margin-right:4px}
+.codexNativeCount{background:color-mix(in srgb,currentColor 12%,transparent);color:var(--dsw-alias-label-primary);border-radius:9px;padding:0 5px;font:600 11px/16px system-ui}
+.codexNativeTask>div:first-child{display:flex;justify-content:space-between;gap:8px}
+.codexNativeTask small,.codexNativeTask details,.codexNativeTask time{display:block;color:var(--dsw-alias-label-secondary);font-size:12px}
+.codexTaskPreview{white-space:pre-wrap;max-height:180px;overflow:auto;padding:6px}
 .codexTaskPanel summary{cursor:pointer}
 @media(max-width:560px){.codexActivityButton span{display:none}}
 .codexBudgetPreview{display:grid;gap:2px;font-size:12px;line-height:18px;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-secondary)}

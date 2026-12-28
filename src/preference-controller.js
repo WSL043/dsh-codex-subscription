@@ -57,6 +57,15 @@ import { readCapabilitySettings, CUSTOM_CONTEXT_OVERRIDES_FIELD } from './capabi
 
 
 
+function runtimeFields(value) {
+  return {
+    subagentAutoAdapter: value?.subagentAutoAdapter === true,
+    subagentPreferGlobal: value?.subagentPreferGlobal === true,
+    subagentGlobalPath: typeof value?.subagentGlobalPath === 'string' ? value.subagentGlobalPath : '',
+    subagentRuntimeInherited: value?.subagentRuntimeInherited === true,
+  }
+}
+
 export function createPreferenceController(rpc) {
   let updating = false
   let error = false
@@ -102,7 +111,7 @@ export function createPreferenceController(rpc) {
       remoteControl: value?.remoteControl === 'on' ? 'on' : 'off',
       skydiveAvailable: value?.skydiveAvailable === true,
       skydiveWindows: value?.skydiveWindows === true,
-      skydiveWindowsMode: ['text','frame'].includes(value?.skydiveWindowsMode) ? value.skydiveWindowsMode : 'status',
+      skydiveWindowsMode: ['text','frame','direct'].includes(value?.skydiveWindowsMode) ? value.skydiveWindowsMode : 'status',
       skydive: value?.skydive === 'on' ? 'on' : 'off',
       composerPredictions: value?.composerPredictions === 'on' ? 'on' : 'off',
       composerModelPicker: normalizeComposerModelPicker(value?.composerModelPicker),
@@ -113,6 +122,7 @@ export function createPreferenceController(rpc) {
       defaultReasoningEffort: normalizeDefaultReasoningEffort(value?.[DEFAULT_REASONING_EFFORT_FIELD]),
       subagentBackend: value?.subagentBackend === 'codex' ? 'codex' : 'dsh',
       subagentDefaultModel: normalizeSubagentModel(value?.subagentDefaultModel),
+      ...runtimeFields(value),
       subagentDefaultEffort: normalizeSubagentEffort(value?.subagentDefaultEffort),
       subagentModels,
       subagentBackendAvailable,
@@ -212,7 +222,7 @@ export function createPreferenceController(rpc) {
         remoteControl: value?.remoteControl === 'on' ? 'on' : 'off',
         skydiveAvailable: value?.skydiveAvailable === true,
         skydiveWindows: value?.skydiveWindows === true,
-        skydiveWindowsMode: ['text','frame'].includes(value?.skydiveWindowsMode) ? value.skydiveWindowsMode : 'status',
+        skydiveWindowsMode: ['text','frame','direct'].includes(value?.skydiveWindowsMode) ? value.skydiveWindowsMode : 'status',
         skydive: value?.skydive === 'on' ? 'on' : 'off',
         composerPredictions: value?.composerPredictions === 'on' ? 'on' : 'off',
         composerModelPicker: normalizeComposerModelPicker(value?.composerModelPicker),
@@ -223,6 +233,7 @@ export function createPreferenceController(rpc) {
         [DEFAULT_REASONING_EFFORT_FIELD]: normalizeDefaultReasoningEffort(value?.[DEFAULT_REASONING_EFFORT_FIELD]),
         subagentBackend: value?.subagentBackend === 'codex' ? 'codex' : 'dsh',
         subagentDefaultModel: normalizeSubagentModel(value?.subagentDefaultModel),
+        ...runtimeFields(value),
         subagentDefaultEffort: normalizeSubagentEffort(value?.subagentDefaultEffort),
         ...readCapabilitySettings(value),
         [QUICK_QUOTA_MODE_FIELD]: normalizeQuickQuotaMode(

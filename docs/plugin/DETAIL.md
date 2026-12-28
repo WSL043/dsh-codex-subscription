@@ -17,6 +17,12 @@ Sign in to ChatGPT under **Start** below, then choose a Codex model in the conve
 
 [User guide](https://github.com/WSL043/dsh-codex-subscription/blob/main/README.en.md) · [Report an issue](https://github.com/WSL043/dsh-codex-subscription/issues)
 
+### Independent subtasks and direct window sharing
+
+- Open session activity for running count, phases, time, usage, result previews and per-task cancellation. Supports Better Sidebar badges. Total tokens, last input and model window are separate. (#332 · @Glacierelk)
+- Web & tools → Independent subtasks offers optional adapter matching (downloaded from npm to a private cache as needed) and global Codex CLI preference. Leave the path blank for automatic detection and save.
+- Windows Skydive adds opt-in direct window sharing. This experiment uses an undocumented protocol that may change. Ask “Use Skydive to read the number in a window.” Approve once, then choose a window in the composer. Read-only. OpenAI receives the task and selected window using conversation quota. No microphone, input control or retries. Use local DSH Web if the picker is unavailable. Stop anytime. (#333)
+
 ### OpenAI Sound
 
 - Play or download WAV files from the `codex_sound` chat card. Expand the filename to see the path. Supports v3.6.8 tool records when the file remains in the original workspace. (#331)
@@ -25,4 +31,4 @@ Sign in to ChatGPT under **Start** below, then choose a Codex model in the conve
 - In Web & tools → ChatGPT connectors, choose Write after asking. Try “Use Sound to generate 10 seconds of gentle rain.” For original instrumentals, ambience and effects (0.1–180 seconds), `codex_sound` returns a local workspace WAV path. (#331)
 - Sound uses the conversation’s inference account independently of the regular connector account. Requires Sound access, host binary writes and a writable workspace. Uses quota, with no automatic resubmission or paid fallback.
 
-[Changelog · v3.6.9](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v369-en)
+[Changelog · v3.7.0](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v370-en)

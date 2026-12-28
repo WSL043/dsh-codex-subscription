@@ -218,6 +218,45 @@ function SubagentAccount({ rpc, t }) {
     {choice.failed && <Hint>{t('preferenceFailed')}</Hint>}</>
 }
 
+function RuntimePreferences({ preference, snapshot, t }) {
+  const id = useId()
+  const [draft, edit] = useState({})
+  const [notice, notify] = useState('')
+  const values = {
+    subagentAutoAdapter: snapshot.subagentAutoAdapter,
+    subagentPreferGlobal: snapshot.subagentPreferGlobal,
+    subagentGlobalPath: snapshot.subagentGlobalPath,
+    ...draft,
+  }
+  const change = patch => { edit(current => ({ ...current, ...patch })); notify('') }
+  const disabled = !ready(snapshot) || snapshot.saving
+  const dirty = snapshot.subagentRuntimeInherited || Object.keys(draft).some(key => draft[key] !== snapshot[key])
+  const save = async () => {
+    notify('')
+    if (await preference.set(values)) {
+      edit({})
+      notify('runtimePrefsSaved')
+    } else notify('runtimePrefsFailed')
+  }
+  return <div className="codexCustomInstructions">
+    <SwitchRow t={t} loaded title={t('runtimeAutoAdapter')} hint={t('runtimeAutoHint')}
+      checked={values.subagentAutoAdapter} disabled={disabled} onChange={subagentAutoAdapter => change({ subagentAutoAdapter })} />
+    <SwitchRow t={t} loaded title={t('runtimeGlobalCli')} checked={values.subagentPreferGlobal}
+      disabled={disabled} onChange={subagentPreferGlobal => change({ subagentPreferGlobal })} />
+    {values.subagentPreferGlobal && <>
+      <SettingsLabel as="label" htmlFor={id}>{t('runtimeCliPath')}</SettingsLabel>
+      <input id={id} type="text" autoComplete="off" spellCheck={false} maxLength={4096} disabled={disabled}
+        style={{ width: '100%', boxSizing: 'border-box', padding: '7px 9px', color: 'inherit', background: 'transparent', border: '1px solid #8886', borderRadius: 7 }}
+        placeholder={t('composerMenuAuto')} value={values.subagentGlobalPath ?? ''}
+        onChange={event => change({ subagentGlobalPath: event.target.value })} />
+      <Hint>{t('runtimeCliHint')}</Hint>
+    </>}
+    <Button variant="outline" size="sm" disabled={disabled || !dirty}
+      onClick={save}>{t('runtimePrefsSave')}</Button>
+    {notice && <small role="status">{t(notice)}</small>}
+  </div>
+}
+
 function SubagentDefaultPreferences({ preference, snapshot, t }) {
   const models = snapshot.subagentModels ?? []
   const model = snapshot.subagentDefaultModel ?? ''
@@ -256,7 +295,7 @@ export function ToolsPage({ preference, rpc, t, active = true, accountSnapshot, 
       <p className="codexSubscriptionPreferenceHint">{t('otherModelsHint')} {snapshot.skydiveAvailable ? ' · Skydive ' + t(others && snapshot.skydive === 'on' ? 'otherModels_on' : 'otherModels_off') : null}</p>
     </section>
     {snapshot.skydiveAvailable === true ? <section className="codexSubscriptionCard codexSubscriptionPreferencesCard" aria-label={t('skydiveTitle')}>
-      <SwitchRow loaded={snapshot.status === 'ready'} t={t} title={t('skydiveTitle')} beta description={snapshot.skydiveWindows ? undefined : t('skydiveHint')} stateText={t(snapshot.skydiveWindows ? 'skydiveWindows' : 'skydiveNotice')}
+      <SwitchRow loaded={snapshot.status === 'ready'} t={t} title={t('skydiveTitle')} beta description={snapshot.skydiveWindows ? undefined : t('skydiveHint')} stateText={t(snapshot.skydiveWindows ? snapshot.skydiveWindowsMode === 'direct' ? 'skydiveMode_direct' : 'skydiveWindows' : 'skydiveNotice')}
         checked={snapshot.skydive === 'on'} disabled={!writable || snapshot.saving}
         onChange={next => { void preference.set({ skydive: next ? 'on' : 'off',
           ...(snapshot.skydiveWindows && !next ? {skydiveWindowsMode:'status'} : {}) }) }} />
@@ -277,8 +316,9 @@ export function ToolsPage({ preference, rpc, t, active = true, accountSnapshot, 
       <div className="codexSubscriptionPreference">
         <div className="codexSubscriptionPreferenceCopy"><SettingsLabel description={t('subagentBackendHint')}>{t('subagentBackendTitle')} <small>Beta</small></SettingsLabel>{!snapshot.subagentBackendAvailable ? <Hint>{t('subagentBackendUnavailable')}</Hint> : null}</div>
         <Radios snapshot={snapshot} preference={preference} field="subagentBackend" values={['dsh', 'codex']} name="codex-subagent-backend" label={t('subagentBackendTitle')} text={value => t(`subagentBackend_${value}`)}
-          disabled={!snapshot.subagentBackendAvailable} disabledValues={codexReady || subagentsOn ? [] : ['codex']} />
+          disabled={!snapshot.subagentBackendAvailable} disabledValues={codexReady || subagentsOn || snapshot.subagentAutoAdapter ? [] : ['codex']} />
       </div>
+      {snapshot.subagentBackendAvailable && <RuntimePreferences preference={preference} snapshot={snapshot} t={t} />}
       {snapshot.subagentBackendAvailable && <div className="codexInlineStats">
         <span>CLI · {codexReady ? t('subagentRuntimeInstalled') : t('runtimeUpdateRequired')}</span>
         <span>{t('browserLogin')} · {accountSnapshot?.account?.authenticated ? '✓' : '—'}</span>

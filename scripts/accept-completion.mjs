@@ -51,6 +51,16 @@ const bundle = await rolldown({
       }
       const root=createRoot(document.getElementById('root'))
       root.render(<Test/>)
+      window.checkNative=()=>{
+        const row={label:'Codex A',start:now,last:now,calls:1,phase:'nativeThinking',events:[],inputTokens:60,outputTokens:10,cachedInputTokens:0,tokens:70}
+        const state={time:now+1000,rows:[{...row,id:'a'},{...row,id:'b',label:'Codex B',end:now+500,status:'task_done'}]}
+        const feed={subscribe:()=>()=>{},read:()=>state,refresh:()=>{}}
+        const local={call:async(_,method,payload)=>{
+          if(method==='activity/native-stop')window.stopRequest=payload
+          return {ok:true,value:method==='activity/native-result'?'Test preview':method==='activity/native-stop'?true:null}
+        }}
+        root.render(<TaskActivity available nativeEnabled nativeActivity={feed} sessionId="native" directory={directory} rpc={local} t={t}/>)
+      }
       window.checkSound=()=>{
         const wav=new Uint8Array(48044)
         const view=new DataView(wav.buffer)
@@ -131,6 +141,20 @@ try {
   assert.equal(await page.eval('document.querySelectorAll(".codexActivityButton").length'),0)
   await interact(()=>window.historyRef.current())
   await page.until('!!document.querySelector(".codexTaskPanel")',3000,'idle history')
+  await interact(()=>window.checkNative())
+  await page.until('document.querySelector(".codexNativeCount")?.textContent==="1"',3000,'running count')
+  assert.equal(await page.eval('document.querySelectorAll(".codexActivityButton").length'),1)
+  await interact(()=>document.querySelector('.codexActivityButton').click())
+  await page.until('document.querySelectorAll(".codexNativeTask").length===2',3000,'parallel tasks')
+  const detail=await page.eval('document.querySelector(".codexNativeTask").innerText')
+  assert.match(detail,/思考中/)
+  assert.match(detail,/输入 60 · 输出 10 · 缓存输入 0/)
+  await interact(()=>document.querySelectorAll('.codexNativeTask')[1].querySelector('button').click())
+  assert.equal(await page.eval('document.querySelector(".codexTaskPreview").textContent'),'Test preview')
+  await interact(()=>document.querySelector('.codexNativeTask button').click())
+  assert.equal(await page.eval('!!window.stopRequest'),false)
+  await interact(()=>document.querySelector('.codexNativeTask button').click())
+  assert.deepEqual(await page.eval('window.stopRequest'),{sessionId:'native',id:'a'})
   assert.deepEqual(page.problems,[])
   console.log('PASS: web history, runtime checks, task transport and keyboard, 340px reference order to draft')
 } finally {
