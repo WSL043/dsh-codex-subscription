@@ -152,6 +152,7 @@ export function openaiCodexSubscriptionProvider({
   resolveReviewModel = () => REVIEW_MODEL_SESSION,
   resolveAttachments = () => undefined,
   resolveSessionMessages = () => undefined,
+  resolveCacheSession = () => undefined,
   resolveFileText,
   catalog,
   connection,
@@ -390,7 +391,9 @@ export function openaiCodexSubscriptionProvider({
         ? { accountId: boundAccountId }
         : typeof resolveAccountForToken === 'function' && hasApiKey ? { accountId: null } : {}
       const overrides = direct ? undefined : compaction?.networkOptions(undefined)
-      request = await (direct ? undefined : connection?.prepare({ ...options, ...accountOption, signal }, { model: source?.model, allowWebSocket: overrides?.websocket !== false })) ?? { options }
+      // Auxiliary and review requests do not replay the forked history.
+      const cacheSession = direct || source?.purpose !== undefined || options?.cacheRetention === 'none' ? undefined : resolveCacheSession(options?.sessionId)
+      request = await (direct ? undefined : connection?.prepare({ ...options, ...accountOption, signal }, { model: source?.model, allowWebSocket: overrides?.websocket !== false, cacheSession })) ?? { options }
       const next = { ...(direct ? { ...request.options, transport: 'sse' } : compaction?.requestOptions(request.options) ?? request.options), signal }
       attempt.configure({ preference: request.diagnostic?.preference ?? request.options?.transport ?? 'auto', requestedTransport: next.transport ?? 'auto', model: source?.model?.id,
         selectionReason: request.diagnostic?.selectionReason })
@@ -402,6 +405,7 @@ export function openaiCodexSubscriptionProvider({
         ...scopedNetwork,
         ...accountOption,
         modelAttempt: true,
+        cacheSession: request.network?.cacheSession ?? cacheSession,
         onRoute(route) { attempt.route(route); scopedNetwork?.onRoute?.(route) },
         onModelFetchPath(fetchPath) { attempt.configure({ fetchPath }) },
         onModelRequestCompression(requestCompression) { attempt.configure({ requestCompression }) },

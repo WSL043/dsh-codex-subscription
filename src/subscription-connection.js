@@ -74,7 +74,7 @@ export function createSubscriptionConnection({ resolveMode = () => 'sse', resolv
           active: entry.active, cooldownMs: Math.max(0, Math.ceil(entry.circuit.retryAt - time)) }
       }) }
     },
-    async prepare(options = {}, { model, allowWebSocket = true } = {}) {
+    async prepare(options = {}, { model, allowWebSocket = true, cacheSession } = {}) {
       const preference = resolveMode() === 'websocket' ? 'websocket' : 'sse'
       if (preference === 'sse') return sse(options, preference, 'configured-sse')
       if (!allowWebSocket) return sse(options, preference, 'forced-sse')
@@ -85,7 +85,8 @@ export function createSubscriptionConnection({ resolveMode = () => 'sse', resolv
       options.signal?.throwIfAborted()
       if (startedEpoch !== epoch) throw new DOMException('Connection scope was cleared', 'AbortError')
       const group = hash([namespace, tokenScope(options.apiKey), endpoint.href, proxy])
-      const key = 'dsh-' + hash([namespace, options.sessionId, tokenScope(options.apiKey), endpoint.href, proxy])
+      const keyOf = sessionId => 'dsh-' + hash([namespace, sessionId, tokenScope(options.apiKey), endpoint.href, proxy])
+      const key = keyOf(options.sessionId)
       const time = now()
       for (const entry of sessions.values()) if (!entry.active && time - entry.used >= idleMs) evict(entry)
       let entry = sessions.get(key)
@@ -127,7 +128,8 @@ export function createSubscriptionConnection({ resolveMode = () => 'sse', resolv
       let finished = false
       return {
         options: { ...options, sessionId: key, transport, websocketConnectTimeoutMs: 10000, env: {} },
-        network: { websocket: true, websocketProxy: proxy },
+        // A forked conversation's cache is filed under its parent's scoped key, not the raw session ID.
+        network: { websocket: true, websocketProxy: proxy, ...(cacheSession ? { cacheSession: keyOf(cacheSession) } : {}) },
         diagnostic: { preference, scope: key, selectionReason, cooldownMs: Math.max(0, Math.ceil(circuit.retryAt - time)) },
         finish(outcome = {}) {
           if (finished) return
