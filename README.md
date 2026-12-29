@@ -25,13 +25,11 @@
 > [!NOTE]
 > **维护频率说明**：作者日常主力已转向其他模型，近期较少使用 GPT / Codex，本项目将降低日常维护与新功能迭代频率（仍会按需跟进关键兼容性与故障修复）。欢迎提交 PR。
 
-## 本版更新 · v3.7.0
+## 本版更新 · v3.7.1
 
-- 在会话活动里查看运行数量、阶段、耗时、用量和结果，按任务确认取消。支持 Better Sidebar 徽标。累计 Token、最近输入和窗口上限分别显示。 (#332 · @Glacierelk)
-- 在「联网与工具 → 独立子任务」可选自动匹配 DSH 适配器（按需从 npm 下载到独立缓存），或优先使用全局 Codex CLI。路径留空自动查找，保存后生效。
-- Windows Skydive 新增默认关闭的「窗口直连」实验模式。使用非公开协议，服务更新可能影响兼容性。 在对话里说“用 Skydive 读出窗口里的数字”。单次批准后，点输入栏的「选取窗口」。只读，所选窗口画面和任务发给 OpenAI，使用会话账号额度。无麦克风、键鼠操作或自动重试。若宿主无法选窗，请使用本机 DSH Web。可随时停止。 (#333)
+- 从当前对话分叉出的子代理现在在首条请求即可复用父会话的提示词缓存（沿用父会话 `session-id` 与对应的 WebSocket 缓存键，并在回退 SSE 时保持一致），降低长对话派生子代理的首轮延迟；新建子代理和辅助请求仍使用各自独立的 `session-id`，账号选择与连接池隔离不受影响。 (#334 · #335 · @pd90506)
 
-[更新日志](CHANGELOG.md#v370-zh) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.7.0)
+[更新日志](CHANGELOG.md#v371-zh) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.7.1)
 
 ### OpenAI Sound
 
@@ -74,7 +72,7 @@ CLI 和 Web 的 Node.js 要求见 [DSH 官方运行说明](https://github.com/de
 2. 在 **包名或地址** 输入框中粘贴下面的包名（已带版本号）：
 
    ```text
-   dsh-codex-subscription@3.7.0
+   dsh-codex-subscription@3.7.1
    ```
 
 3. 点击 **安装**，等待安装完成；按页面提示操作，需要重启时先保存工作。
@@ -91,7 +89,7 @@ CLI 和 Web 的 Node.js 要求见 [DSH 官方运行说明](https://github.com/de
 <summary>终端安装（已能运行 dsh 命令）</summary>
 
 ```sh
-dsh plugin --profile web add dsh-codex-subscription@3.7.0
+dsh plugin --profile web add dsh-codex-subscription@3.7.1
 ```
 
 安装完成后按提示重启 DSH，再到 **设置 → Codex 订阅** 登录。插件页面和终端均由 DSH 管理安装。
@@ -104,7 +102,7 @@ dsh plugin --profile web add dsh-codex-subscription@3.7.0
 先在 Web 中完成登录并选择一次 Codex 模型，再把同一个插件安装到 Headless profile：
 
 ```sh
-dsh plugin --profile headless add dsh-codex-subscription@3.7.0
+dsh plugin --profile headless add dsh-codex-subscription@3.7.1
 dsh --profile headless "只回复：ok"
 ```
 
@@ -352,7 +350,7 @@ dsh --profile headless "只回复：ok"
 <summary>终端方式</summary>
 
 ```sh
-dsh plugin --profile web update dsh-codex-subscription@3.7.0
+dsh plugin --profile web update dsh-codex-subscription@3.7.1
 ```
 
 仅在需要卸载时运行：

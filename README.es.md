@@ -25,13 +25,11 @@ Inicia sesión con ChatGPT Plus / Pro para usar GPT-6 y otros modelos de Codex, 
 > [!NOTE]
 > **Frecuencia de mantenimiento**: El autor usa cada vez menos GPT / Codex en el día a día, por lo que las actualizaciones rutinarias y nuevas funciones serán menos frecuentes (las correcciones críticas y de compatibilidad seguirán atendiéndose según sea necesario). Se agradecen los PR.
 
-## Novedades · v3.7.0
+## Novedades · v3.7.1
 
-- Consulta actividad, número de tareas, fase, tiempo, consumo y resultados o cancela una tarea. Incluye indicadores de Better Sidebar. Distingue tokens acumulados, última entrada y ventana del modelo. (#332 · @Glacierelk)
-- En subtareas puedes activar el adaptador compatible con DSH (descarga de npm en caché privada) y preferir el Codex CLI global. Deja la ruta vacía para la detección automática.
-- La conexión directa experimental de Skydive en Windows está desactivada por defecto. El protocolo no documentado puede cambiar. Pide a Skydive que lea un número. Aprueba una vez y elige una ventana en el editor. OpenAI recibe la tarea y la ventana en modo de solo lectura con la cuota de la conversación. Sin micrófono, control ni reintentos. Usa DSH Web local si no aparece el selector. Puedes detenerlo en cualquier momento. (#333)
+- Los subagentes bifurcados ahora reutilizan la caché de prompts de la conversación padre desde su primera solicitud mediante el `session-id` padre (y su clave WebSocket equivalente, conservada al pasar a SSE). Los subagentes nuevos y las solicitudes auxiliares mantienen su propio `session-id`, y la selección de cuenta y el aislamiento del pool WebSocket siguen por sesión hija. (#334 · #335 · @pd90506)
 
-[Registro de cambios](CHANGELOG.md#v370-es) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.7.0)
+[Registro de cambios](CHANGELOG.md#v371-es) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.7.1)
 
 ### OpenAI Sound
 
@@ -82,7 +80,7 @@ Consulta la [guía oficial de DSH](https://github.com/deepseek-ai/deepseek-harne
 2. Pega el nombre de este paquete, incluida su versión, en el campo **Nombre o dirección del paquete**:
 
    ```text
-   dsh-codex-subscription@3.7.0
+   dsh-codex-subscription@3.7.1
    ```
 
 3. Haz clic en **Instalar** y espera a que termine. Sigue las instrucciones de la página; guarda tu trabajo antes de reiniciar si se te solicita.
@@ -99,7 +97,7 @@ Por qué se incluye la versión: la página de complementos de DSH solo instala 
 <summary>Instalación desde la terminal (con un comando dsh existente)</summary>
 
 ```sh
-dsh plugin --profile web add dsh-codex-subscription@3.7.0
+dsh plugin --profile web add dsh-codex-subscription@3.7.1
 ```
 
 Sigue las instrucciones para reiniciar y luego inicia sesión en **Configuración → Codex**. Tanto la página Complementos como la terminal usan la administración de instalaciones de DSH.
@@ -112,7 +110,7 @@ Sigue las instrucciones para reiniciar y luego inicia sesión en **Configuració
 Después de iniciar sesión y seleccionar un modelo de Codex en Web, instala el mismo complemento en el perfil Headless:
 
 ```sh
-dsh plugin --profile headless add dsh-codex-subscription@3.7.0
+dsh plugin --profile headless add dsh-codex-subscription@3.7.1
 dsh --profile headless "Reply with only the word: ok"
 ```
 
@@ -363,7 +361,7 @@ Busca este plugin en la página **Complementos** de DSH y usa la opción de actu
 <summary>Comandos de terminal</summary>
 
 ```sh
-dsh plugin --profile web update dsh-codex-subscription@3.7.0
+dsh plugin --profile web update dsh-codex-subscription@3.7.1
 ```
 
 Ejecuta solo si quieres desinstalarlo:

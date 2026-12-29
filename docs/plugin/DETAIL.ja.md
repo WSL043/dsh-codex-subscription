@@ -31,4 +31,4 @@
 - 「Web とツール → ChatGPT コネクタ」で「確認後に書き込み」を選び、「Sound で静かな雨音を10秒生成して」と依頼します。`codex_sound` はオリジナルの器楽曲、環境音、効果音（0.1～180秒）を作成し、ローカルの WAV パスを返します。 (#331)
 - 通常のコネクタとは別に、会話の推論アカウントを使います。Sound の利用権、バイナリ書き込み対応のホスト、書き込み可能な作業フォルダが必要です。利用枠を消費し、自動再送や他の有料サービスへの切り替えは行いません。
 
-[変更履歴 · v3.7.0](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v370-ja)
+[変更履歴 · v3.7.1](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v371-ja)

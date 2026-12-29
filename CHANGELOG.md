@@ -1,6 +1,74 @@
 # Changelog
 
-[中文](#v370-zh) · [English](#v370-en) · [日本語](#v370-ja) · [Español](#v370-es) · [Français](#v370-fr) · [Deutsch](#v370-de) · [Русский](#v370-ru) · [Português](#v370-pt)
+[中文](#v371-zh) · [English](#v371-en) · [日本語](#v371-ja) · [Español](#v371-es) · [Français](#v371-fr) · [Deutsch](#v371-de) · [Русский](#v371-ru) · [Português](#v371-pt)
+
+## [v3.7.1](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.7.1)
+
+[Compare with v3.7.0](https://github.com/WSL043/dsh-codex-subscription/compare/v3.7.0...v3.7.1) · [Earlier releases](https://github.com/WSL043/dsh-codex-subscription/releases)
+
+<a id="v371-zh"></a>
+
+### 中文
+
+#### 分叉子代理缓存复用
+
+- 从当前对话分叉出的子代理现在在首条请求即可复用父会话的提示词缓存：通过沿用父会话的 `session-id`（WebSocket 模式使用父会话对应的连接作用域键，回退到 SSE 时也保持一致），显著降低长对话派生子代理时的首轮缓存未命中与延迟；新建独立子代理及会话标题等辅助请求仍保持各自独立的 `session-id`，账号选择、传输连接池与推理状态继续按子会话独立隔离。 (#334 · #335 · 感谢 @pd90506)
+
+<a id="v371-en"></a>
+
+### English
+
+#### Forked subagent prompt cache reuse
+
+- Forked subagents now reuse the parent conversation’s prompt cache on their very first request by sending the parent’s `session-id` (and matching parent-scoped WebSocket cache key, preserved on SSE fallback), avoiding cold-cache stalls when branching long threads. Fresh subagents and auxiliary requests (such as session titles) keep their own `session-id`, and account selection, WebSocket pool isolation, and reasoning state remain keyed per child session. (#334 · #335 · thanks @pd90506)
+
+<a id="v371-ja"></a>
+
+### 日本語
+
+#### 分岐サブエージェントのプロンプトキャッシュ再利用
+
+- 親会話から分岐したサブエージェントが、初回リクエストから親セッションの `session-id`（WebSocket 利用時は親に対応するキャッシュキー、SSE フォールバック時も維持）を引き継ぐことで、長い会話からの分岐でもプロンプトキャッシュを再利用できるようになりました。新規サブエージェントやタイトル生成などの補助リクエストは従来どおり独自の `session-id` を使い、アカウント選択・WebSocket 接続プール・推論状態は子セッション単位で分離されます。 (#334 · #335 · @pd90506 に感謝)
+
+<a id="v371-es"></a>
+
+### Español
+
+#### Reutilización de caché de prompts en subagentes bifurcados
+
+- Los subagentes bifurcados ahora reutilizan la caché de prompts de la conversación padre desde su primera solicitud al enviar el `session-id` del padre (y su clave equivalente en WebSocket, conservada al pasar a SSE), evitando recargas frías en hilos largos. Los subagentes nuevos y las solicitudes auxiliares mantienen su propio `session-id`, y la selección de cuenta, el aislamiento del pool WebSocket y el estado de razonamiento siguen asociados a cada sesión hija. (#334 · #335 · gracias a @pd90506)
+
+<a id="v371-fr"></a>
+
+### Français
+
+#### Réutilisation du cache de prompt pour les sous-agents forkés
+
+- Les sous-agents issus d’un fork réutilisent désormais le cache de prompt de la conversation parente dès leur première requête grâce au `session-id` parent (et à la clé de cache WebSocket correspondante, conservée en cas de bascule SSE). Les nouveaux sous-agents et requêtes auxiliaires conservent leur propre `session-id`, et le choix du compte, l’isolation du pool WebSocket ainsi que l’état de raisonnement restent propres à chaque session enfant. (#334 · #335 · merci à @pd90506)
+
+<a id="v371-de"></a>
+
+### Deutsch
+
+#### Prompt-Cache-Wiederverwendung für geforkte Subagenten
+
+- Geforkte Subagenten nutzen den Prompt-Cache der übergeordneten Unterhaltung jetzt schon ab der ersten Anfrage, indem sie deren `session-id` (sowie den zugehörigen WebSocket-Cache-Schlüssel, auch bei SSE-Fallback) übernehmen. Neue Subagenten und Hilfsanfragen behalten ihre eigene `session-id`, während Kontoauswahl, WebSocket-Pool-Trennung und Reasoning-Status pro Kind-Sitzung isoliert bleiben. (#334 · #335 · danke an @pd90506)
+
+<a id="v371-ru"></a>
+
+### Русский
+
+#### Повторное использование кеша промптов для форкнутых субагентов
+
+- Форкнутые субагенты теперь переиспользуют кеш промптов родительской беседы уже с первого запроса, передавая родительский `session-id` (и соответствующий ключ WebSocket с сохранением при переходе на SSE). Новые субагенты и служебные запросы сохраняют собственный `session-id`, а выбор аккаунта, изоляция пула WebSocket и состояние рассуждений по-прежнему привязаны к дочерней сессии. (#334 · #335 · спасибо @pd90506)
+
+<a id="v371-pt"></a>
+
+### Português
+
+#### Reuso de cache de prompt em subagentes bifurcados
+
+- Subagentes bifurcados agora reutilizam o cache de prompt da conversa pai já na primeira requisição enviando o `session-id` do pai (e a chave correspondente em WebSocket, preservada no fallback SSE). Subagentes novos e requisições auxiliares mantêm seu próprio `session-id`, enquanto seleção de conta, isolamento do pool WebSocket e estado de raciocínio continuam isolados por sessão filha. (#334 · #335 · obrigado @pd90506)
 
 ## [v3.7.0](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.7.0)
 

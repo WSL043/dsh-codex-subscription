@@ -25,13 +25,11 @@ ChatGPT Plus / Pro でサインインすると、DSH 内で GPT-6 などの Code
 > [!NOTE]
 > **メンテナンス頻度について**：作者の普段使いが他モデルへ移行し GPT / Codex の利用頻度が下がっているため、今後の更新・新機能追加の頻度を下げます（重要な互換性対応や不具合修正は必要に応じて継続します）。PR は歓迎します。
 
-## 主な変更点 · v3.7.0
+## 主な変更点 · v3.7.1
 
-- 会話のアクティビティから実行数、段階、時間、使用量、結果を確認し、個別に停止できます。Better Sidebar にも対応。累計トークン、直近の入力、モデル上限を区別します。 (#332 · @Glacierelk)
-- 独立サブタスクの設定で DSH アダプターの自動選択（必要時に npm から専用キャッシュへ取得）とグローバル Codex CLI の優先使用を選べます。パスは空欄で自動検出します。
-- Windows Skydive のウィンドウ直結は初期状態でオフです。非公開プロトコルの変更で使えなくなる場合があります。 「Skydive でウィンドウの数字を読んで」と依頼し、今回のみ許可して入力欄でウィンドウを選択します。読み取り専用。画面と依頼を OpenAI に送り、会話の利用枠を消費します。マイク・操作・再試行なし。選択できない場合はローカルの DSH Web へ。いつでも停止できます。 (#333)
+- 親会話から分岐したサブエージェントが初回リクエストから親の `session-id`（WebSocket 利用時は親に対応するキャッシュキー、SSE フォールバック時も維持）を引き継ぎ、プロンプトキャッシュを再利用できるようになりました。新規サブエージェントや補助リクエストは独自の `session-id` を使い、アカウント選択と接続プールは子セッション単位で分離されます。 (#334 · #335 · @pd90506)
 
-[変更履歴](CHANGELOG.md#v370-ja) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.7.0)
+[変更履歴](CHANGELOG.md#v371-ja) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.7.1)
 
 ### OpenAI Sound
 
@@ -82,7 +80,7 @@ CLI と Web の Node.js 要件は [DSH の公式手順](https://github.com/deeps
 2. バージョンを含めた以下のパッケージ名を、**パッケージ名またはアドレス**欄に貼り付けます。
 
    ```text
-   dsh-codex-subscription@3.7.0
+   dsh-codex-subscription@3.7.1
    ```
 
 3. **インストール**をクリックし、完了するまで待ちます。ページの指示に従ってください。再起動を求められた場合は、その前に作業内容を保存してください。
@@ -99,7 +97,7 @@ CLI と Web の Node.js 要件は [DSH の公式手順](https://github.com/deeps
 <summary>ターミナルからインストール（dsh コマンドがすでにある場合）</summary>
 
 ```sh
-dsh plugin --profile web add dsh-codex-subscription@3.7.0
+dsh plugin --profile web add dsh-codex-subscription@3.7.1
 ```
 
 再起動の指示に従い、その後 **設定 → Codex** でサインインしてください。プラグインページとターミナルのどちらからインストールしても、DSH のインストール管理機能が使用されます。
@@ -112,7 +110,7 @@ dsh plugin --profile web add dsh-codex-subscription@3.7.0
 Web でサインインし、Codex モデルを選択した後、Headless プロファイルにも同じプラグインをインストールします。
 
 ```sh
-dsh plugin --profile headless add dsh-codex-subscription@3.7.0
+dsh plugin --profile headless add dsh-codex-subscription@3.7.1
 dsh --profile headless "Reply with only the word: ok"
 ```
 
@@ -363,7 +361,7 @@ DSH の **プラグイン** ページでこのプラグインを見つけ、更�
 <summary>ターミナルコマンド</summary>
 
 ```sh
-dsh plugin --profile web update dsh-codex-subscription@3.7.0
+dsh plugin --profile web update dsh-codex-subscription@3.7.1
 ```
 
 アンインストールする場合にのみ実行してください：

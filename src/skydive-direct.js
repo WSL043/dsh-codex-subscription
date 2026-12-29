@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { USER_AGENT } from './version.js'
 
 const failed = () => new Error('Skydive did not confirm a read-only result. Check window permission, account access and compatibility. Do not retry automatically.')
 const description = { type: 'skydive', frame_telemetry: true, computer: {
@@ -15,7 +16,7 @@ export async function skydiveAnswer(sdp, credential, fetch, signal) {
   const response = await fetch('https://chatgpt.com/realtime/sd', {
     method: 'POST', redirect: 'error', signal,
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + credential.access,
-      'ChatGPT-Account-Id': credential.accountId, 'User-Agent': 'dsh-codex-subscription/3.7.0 (Windows) SkydiveEvents/1' },
+      'ChatGPT-Account-Id': credential.accountId, 'User-Agent': `${USER_AGENT} (Windows) SkydiveEvents/1` },
     body: JSON.stringify({ session: description, transport: { type: 'webrtc', dcid: 0, sdp } }),
   })
   if (!response.ok) {
