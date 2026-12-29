@@ -43,6 +43,7 @@ import { OriginalImageStore } from './image-original-store.js'
 import { watchImageTool } from './image-tool-registration.js'
 import { CodexLoginCoordinator, createCodexRpcHandler } from './login-coordinator.js'
 import { createOfficialModelCatalog, latestCodexLuna, withModelCatalogReady } from './model-catalog.js'
+import { createForkCacheSessions } from './fork-cache-session.js'
 import { createCodexNetworkTransport } from './oauth-network.js'
 import { createModels, openaiCodexProvider, openaiCodexSubscriptionProvider } from './pi-ai-runtime.js'
 import { createPlanHistoryReader } from './plan-history.js'
@@ -333,6 +334,7 @@ export function apply(ctx, config = {}) {
   })
 
   const liveSession = id => ctx.get?.('sessions')?.get?.(id)
+  const forkCacheSessions = createForkCacheSessions({ resolveSession: liveSession })
   const sessionPreferenceError = error => ctx.logger?.warn?.('Could not access Codex session preferences (%s)', error?.code ?? error?.name ?? 'unknown error')
   const sessionPrefs = createSessionPreferences({
     directory: preferencesRoot && join(preferencesRoot, 'state', 'codex-subscription', 'preferences'),
@@ -348,6 +350,7 @@ export function apply(ctx, config = {}) {
   try { sessionPrefs.initialize() } catch (error) { sessionPreferenceError(error) }
   ctx.on('session/created', session => {
     reasoning.sessionCreated(session)
+    forkCacheSessions.created(session)
     void inference.created(session)?.catch(sessionPreferenceError)
     void connectorSessions.created(session)?.catch(sessionPreferenceError)
     try { sessionPrefs.created(session) } catch (error) { sessionPreferenceError(error) }
@@ -357,6 +360,7 @@ export function apply(ctx, config = {}) {
     tasks.remove(session.id)
     recoveryImages.discard(session.id)
     reasoning.sessionDisposed(session)
+    forkCacheSessions.disposed(session)
     sessionPrefs.disposed(session)
     inference.dispose(session.id)
     connectorSessions.dispose(session)
@@ -449,6 +453,7 @@ export function apply(ctx, config = {}) {
     resolveReviewModel: () => settings.get().reviewModel,
     resolveAttachments: () => ctx.get?.('attachments'),
     resolveSessionMessages: sessionId => ctx.get?.('sessions')?.get?.(sessionId)?.deriveMessages?.() ?? [],
+    resolveCacheSession: forkCacheSessions.resolve,
     resolveFileText: ref => { try { return ctx.llm.fileRequestText?.(ref) } catch { return undefined } },
     // The picker lists global models; request-time tiers and review routes must
     // instead be permitted by the credential that will actually be sent.

@@ -353,6 +353,14 @@ async function fetchInCodexScope(scope, fetchBeforeScope, input, init) {
   return scopedOptions.transformResponse?.(response, target) ?? response
 }
 
+/** Send a forked conversation's requests to the prompt cache of the session it was forked from. */
+function withCacheSession(init, session) {
+  if (!session) return init
+  const headers = new Headers(init?.headers)
+  if (headers.has('session-id')) headers.set('session-id', session)
+  return { ...init, headers: Object.fromEntries(headers.entries()) }
+}
+
 function guardCodexConnectingClose(socket) {
   const close = socket.close
   socket.close = function (...args) {
@@ -402,7 +410,7 @@ export async function withCodexNetwork(run, options = {}) {
         }
         observe()
         const Socket = scope.options.WebSocket ?? WebSocket
-        const socket = new Socket(args[0], { ...args[1], ...(proxy ? { agent: new HttpsProxyAgent(proxy) } : {}) })
+        const socket = new Socket(args[0], { ...(url.pathname === CODEX_MODEL_SSE_PATH ? withCacheSession(args[1], scope.options.cacheSession) : args[1]), ...(proxy ? { agent: new HttpsProxyAgent(proxy) } : {}) })
         socket.once?.('open', () => scope.options.onModelWebSocketConnect?.())
         let maxMessageBytes
         if (url.pathname === CODEX_MODEL_SSE_PATH) {
@@ -458,7 +466,7 @@ export async function withCodexNetwork(run, options = {}) {
   }
   try {
     const fetch = requestFetch
-      ? (input, init) => fetchInCodexScope(scope, options.fallbackFetch ?? fetchBeforeScope, input, init)
+      ? (input, init) => fetchInCodexScope(scope, options.fallbackFetch ?? fetchBeforeScope, input, withCacheSession(init, options.cacheSession))
       : undefined
     return await networkScope.run(scope, () => requestFetch ? run(fetch) : run())
   } finally {
