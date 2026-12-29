@@ -1,5 +1,9 @@
-// pi-ai clamps the session-id header to this length.
-const MAX_SESSION_ID_LENGTH = 64
+const MAX_TRACKED_FORKS = 1024
+const SAFE_HEADER_SESSION_RE = /^[\x20-\x7e]+$/u
+
+export function isValidCacheSessionId(value) {
+  return typeof value === 'string' && value.length > 0 && value.trim() === value && SAFE_HEADER_SESSION_RE.test(value)
+}
 
 /**
  * The Codex backend finds a cached prefix through the `session-id` header. A
@@ -10,30 +14,40 @@ const MAX_SESSION_ID_LENGTH = 64
  */
 export function createForkCacheSessions({ resolveSession }) {
   const ancestors = new Map()
+  const remember = (id, ancestor) => {
+    if (ancestors.has(id)) ancestors.delete(id)
+    else if (ancestors.size >= MAX_TRACKED_FORKS) ancestors.delete(ancestors.keys().next().value)
+    ancestors.set(id, ancestor)
+  }
   const ancestorOf = id => {
     const seen = new Set()
     let current = id
-    while (!seen.has(current)) {
+    while (true) {
+      if (seen.has(current)) return undefined
       if (ancestors.has(current)) return ancestors.get(current)
       seen.add(current)
-      const header = resolveSession(current)?.header
-      if (header?.origin !== 'subagent' || header.isSeeded !== true || typeof header.parentSession !== 'string' || !header.parentSession) break
+      let header
+      try { header = resolveSession(current)?.header } catch { return undefined }
+      if (header?.origin !== 'subagent' || header.isSeeded !== true || typeof header.parentSession !== 'string' || !header.parentSession) return current
       current = header.parentSession
     }
-    return current
   }
   return {
     // Remember the answer while the ancestors are loaded, so it cannot change mid-conversation.
     created(session) {
+      if (typeof session?.id !== 'string' || !session.id) return
       const ancestor = ancestorOf(session.id)
-      if (ancestor !== session.id) ancestors.set(session.id, ancestor)
+      if (ancestor !== undefined && ancestor !== session.id) remember(session.id, ancestor)
     },
-    disposed(session) { ancestors.delete(session.id) },
-    /** The conversation whose cache a fork can reuse, or undefined for every other session. */
+    disposed(session) {
+      if (typeof session?.id === 'string') ancestors.delete(session.id)
+    },
+    /** The full parent conversation ID whose cache a fork can reuse, or undefined for every other session. */
     resolve(id) {
-      if (typeof id !== 'string') return undefined
+      if (typeof id !== 'string' || !id) return undefined
       const ancestor = ancestorOf(id)
-      return ancestor === id ? undefined : Array.from(ancestor).slice(0, MAX_SESSION_ID_LENGTH).join('')
+      if (ancestor === undefined || ancestor === id || !isValidCacheSessionId(ancestor)) return undefined
+      return ancestor
     },
   }
 }

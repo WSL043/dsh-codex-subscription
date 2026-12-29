@@ -77,7 +77,7 @@ export function createSubscriptionConnection({ resolveMode = () => 'sse', resolv
     async prepare(options = {}, { model, allowWebSocket = true, cacheSession } = {}) {
       const preference = resolveMode() === 'websocket' ? 'websocket' : 'sse'
       if (preference === 'sse') return sse(options, preference, 'configured-sse')
-      if (!allowWebSocket) return sse(options, preference, 'forced-sse')
+      if (!allowWebSocket && !cacheSession) return sse(options, preference, 'forced-sse')
       if (!options.sessionId || options.cacheRetention === 'none') return sse(options, preference, 'no-session')
       const startedEpoch = epoch
       const endpoint = new URL(model?.baseUrl ?? 'https://chatgpt.com/backend-api')
@@ -86,7 +86,15 @@ export function createSubscriptionConnection({ resolveMode = () => 'sse', resolv
       if (startedEpoch !== epoch) throw new DOMException('Connection scope was cleared', 'AbortError')
       const group = hash([namespace, tokenScope(options.apiKey), endpoint.href, proxy])
       const keyOf = sessionId => 'dsh-' + hash([namespace, sessionId, tokenScope(options.apiKey), endpoint.href, proxy])
-      const key = keyOf(options.sessionId)
+      const parentCacheKey = cacheSession ? keyOf(cacheSession) : undefined
+      if (!allowWebSocket) {
+        return { ...sse(options, preference, 'forced-sse'), network: { cacheSession: parentCacheKey } }
+      }
+      // Separate a fork's parent-cache socket from auxiliary/review requests on the same child ID,
+      // because a reused WebSocket retains its initial handshake `session-id`.
+      const key = cacheSession
+        ? 'dsh-' + hash([namespace, options.sessionId, cacheSession, tokenScope(options.apiKey), endpoint.href, proxy])
+        : keyOf(options.sessionId)
       const time = now()
       for (const entry of sessions.values()) if (!entry.active && time - entry.used >= idleMs) evict(entry)
       let entry = sessions.get(key)
@@ -94,7 +102,12 @@ export function createSubscriptionConnection({ resolveMode = () => 'sse', resolv
         if (sessions.size + retired.size >= maxSessions) {
           const oldest = [...sessions.values()].filter(item => !item.active).sort((a, b) => a.used - b.used)[0]
           if (oldest) evict(oldest)
-          else return sse(options, preference, 'capacity')
+          else {
+            return {
+              ...sse(options, preference, 'capacity'),
+              ...(parentCacheKey ? { network: { cacheSession: parentCacheKey } } : {}),
+            }
+          }
         }
         let circuit = groups.get(group)
         if (!circuit) groups.set(group, circuit = { sessions: 0, active: 0, streak: 0, retryAt: 0, probing: false })
@@ -129,7 +142,7 @@ export function createSubscriptionConnection({ resolveMode = () => 'sse', resolv
       return {
         options: { ...options, sessionId: key, transport, websocketConnectTimeoutMs: 10000, env: {} },
         // A forked conversation's cache is filed under its parent's scoped key, not the raw session ID.
-        network: { websocket: true, websocketProxy: proxy, ...(cacheSession ? { cacheSession: keyOf(cacheSession) } : {}) },
+        network: { websocket: true, websocketProxy: proxy, ...(parentCacheKey ? { cacheSession: parentCacheKey } : {}) },
         diagnostic: { preference, scope: key, selectionReason, cooldownMs: Math.max(0, Math.ceil(circuit.retryAt - time)) },
         finish(outcome = {}) {
           if (finished) return

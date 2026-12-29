@@ -283,6 +283,7 @@ async function fetchInCodexScope(scope, fetchBeforeScope, input, init) {
   let response
   try {
     if (scopedOptions.requestFetch && target.origin === `https://${CODEX_SUBSCRIPTION_HOST}` && target.pathname === CODEX_MODEL_SSE_PATH) {
+      init = withCacheSession(init, scopedOptions.cacheSession, input, { blockRedirects: true })
       const decoded = await uncompressedModelRequest(input, init)
       if (decoded !== init) scopedOptions.onModelRequestCompression?.('zstd-decoded')
       init = decoded
@@ -353,12 +354,20 @@ async function fetchInCodexScope(scope, fetchBeforeScope, input, init) {
   return scopedOptions.transformResponse?.(response, target) ?? response
 }
 
+const MAX_CACHE_SESSION_HEADER_LENGTH = 64
+const SAFE_CACHE_SESSION_HEADER_RE = /^[\x20-\x7e]+$/u
+
 /** Send a forked conversation's requests to the prompt cache of the session it was forked from. */
-function withCacheSession(init, session) {
-  if (!session) return init
-  const headers = new Headers(init?.headers)
-  if (headers.has('session-id')) headers.set('session-id', session)
-  return { ...init, headers: Object.fromEntries(headers.entries()) }
+function withCacheSession(init, session, input, { blockRedirects = false } = {}) {
+  if (typeof session !== 'string' || !SAFE_CACHE_SESSION_HEADER_RE.test(session)) return init
+  const clamped = session.trim().slice(0, MAX_CACHE_SESSION_HEADER_LENGTH).trim()
+  if (!clamped) return init
+  const sourceHeaders = init?.headers ?? (input instanceof Request ? input.headers : undefined)
+  if (!sourceHeaders) return init
+  const headers = new Headers(sourceHeaders)
+  if (!headers.has('session-id')) return init
+  headers.set('session-id', clamped)
+  return { ...init, ...(blockRedirects ? { redirect: 'error' } : {}), headers: Object.fromEntries(headers.entries()) }
 }
 
 function guardCodexConnectingClose(socket) {
@@ -466,7 +475,7 @@ export async function withCodexNetwork(run, options = {}) {
   }
   try {
     const fetch = requestFetch
-      ? (input, init) => fetchInCodexScope(scope, options.fallbackFetch ?? fetchBeforeScope, input, withCacheSession(init, options.cacheSession))
+      ? (input, init) => fetchInCodexScope(scope, options.fallbackFetch ?? fetchBeforeScope, input, init)
       : undefined
     return await networkScope.run(scope, () => requestFetch ? run(fetch) : run())
   } finally {
