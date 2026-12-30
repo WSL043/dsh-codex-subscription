@@ -1,7 +1,9 @@
 import { recoveryCall } from './client-recovery.js'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from './client-primitives.jsx'
-import { CHANNEL, unwrap, accessFailureText, usageFailureText, fill, uiLocale, percent, windowLabel, validDate, formatQuotaForecastLines, creditAmount, usePreferenceSnapshot } from './client-shared.js'
+import { CHANNEL, unwrap, accessFailureText, usageFailureText, fill, uiLocale, validDate, formatQuotaForecastLines, creditAmount, usePreferenceSnapshot } from './client-shared.js'
+import { useDateTime } from './client-date-time.js'
+import { orderedQuotaWindows, quotaPercent, quotaPeriodLabel, ResetTime } from './client-quota-period.jsx'
 import { creditExpiryStatus, creditExpiryDateText } from './credit-expiry.js'
 import { REQUEST_BLOCKED, isAccessFailureMessage } from './http-failure.js'
 import { useQuotaUsage } from './client-quota.jsx'
@@ -15,26 +17,19 @@ const usdAmount = value => new Intl.NumberFormat(uiLocale(), { style: 'currency'
 // The API reports credits as a long decimal string; two decimals are enough to read.
 
 export function CreditExpiry({ credits, t }) {
-  const date = validDate(credits.expiresAt)
-  if (date === undefined || credits.unlimited) return null
+  const { dateTimeFormat } = useDateTime()
+  if (credits.unlimited || !Number.isFinite(credits.expiresAt) || !validDate(credits.expiresAt)) return null
   const status = creditExpiryStatus({ expiresAt: credits.expiresAt })
   const estimate = credits.expirySource === 'estimate'
   return <div className="codexSubscriptionCreditExpiry" data-soon={status.soon} role="status">
-    <p>{fill(t(status.daysLeft === 0 ? 'creditsExpiredToday' : 'creditsExpires'), { date: creditExpiryDateText(credits.expiresAt, credits.expirySource, uiLocale()), days: status.daysLeft })}{estimate ? ` ${t('creditsExpiryEstimate')}` : ''}</p>
+    <p>{fill(t(status.daysLeft === 0 ? 'creditsExpiredToday' : 'creditsExpires'), { date: creditExpiryDateText(credits.expiresAt, credits.expirySource, uiLocale(), dateTimeFormat), days: status.daysLeft })}{estimate ? ` ${t('creditsExpiryEstimate')}` : ''}</p>
   </div>
-}
-export function ResetTime({ resetsAt, t }) {
-  const date = Number.isSafeInteger(resetsAt) ? validDate(resetsAt * 1_000) : undefined
-  if (date === undefined) return <span>{t('resetUnknown')}</span>
-  const value = date.toLocaleString(uiLocale(), {
-    month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit',
-  })
-  return <time dateTime={date.toISOString()} title={date.toLocaleString(uiLocale())}>{fill(t('resets'), { value })}</time>
 }
 
 export function ResetCreditExpiry({ expiresAt, t }) {
-  const date = validDate(expiresAt)
-  return <span className="codexSubscriptionResetExpiry">{date === undefined ? t('resetCreditExpiryUnknown') : <time dateTime={date.toISOString()} title={date.toLocaleString(uiLocale())}>{fill(t('resetCreditExpires'), { value: date.toLocaleDateString(uiLocale(), { month: 'long', day: 'numeric' }) })}</time>}</span>
+  const { format } = useDateTime()
+  const date = Number.isFinite(expiresAt) ? validDate(expiresAt) : undefined
+  return <span className="codexSubscriptionResetExpiry">{date === undefined ? t('resetCreditExpiryUnknown') : <time dateTime={date.toISOString()} title={format(date, 'full')}>{fill(t('resetCreditExpires'), { value: format(date, 'longDay') })}</time>}</span>
 }
 
 export function ResetCreditList({ rpc, t, count, nextExpiresAt, initialCredits, refreshKey, hasExhaustedQuota, onConsumed }) {
@@ -160,7 +155,27 @@ export function resetCreditErrorText(error, t) {
   return t(key ?? 'resetFailed')
 }
 
+function QuotaMeter({ quota, name, codex, note, usedLine, t }) {
+  const monthly = usedLine !== undefined
+  const period = usedLine ?? quotaPeriodLabel(quota.windowSeconds, t, codex)
+  const title = codex ? `${name}: ${period}` : name
+  const value = quotaPercent(quota.remainingPercent)
+  const remaining = value === undefined ? t('unavailable') : fill(t('remaining'), { value })
+  return <>
+    <div className={monthly ? 'codexSubscriptionSpendTop' : 'codexSubscriptionLimitTop'}>
+      <span className={monthly ? 'codexSubscriptionCreditLabel' : 'codexSubscriptionLimitLabel'}>{title}</span>
+      <strong>{value === undefined ? remaining : <><span className="codexQuotaPercent">{value}%</span>{monthly && ` ${t('quotaRemainingLabel')}`}</>}</strong>
+    </div>
+    {value !== undefined && <progress max="100" value={quota.remainingPercent} aria-label={`${title} ${remaining}`} />}
+    <div className="codexSubscriptionLimitMeta">
+      {(!codex || note) && <span className="codexSubscriptionLimitPeriod">{!codex && <span>{period}</span>}{note && <span>{note}</span>}</span>}
+      <ResetTime resetsAt={quota.resetsAt} t={t} />
+    </div>
+  </>
+}
+
 export function UsageCard({ rpc, t, signedIn, resetKey, preference }) {
+  const { format, dateTimeFormat } = useDateTime()
   const { usage, busy, error, now, refresh } = useQuotaUsage(rpc, signedIn)
   const [historyRefreshKey, setHistoryRefreshKey] = useState(0)
   const preferenceSnapshot = usePreferenceSnapshot(preference)
@@ -187,7 +202,7 @@ export function UsageCard({ rpc, t, signedIn, resetKey, preference }) {
   )
   return <div className="codexSubscriptionCard codexSubscriptionUsageCard">
     <div className="codexSubscriptionSectionHead">
-      <div className="codexSubscriptionSectionTitle"><h3>{t('usage')}</h3>{fetchedAt === undefined ? null : <time className="codexSubscriptionFreshness" data-stale={stale || undefined} dateTime={fetchedAt.toISOString()}>{fill(t(stale ? 'usageLastKnown' : 'usageUpdated'), { value: fetchedAt.toLocaleString(uiLocale()) })}</time>}</div>
+      <div className="codexSubscriptionSectionTitle"><h3>{t('usage')}</h3>{fetchedAt === undefined ? null : <time className="codexSubscriptionFreshness" data-stale={stale || undefined} dateTime={fetchedAt.toISOString()}>{fill(t(stale ? 'usageLastKnown' : 'usageUpdated'), { value: format(fetchedAt, 'full') })}</time>}</div>
       <Button className="codexSubscriptionRefresh" type="button" variant="outline" disabled={!signedIn || busy} aria-busy={busy} onClick={() => load(true)}>{busy ? t('refreshing') : t('refresh')}</Button>
     </div>
     <div aria-live="polite">
@@ -197,23 +212,20 @@ export function UsageCard({ rpc, t, signedIn, resetKey, preference }) {
     </div>
     {error === undefined ? null : <p className="codexSubscriptionError" role="alert">{usageFailureText(error, t)}</p>}
     {visibleUsage?.spendControlReached === true ? <p className="codexSubscriptionError" role="alert">{t('spendReached')}</p> : null}
-    {limits.length === 0 ? null : <div className="codexSubscriptionLimits">{limits.flatMap(limit => limit.windows.map((window, index) => <div className="codexSubscriptionLimit" key={`${limit.id}-${window.windowSeconds}-${index}`}>
-        <div className="codexSubscriptionLimitTop"><span className="codexSubscriptionLimitLabel">{limit.name ?? limit.id}{!stale && exhaustedWindows.includes(window) ? ' · ' + t('quotaBlocked') : !stale && tightest === window && (limit.windows.length > 1 || limits.length > 1) ? ' · ' + t('lowestQuota') : ''}</span><strong>{percent(window.remainingPercent)}%</strong></div>
-        <progress max="100" value={window.remainingPercent} aria-label={`${limit.name ?? limit.id} ${fill(t('remaining'), { value: percent(window.remainingPercent) })}`} />
-        <div className="codexSubscriptionLimitMeta"><span className="codexSubscriptionLimitPeriod"><span>{windowLabel(window.windowSeconds, t)}</span></span><ResetTime resetsAt={window.resetsAt} t={t} /></div>
+    {limits.length === 0 ? null : <div className="codexSubscriptionLimits">{limits.flatMap(limit => (limit.id === 'codex' ? orderedQuotaWindows(limit.windows) : limit.windows).map((window, index) => <div className="codexSubscriptionLimit" key={`${limit.id}-${window.windowSeconds}-${index}`}>
+        <QuotaMeter quota={window} name={limit.name ?? limit.id} codex={limit.id === 'codex'} t={t}
+          note={!stale && exhaustedWindows.includes(window) ? t('quotaBlocked') : !stale && tightest === window && (limit.windows.length > 1 || limits.length > 1) ? t('lowestQuota') : null} />
         {forecastMode ? <div className="codexSubscriptionForecast" role="status">{window.forecast?.sampleCount > 0 && <small>{t('sampleTotal')} · {window.forecast.sampleCount}
           {window.forecast.observedSpanMs > 0 && <> · {Math.round(window.forecast.observedSpanMs/60000)} min</>}
           {!stale && window.forecast.status === 'ready' && !window.forecast.provisional && Number.isFinite(window.forecast.runwayMinSeconds) && Number.isFinite(window.forecast.runwayMaxSeconds) &&
             <> · {t('runwayRange')} {Math.floor(window.forecast.runwayMinSeconds/60).toLocaleString()}–{Math.ceil(window.forecast.runwayMaxSeconds/60).toLocaleString()} min</>}
-        </small>}{formatQuotaForecastLines(window.forecast, t, { ...window, fetchedAt: visibleUsage.fetchedAt, now, refreshError: error !== undefined }).map(({ role, text }) =>
+        </small>}{formatQuotaForecastLines(window.forecast, t, { ...window, fetchedAt: visibleUsage.fetchedAt, now, refreshError: error !== undefined, dateTimeFormat }).map(({ role, text }) =>
           <p className={role === 'outlook' ? 'codexQuotaOutlook' : undefined} key={role}>{text}</p>)}</div> : null}
       </div>))}</div>}
     {limits.length === 0 ? null : <UsageOverview rpc={rpc} t={t} signedIn={signedIn} resetKey={resetKey} />}
     {limits.length === 0 ? null : <UsageHistory rpc={rpc} t={t} signedIn={signedIn} resetKey={resetKey} refreshKey={usageRefreshGeneration} forceRefreshKey={historyRefreshKey} />}
     {visibleUsage?.chatPass === undefined ? null : <div className="codexSubscriptionLimits">{visibleUsage.chatPass.windows.map((window, index) => <div className="codexSubscriptionLimit" key={`chatpass-${window.windowSeconds}-${index}`}>
-        <div className="codexSubscriptionLimitTop"><span className="codexSubscriptionLimitLabel">{t('chatPass')}</span><strong>{percent(window.remainingPercent)}%</strong></div>
-        <progress max="100" value={window.remainingPercent} aria-label={`${t('chatPass')} ${fill(t('remaining'), { value: percent(window.remainingPercent) })}`} />
-        <div className="codexSubscriptionLimitMeta"><span className="codexSubscriptionLimitPeriod"><span>{windowLabel(window.windowSeconds, t)}</span></span><ResetTime resetsAt={window.resetsAt} t={t} /></div>
+        <QuotaMeter quota={window} name={t('chatPass')} t={t} />
       </div>)}</div>}
     {visibleUsage?.credits === undefined && visibleUsage?.individualLimit === undefined && !(visibleUsage?.resetCredits?.availableCount > 0) ? null : <details className="codexSubscriptionCreditSection codexAdvancedFold codexAdvancedInline">
       <summary>{t('creditsFoldTitle')}<span>{visibleUsage?.credits ? (visibleUsage.credits.unlimited ? t('unlimited') : visibleUsage.credits.balance == null ? t('unavailable') : `${creditAmount(visibleUsage.credits.balance)} ${t('creditsUnit')}`) : ''}</span></summary>
@@ -231,9 +243,7 @@ export function UsageCard({ rpc, t, signedIn, resetKey, preference }) {
             ? fill(t('usdUsed'), { used: usdAmount(visibleUsage.individualLimit.used), limit: usdAmount(visibleUsage.individualLimit.limit) })
             : fill(t('creditsUsed'), { used: creditAmount(visibleUsage.individualLimit.used), limit: creditAmount(visibleUsage.individualLimit.limit) })
           return <div className="codexSubscriptionSpendLimit">
-            <div className="codexSubscriptionSpendTop"><span className="codexSubscriptionCreditLabel">{capTitle}</span><strong>{fill(t('remaining'), { value: percent(visibleUsage.individualLimit.remainingPercent) })}</strong></div>
-            <progress max="100" value={visibleUsage.individualLimit.remainingPercent} aria-label={`${capTitle} ${fill(t('remaining'), { value: percent(visibleUsage.individualLimit.remainingPercent) })}`} />
-            <div className="codexSubscriptionLimitMeta"><span>{usedLine}</span><ResetTime resetsAt={visibleUsage.individualLimit.resetsAt} t={t} /></div>
+            <QuotaMeter quota={visibleUsage.individualLimit} name={capTitle} usedLine={usedLine} t={t} />
           </div>
         })() : null}
       </div>

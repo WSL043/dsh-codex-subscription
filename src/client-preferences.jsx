@@ -1,6 +1,7 @@
 import { accountNames } from './account-names.js'
 import { previewBudget } from './context-budget.js'
 import { MagnifyingGlassIcon, PhotoIcon, SpeakerWaveIcon } from '@heroicons/react/24/outline'
+import { useDateTime } from './client-date-time.js'
 import { Hint, SettingsLabel } from './client-hint.jsx'
 import { ConnectorDefaults } from './client-connector-routing.jsx'
 import { Radios, SwitchRow } from './client-preferences-shared.jsx'
@@ -379,6 +380,7 @@ export function ContextWindowPreference({ preference, t }) {
 /** The account catalog is the only model list: say why it is empty, and offer one refresh. */
 /** The card heading with the model catalog's state and its refresh button on the same line, instead of a row of their own. */
 export function ModelCatalogStatus({ preference, t, title }) {
+  const { format } = useDateTime()
   const snapshot = usePreferenceSnapshot(preference)
   const online = snapshot.catalogStatus?.source === 'online'
   const cached = snapshot.catalogStatus?.source === 'cached'
@@ -390,7 +392,7 @@ export function ModelCatalogStatus({ preference, t, title }) {
   return <><div className="codexModelsHead">
     {title ? <h3>{title}</h3> : null}
     <span className={failed && !online ? 'codexSubscriptionError' : 'codexSubscriptionPreferenceHint'} role={failed && !online ? 'alert' : undefined}><span>{t(message)}</span>
-      {snapshot.catalogStatus?.asOf ? <time> · {new Date(snapshot.catalogStatus.asOf).toLocaleString()}</time> : null}
+      {snapshot.catalogStatus?.asOf ? <time> {format(snapshot.catalogStatus.asOf, 'full')}</time> : null}
     </span>
     {online || cached || catalogRefresh !== 'idle' ? <Button type="button" variant="outline" disabled={snapshot.modelsLoading} aria-busy={snapshot.modelsLoading} onClick={() => { void preference.refreshModels() }}>{t(snapshot.modelsLoading ? 'refreshing' : 'catalogRefresh')}</Button> : null}
   </div>

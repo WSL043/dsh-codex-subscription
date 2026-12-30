@@ -1,5 +1,6 @@
 import { activitySummary } from './activity-summary.js'
 import { useEffect, useState } from 'react'
+import { useDateTime } from './client-date-time.js'
 import { SettingsLabel } from './client-hint.jsx'
 import { Button } from './client-primitives.jsx'
 import { SUPPORT_ISSUE_URL } from './client-shared.js'
@@ -14,6 +15,7 @@ function formatHealthStatus(t, item) {
 }
 
 export function DiagnosticsCard({ rpc, t, diagnostics }) {
+  const { format } = useDateTime()
   const [report, setReport] = useState()
   const [download, setDownload] = useState()
   const [busy, setBusy] = useState(false)
@@ -76,7 +78,7 @@ export function DiagnosticsCard({ rpc, t, diagnostics }) {
     {report?.timeline?.length > 0 && <details className="codexAdvancedFold codexAdvancedInline">
       <summary>{t('activityTimeline')}</summary>
       {report.timeline.slice().reverse().map(({event,time,source,ms,total},index) => <div className="codexInlineStats" key={index}>
-        <time>{new Date(time).toLocaleTimeString()}</time>
+        <time>{format(time, 'time')}</time>
         <span>{t('event_' + event)} {source ? ' · ' + source : ''}{total != null && ' × ' + total}</span>
         <span>{ms !== undefined ? ms.toLocaleString() + ' ms' : ''}</span>
       </div>)}

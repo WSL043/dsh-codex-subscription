@@ -158,10 +158,17 @@ button.codexSubscriptionQuotaMode{border:0;background:transparent;font:inherit}
 .codexSubscriptionAccountRow,.codexSubscriptionSectionHead{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .codexSubscriptionStatus{display:flex;align-items:center;gap:8px;font-size:14px;line-height:22px;font-weight:500}
 .codexSubscriptionAccounts{display:flex;flex-direction:column;border-top:1px solid var(--dsw-alias-border-l2)}
-.codexSubscriptionAccount{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:42px;border-bottom:1px solid var(--dsw-alias-border-l2);font-size:13px}
-.codexSubscriptionAccount:last-child{border-bottom:0}
-.codexSubscriptionAccountMain{display:flex;flex-direction:column;gap:2px;padding:6px 0;min-width:0}
+.codexSubscriptionAccount{display:grid;grid-template-columns:minmax(0,1fr) fit-content(72%);gap:2px 10px;padding:6px 0 12px;min-height:42px;font-size:13px}
+.codexSubscriptionAccounts>div+div>.codexSubscriptionAccount{border-top:1px solid var(--dsw-alias-border-l2)}
+.codexSubscriptionAccountMain{display:flex;flex-direction:column;gap:2px;min-width:0}
+.codexSubscriptionAccount>.codexSubscriptionActions{grid-area:1/2/3;min-width:0;align-self:center}
 .codexSubscriptionAccountQuota{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:12px;color:var(--dsw-alias-text-l2)}
+.codexAccountPeriods,.codexQuotaComparison{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:10px;grid-column:1/-1;margin-top:6px}
+.codexQuotaComparison{grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));row-gap:8px}
+.codexQuotaComparison>section{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:subgrid}
+.codexQuotaComparison h4{margin:0;font:inherit;font-size:12px;font-weight:600;line-height:20px;overflow-wrap:anywhere}
+.codexQuotaComparison>section:first-child h4{color:var(--dsw-alias-label-secondary)}
+.codexAccountPeriods .codexQuotaPeriod,.codexQuotaComparison .codexQuotaPeriod{padding:8px 10px;border:1px solid var(--dsw-alias-border-l3);border-radius:10px}
 .codexSubscriptionAccount[data-active=true] .codexSubscriptionEmail,.codexSubscriptionAccount[data-active=true]>span{font-weight:600}
 .codexSubscriptionEmail{max-width:100%;overflow:hidden;padding:2px 4px;border:0;border-radius:5px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;text-align:left;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
 .codexSubscriptionEmail:hover{background:var(--dsw-alias-interactive-bg-hover)}
@@ -202,10 +209,10 @@ button.codexSubscriptionQuotaMode{border:0;background:transparent;font:inherit}
 .codexSubscriptionHistoryRefresh:disabled{opacity:.5;cursor:default}
 .codexSubscriptionHistory>summary{cursor:pointer;font-size:13px;font-weight:500;color:var(--dsw-alias-label-secondary)}
 .codexSubscriptionHistoryPeriods{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px}
-.codexSubscriptionHistoryPeriods button{height:26px;padding:0 10px;border:1px solid var(--dsw-alias-border-l3);border-radius:13px;background:transparent;color:inherit;font-size:12px;cursor:pointer}
+.codexSubscriptionHistoryPeriods button{min-height:26px;max-width:100%;white-space:normal;overflow-wrap:anywhere;padding:0 10px;border:1px solid var(--dsw-alias-border-l3);border-radius:13px;background:transparent;color:inherit;font-size:12px;cursor:pointer}
 .codexSubscriptionHistoryPeriods button[aria-pressed=true]{background:var(--dsw-alias-interactive-bg-hover);border-color:var(--dsw-alias-border-inverted)}
 .codexSubscriptionHistoryPicker{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:6px 0 10px}
-.codexSubscriptionHistoryTrigger{min-width:190px;max-width:100%;font-variant-numeric:tabular-nums}
+.codexFlat .codexSubscriptionHistoryTrigger.codexSubscriptionContextTrigger{min-width:min(190px,100%);height:auto;max-width:100%;white-space:normal;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .codexSubscriptionHistoryTriggerMeta{margin-left:auto;color:var(--dsw-alias-label-tertiary);font-weight:500}
 .codexSubscriptionHistoryPager{display:inline-flex;align-items:center;gap:4px}
 .codexSubscriptionHistoryStep{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:15px;line-height:1;cursor:pointer}
@@ -232,17 +239,21 @@ button.codexSubscriptionQuotaMode{border:0;background:transparent;font:inherit}
 .codexSubscriptionHistoryRow progress::-webkit-progress-value{background:var(--dsw-alias-brand-primary,#3964fe);border-radius:999px}
 .codexSubscriptionHistoryRow progress::-moz-progress-bar{background:var(--dsw-alias-brand-primary,#3964fe);border-radius:999px}
 .codexSubscriptionHistoryRow strong{text-align:right;font-weight:500}
-.codexSubscriptionLimits{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:6px}
+.codexSubscriptionLimits{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:6px}
+.codexSubscriptionLimit,.codexSubscriptionSpendLimit{container:codexLimit / inline-size;overflow-wrap:anywhere}
 .codexSubscriptionLimit{min-width:0;border-radius:10px;padding:9px 12px;background:var(--dsw-alias-bg-module-platform);display:flex;flex-direction:column;gap:6px}
 .codexSubscriptionLimitTop{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
 .codexSubscriptionLimitLabel{font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
-.codexSubscriptionLimit strong{font:600 18px/24px ui-monospace,SFMono-Regular,Consolas,monospace;font-variant-numeric:tabular-nums}
+.codexSubscriptionLimit strong{flex:none;max-width:60%;font:600 18px/24px ui-monospace,SFMono-Regular,Consolas,monospace;font-variant-numeric:tabular-nums}
 .codexSubscriptionLimit progress{width:100%;height:4px;border:0;border-radius:999px;overflow:hidden;background:var(--dsw-alias-border-l3);accent-color:var(--dsw-alias-brand-primary,#3964fe);-webkit-appearance:none;appearance:none}
 .codexSubscriptionLimit progress::-webkit-progress-bar{background:var(--dsw-alias-border-l3);border-radius:999px}
 .codexSubscriptionLimit progress::-webkit-progress-value{background:var(--dsw-alias-brand-primary,#3964fe);border-radius:999px}
 .codexSubscriptionLimit progress::-moz-progress-bar{background:var(--dsw-alias-brand-primary,#3964fe);border-radius:999px}
-.codexSubscriptionLimitMeta{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:11px;line-height:17px;color:var(--dsw-alias-label-tertiary)}
-.codexSubscriptionLimitPeriod{display:flex;gap:8px;flex-wrap:wrap}
+.codexSubscriptionLimitMeta{display:grid;grid-template-columns:minmax(0,1fr) min(69%,17em);gap:2px 8px;align-items:baseline;font-size:11px;line-height:17px;color:var(--dsw-alias-label-tertiary)}
+.codexSubscriptionLimitMeta>.codexQuotaReset:only-child{grid-column:1/-1}
+.codexSubscriptionLimitPeriod{display:flex;gap:2px 8px;flex-wrap:wrap}
+@container codexLimit (width < 235px){.codexSubscriptionLimitTop{gap:6px}.codexSubscriptionLimitLabel{font-size:11px}}
+@container codexLimit (width < 210px){.codexSubscriptionLimitMeta{grid-template-columns:minmax(0,1fr)}}
 .codexSubscriptionSearch>.codexSubscriptionSearchOptions{margin-top:0;padding-top:2px;border-top:1px solid var(--dsw-alias-border-l2);font-size:12px}
 .codexSubscriptionDivider+.codexSubscriptionDivider{display:none}
 .codexSubscriptionPickerModels{display:flex;flex-direction:column;padding-block:4px}
@@ -313,6 +324,7 @@ button.codexSubscriptionQuotaMode{border:0;background:transparent;font:inherit}
 .codexSubscriptionSpendLimit{display:flex;flex-direction:column;gap:8px}
 .codexSubscriptionSpendTop{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
 .codexSubscriptionSpendTop strong{font:600 16px/22px ui-monospace,SFMono-Regular,Consolas,monospace;font-variant-numeric:tabular-nums}
+@container codexLimit (width < 235px){.codexSubscriptionSpendTop{flex-wrap:wrap;gap:4px}}
 .codexSubscriptionSpendLimit progress{width:100%;height:6px;border:0;border-radius:999px;overflow:hidden;background:var(--dsw-alias-border-l3);accent-color:var(--dsw-alias-brand-primary,#3964fe);-webkit-appearance:none;appearance:none}
 .codexSubscriptionSpendLimit progress::-webkit-progress-bar{background:var(--dsw-alias-border-l3);border-radius:999px}
 .codexSubscriptionSpendLimit progress::-webkit-progress-value{background:var(--dsw-alias-brand-primary,#3964fe);border-radius:999px}
@@ -328,10 +340,17 @@ button.codexSubscriptionQuotaMode{border:0;background:transparent;font:inherit}
 .codexQuotaCompactWindow{display:inline-flex;align-items:center;gap:5px;min-width:0;max-width:min(380px,55vw)}
 .codexQuotaCompactWindow>span:last-child{overflow:hidden;text-overflow:ellipsis}
 .codexQuotaPopover{position:fixed;z-index:1000;width:max-content;max-width:calc(100vw - 24px);max-height:calc(100vh - 24px);overflow:auto;box-sizing:border-box;padding:8px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:9px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:0 4px 16px #0002;font-size:12px;line-height:20px;outline:none}
-.codexQuotaDetail+ .codexQuotaDetail{margin-top:5px;padding-top:5px;border-top:1px solid var(--dsw-alias-border-l2)}
-.codexQuotaDetail>div{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.codexQuotaDetail strong{font-weight:500}
-.codexQuotaReset,.codexQuotaDetail p{color:var(--dsw-alias-label-tertiary);margin:0;font-size:12px}
+.codexQuotaPopover:not(.codexTaskPanel){width:296px;white-space:normal;overflow-wrap:anywhere}
+.codexQuotaPopover:not(.codexTaskPanel):is(:lang(ru),:lang(de),:lang(fr),:lang(es),:lang(pt)){width:328px}
+.codexQuotaDetail+.codexQuotaDetail{margin-top:5px;padding-top:5px;border-top:1px solid var(--dsw-alias-border-l2)}
+.codexQuotaDetail p{color:var(--dsw-alias-label-tertiary);margin:0;font-size:12px}
+.codexQuotaPeriod{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:10px;align-items:start;min-width:0;overflow-wrap:anywhere;font-size:12px;line-height:20px}
+.codexQuotaBalance,.codexQuotaReset{display:flex;flex-direction:column;gap:2px;min-width:0;font-variant-numeric:tabular-nums;font-weight:400;color:var(--dsw-alias-label-secondary)}
+.codexQuotaTitle{font-weight:500;color:var(--dsw-alias-label-primary)}
+.codexQuotaPercent{color:var(--dsw-alias-label-primary);white-space:nowrap}
+.codexQuotaReset{align-items:flex-end;text-align:end}
+.codexQuotaMoment{display:flex;align-items:center;gap:5px;max-width:100%}
+.codexQuotaMoment svg{flex:none;color:var(--dsw-alias-label-tertiary)}
 .codexComposerQuotaBar{display:block;width:40px;height:4px;border:0;border-radius:999px;overflow:hidden;background:var(--dsw-alias-border-l3);accent-color:var(--dsw-alias-label-secondary);-webkit-appearance:none;appearance:none}
 .codexComposerQuotaBar::-webkit-progress-bar{background:var(--dsw-alias-border-l3);border-radius:999px}
 .codexComposerQuotaBar::-webkit-progress-value{background:var(--dsw-alias-label-secondary);border-radius:999px}
@@ -355,9 +374,7 @@ button.codexSubscriptionQuotaMode{border:0;background:transparent;font:inherit}
 @container (max-width:480px){.codexSubscriptionAccountRow,.codexSubscriptionSectionHead{align-items:flex-start;flex-direction:column}
 .codexSubscriptionActions{width:100%}
 .codexSubscriptionSearchChoices{grid-template-columns:1fr}}
-/* Reserve the account buttons' natural width and let email/quota text shrink.
-   Match the narrow layout's boundary exactly, including fractional CSS widths. */
-@container (width > 480px){.codexSubscriptionAccount>.codexSubscriptionActions{flex-wrap:nowrap;flex:0 0 auto}}
+@container (max-width:620px){.codexSubscriptionAccount{grid-template-columns:minmax(0,1fr)}.codexSubscriptionAccount>.codexSubscriptionActions{grid-area:auto;margin-top:4px}}
 .codexSubscriptionRuntime .codexSubscriptionPreference{flex-wrap:wrap;align-items:flex-start}
 .codexSubscriptionRuntime .codexSubscriptionPreference>span{flex:1;min-width:180px;font-size:12px;color:var(--dsw-alias-label-secondary)}
 @media(max-width:640px){.codexSubscriptionCard{padding:14px}}
@@ -480,6 +497,12 @@ a.codexVoiceCall{display:flex;align-items:center;justify-content:center;box-sizi
 .codexFlat .codexSubscriptionPreferenceLabel small,.codexFlat .codexFeatureTitle small{line-height:16px;height:16px;display:inline-flex;align-items:center}
 .codexFlat .codexSubscriptionPreferenceHint,.codexFlat .codexFeatureSummary{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}
 .codexFlat .codexSubscriptionPreferenceCopy{gap:0}
+.codexTimePreference{container:codexTime / inline-size}
+.codexTimePreference label{cursor:pointer}
+.codexTimePreference .codexSubscriptionPreferenceHint{white-space:pre-line;font-variant-numeric:tabular-nums}
+.codexTimePreference>.codexSubscriptionContextTrigger{min-width:min(150px,100%);max-width:100%}
+@container codexTime (max-width:446px){.codexTimePreference>.codexSubscriptionPreferenceCopy{flex-basis:0}}
+@container codexTime (max-width:310px){.codexTimePreference>.codexSubscriptionContextTrigger{width:100%}}
 .codexFlat .codexComposerMenuGroup>.codexSubscriptionPreference:not(:last-child){border-bottom:0;padding-bottom:0}
 .codexFlat .codexComposerMenuOption{padding-inline-start:16px;min-height:40px}
 .codexComposerSpeedShortcutSetting>.codexSubscriptionPreferenceCopy{flex:1 1 auto}

@@ -1,6 +1,7 @@
 import { SettingsSearch } from './settings-search.jsx'
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { PROJECT_URL, useAccountStatusSnapshot, usePreferenceSnapshot } from './client-shared.js'
+import { DateTimeContext } from './client-date-time.js'
 import { Button } from './client-primitives.jsx'
 import { CreatePage, FeatureOverview, ModelsPage, MorePage, QuotaSettingsCard, ToolsPage } from './client-pages.jsx'
 import { composerPredictionAccountKey } from './composer-prediction-controller.js'
@@ -62,6 +63,11 @@ export function ProjectAction({ subject, t }) {
   return subject?.kind === 'bundle' && subject.pkg.name === 'dsh-codex-subscription' ? <ProjectLink t={t} /> : null
 }
 
+function SettingsTime({ preference, active, children }) {
+  const { dateTimeFormat, showQuotaCountdown } = usePreferenceSnapshot(preference)
+  return <DateTimeContext.Provider value={{ dateTimeFormat, showQuotaCountdown, active }}>{children}</DateTimeContext.Provider>
+}
+
 export function CodexSection({ preference, rpc, accountStatus, t, diagnostics, defaultModel, embedded = false, close, openSubagentBundle, webSettingsContext }) {
   const [tab, setTab] = useState('start')
   const [visited, setVisited] = useState(() => new Set(['start']))
@@ -99,10 +105,11 @@ export function CodexSection({ preference, rpc, accountStatus, t, diagnostics, d
         }}>{t(`settingsTab_${value}`)}</button>)}
     </div>
     <Notices preference={preference} t={t} tab={tab} signedIn={account === undefined ? undefined : account.authenticated === true} go={selectTab} />
+    <SettingsTime preference={preference} active={tab === 'start'}>
     <div className="codexFlat" role="tabpanel" id={`${id}-start`} aria-labelledby={`${id}-start-tab`} hidden={tab !== 'start'}>
     {accountSnapshot.status === 'error' ? <AccountFailureCard accountStatus={accountStatus} snapshot={accountSnapshot} t={t} rpc={rpc} onRecovered={accountChanged} /> : <AccountCard rpc={rpc} t={t} account={account} setAccount={setAccount} onSignedOut={accountChanged} active={tab === 'start'} revision={resetKey} />}
     {account === undefined ? null : <UsageCard key={resetKey} rpc={rpc} t={t} signedIn={account.authenticated === true} resetKey={resetKey} preference={preference} />}
-    <QuotaSettingsCard preference={preference} t={t} />
+    <QuotaSettingsCard preference={preference} t={t} rpc={rpc} active={tab === 'start'} signedIn={account?.authenticated === true} />
     <FeatureOverview preference={preference} t={t} go={selectTab} webSettingsContext={webSettingsContext} />
     </div>
     <div className="codexFlat" role="tabpanel" id={`${id}-models`} aria-labelledby={`${id}-models-tab`} hidden={tab !== 'models'}>{visited.has('models') && <ModelsPage preference={preference} t={t} defaultModel={defaultModel}
@@ -111,5 +118,6 @@ export function CodexSection({ preference, rpc, accountStatus, t, diagnostics, d
       openSubagentBundle={openSubagentBundle && (() => { openSubagentBundle(); if (!embedded) close?.() })} />}</div>
     <div className="codexFlat" role="tabpanel" id={`${id}-create`} aria-labelledby={`${id}-create-tab`} hidden={tab !== 'create'}>{visited.has('create') && <CreatePage preference={preference} t={t} />}</div>
     <div className="codexFlat" role="tabpanel" id={`${id}-more`} aria-labelledby={`${id}-more-tab`} hidden={tab !== 'more'}>{visited.has('more') && <MorePage preference={preference} rpc={rpc} t={t} diagnostics={diagnostics} active={tab === 'more'} />}</div>
+    </SettingsTime>
   </section>
 }

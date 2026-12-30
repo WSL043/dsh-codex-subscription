@@ -1,7 +1,9 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useDateTime } from './client-date-time.js'
 import { CHANNEL } from './rpc-contract.js'
 
 export function SleepCounter({sessionId, available, directory, rpc, t}) {
+  const { format } = useDateTime()
   const { current } = useSyncExternalStore(fn => directory.subscribe(fn), () => directory.getSnapshot())
   const active = available && current?.provider === 'openai-codex' && current.reasoningEffort === 'persistent'
   const [value, setValue] = useState()
@@ -22,7 +24,7 @@ export function SleepCounter({sessionId, available, directory, rpc, t}) {
     return () => { controller.abort(); clearTimeout(timer); setValue(undefined) }
   }, [active, sessionId, rpc])
   if (!active || !value || value.sessionId !== sessionId) return null
-  const until = new Date(value.deadline).toLocaleTimeString()
+  const until = format(value.deadline, 'time')
   const elapsed = Math.max(0, Math.round((value.elapsed + Date.now() - value.start)/1000))
   const hint = t('sleepUntil') + ' ' + until + ' · ' + t('sleepElapsed') + ' ' + elapsed + 's'
   return <button className="codexSleepCounter" type="button" title={hint} aria-label={hint + ' · ' + t('sleepWake')}

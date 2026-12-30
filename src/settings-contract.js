@@ -12,6 +12,11 @@ export const QUICK_QUOTA_MODE_PERCENT = 'percent'
 export const QUICK_QUOTA_MODE_BAR = 'bar'
 export const QUICK_QUOTA_MODE_FORECAST = 'forecast'
 export const DEFAULT_QUICK_QUOTA_MODE = QUICK_QUOTA_MODE_OFF
+export const SHOW_QUOTA_COUNTDOWN_FIELD = 'showQuotaCountdown'
+export const DEFAULT_SHOW_QUOTA_COUNTDOWN = true
+export const DATE_TIME_FORMAT_FIELD = 'dateTimeFormat'
+export const DATE_TIME_FORMATS = Object.freeze(['auto', 'eu', 'us', 'iso', 'shortMonth'])
+export const DEFAULT_DATE_TIME_FORMAT = 'auto'
 export const SEARCH_PROVIDER_FIELD = 'searchProvider'
 export const SEARCH_PROVIDER_AUTO = 'auto'
 export const SEARCH_PROVIDER_DSH = 'dsh'
@@ -121,6 +126,8 @@ export const CUSTOM_CONTEXT_MODEL_DEFAULTS = Object.freeze({
 
 export const normalizeAutoQuotaRetry = value => typeof value === 'boolean' ? value : DEFAULT_AUTO_QUOTA_RETRY
 export const normalizeAccountFailover = value => typeof value === 'boolean' ? value : DEFAULT_ACCOUNT_FAILOVER
+export const normalizeShowQuotaCountdown = value => typeof value === 'boolean' ? value : DEFAULT_SHOW_QUOTA_COUNTDOWN
+export const normalizeDateTimeFormat = value => DATE_TIME_FORMATS.includes(value) ? value : DEFAULT_DATE_TIME_FORMAT
 
 export const normalizeDisabledModels = value => Array.isArray(value)
   ? [...new Set(value.filter(id => typeof id === 'string' && /^[a-z][a-z0-9._-]{0,79}$/u.test(id)))].slice(0, 100)

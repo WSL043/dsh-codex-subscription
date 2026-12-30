@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
+import { useDateTime } from './client-date-time.js'
 import { recoveryCall } from './client-recovery.js'
 import { accessFailureText, fill, uiLocale } from './client-shared.js'
 import { heatmapCells, firstWeekday, formatDuration } from './usage-heatmap.js'
 
-// Numbers and dates follow the language DSH shows, not the browser's.
+// Numbers and the first weekday follow the language DSH shows, not the browser's.
 export { uiLocale }
 const WEEKS = 26
 const compact = value => new Intl.NumberFormat(uiLocale(), { notation: 'compact', maximumFractionDigits: 1 }).format(value)
 
 // The last half year of daily token use as a calendar grid, one cell per day, darker means busier.
 export function UsageHeatmap({ days, t }) {
+  const { format } = useDateTime()
   const [weeks, setWeeks] = useState(WEEKS)
   const [day, setDay] = useState()
   const cells = heatmapCells(days, { weeks, firstDay: firstWeekday(uiLocale()) })
@@ -18,7 +20,7 @@ export function UsageHeatmap({ days, t }) {
   const known = new Set(days.map(d => d.date))
   const position = Math.max(0, day ? cells.findIndex(c => c.date === day) : cells.length - 1)
   const selected = cells[position]
-  const describe = cell => cell.date + ' · ' + (!known.has(cell.date) ? '—' : cell.tokens === 0 ? t('overviewNoUse') : fill(t('overviewTokens'), {value:cell.tokens.toLocaleString(uiLocale())}))
+  const describe = cell => format(cell.date, 'date') + ' ' + (!known.has(cell.date) ? '-' : cell.tokens === 0 ? t('overviewNoUse') : fill(t('overviewTokens'), {value:cell.tokens.toLocaleString(uiLocale())}))
   return <>
     <div className="codexInlineStats">
       <select aria-label={t('overviewHeatmap')} value={weeks} onChange={e => setWeeks(Number(e.target.value))}>

@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button, Switch } from './client-primitives.jsx'
 import { recoveryCall } from './client-recovery.js'
-import { notifyQuickQuota, percent, uiLocale, windowLabel } from './client-shared.js'
+import { notifyQuickQuota } from './client-shared.js'
+import { orderedQuotaWindows, QuotaPeriod } from './client-quota-period.jsx'
 
-function reading(w) {
-  if (!w) return '—'
-  const reset = w.resetsAt && new Date(w.resetsAt * 1000).toLocaleString(uiLocale(),
-    { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
-  return percent(w.remainingPercent) + '%' + (reset ? ' · ' + reset : '')
+function ProbeComparison({ before = [], after = [], t }) {
+  const periods = orderedQuotaWindows(new Map([...before, ...after].map(quota => [quota.windowSeconds, quota])).values())
+  const column = (windows, previous) => <section style={{ gridRow: `span ${periods.length + 1}` }}>
+    <h4>{t(previous ? 'probeBefore' : 'probeAfter')}</h4>
+    {periods.map(({ windowSeconds }) => <QuotaPeriod key={windowSeconds} windowSeconds={windowSeconds} t={t}
+      quota={windows.find(quota => quota.windowSeconds === windowSeconds)} previous={previous} />)}
+  </section>
+  return <div className="codexQuotaComparison">{column(before, true)}{column(after, false)}</div>
 }
 
 export function QuotaProbe({ rpc, accounts, names, entries, t, disabled, refresh }) {
@@ -54,12 +58,10 @@ export function QuotaProbe({ rpc, accounts, names, entries, t, disabled, refresh
             <Switch label={names[i]} checked={checked} disabled={pending || disabled || needsRenewal || (!checked && ids.length >= 4)}
               onChange={on => select(previous => on ? [...new Set([...previous, id])].slice(0, 4) : previous.filter(key => key !== id))} />
           </div>
-          {result && <small className="codexSubscriptionAccountQuota" role="status">
-            <span>{t('probe_' + result.status)}</span>
-            {result.windows?.length ? result.windows.map(w => <span key={w.windowSeconds}>
-              {windowLabel(w.windowSeconds, t)} · {reading(result.before?.find(old => old.windowSeconds === w.windowSeconds))} → {reading(w)}
-            </span>) : t('accountQuotaNone')}
-          </small>}
+          {result && <div role="status">
+            <small className="codexSubscriptionAccountQuota"><span>{t('probe_' + result.status)}</span>{!result.windows?.length && t('accountQuotaNone')}</small>
+            {result.before?.length || result.windows?.length ? <ProbeComparison before={result.before} after={result.windows} t={t} /> : null}
+          </div>}
         </div>
       })}
       <small>{t('probeNotice')}</small>

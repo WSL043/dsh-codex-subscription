@@ -67,11 +67,11 @@ import {
   ACCOUNT_FAILOVER_FIELD, AUTO_QUOTA_RETRY_FIELD, CONNECTOR_ACCOUNT_FIELD, CONNECTORS_FIELD,
   CONTEXT_MODE_FIELD, CUSTOM_CONTEXT_MODEL_CAPS, CUSTOM_CONTEXT_MODEL_DEFAULTS,
   CUSTOM_CONTEXT_MODEL_FIELDS, CUSTOM_CONTEXT_WINDOW_FIELD, CUSTOM_INSTRUCTIONS_FIELD,
-  CUSTOM_INSTRUCTIONS_LIMIT, DEFAULT_ACCOUNT_FAILOVER, DEFAULT_AUTO_QUOTA_RETRY,
+  CUSTOM_INSTRUCTIONS_LIMIT, DATE_TIME_FORMAT_FIELD, DEFAULT_ACCOUNT_FAILOVER, DEFAULT_AUTO_QUOTA_RETRY,
   DEFAULT_CONNECTOR_ACCOUNT, DEFAULT_CUSTOM_CONTEXT_WINDOW, DEFAULT_REASONING_EFFORT_FIELD,
-  DISABLED_MODELS_FIELD, INPUT_IMAGE_DETAIL_FIELD, LEGACY_QUICK_QUOTA_FIELD,
+  DEFAULT_SHOW_QUOTA_COUNTDOWN, DISABLED_MODELS_FIELD, INPUT_IMAGE_DETAIL_FIELD, LEGACY_QUICK_QUOTA_FIELD,
   MAX_CONNECTOR_ACCOUNT_LENGTH, QUICK_QUOTA_MODE_FIELD, QUICK_QUOTA_MODE_FORECAST,
-  REASONING_SUMMARY_FIELD, RETRY_POLICY_FIELD,
+  REASONING_SUMMARY_FIELD, RETRY_POLICY_FIELD, SHOW_QUOTA_COUNTDOWN_FIELD,
   SPEED_MODE_FIELD, STREAM_IDLE_TIMEOUT_MINUTES_FIELD, normalizeConnectorMode,
   normalizeContextMode, normalizeCustomContextWindow, normalizeDefaultReasoningEffort,
   normalizeDisabledModels, normalizeQuickQuotaMode, normalizeRetryPolicy,
@@ -142,6 +142,7 @@ const settingsFields = {
   [DISABLED_MODELS_FIELD]: z.transform(z.array(z.string()).max(100), normalizeDisabledModels).default([]),
   [AUTO_QUOTA_RETRY_FIELD]: z.boolean().default(DEFAULT_AUTO_QUOTA_RETRY),
   [ACCOUNT_FAILOVER_FIELD]: z.boolean().default(DEFAULT_ACCOUNT_FAILOVER),
+  [SHOW_QUOTA_COUNTDOWN_FIELD]: z.boolean().default(DEFAULT_SHOW_QUOTA_COUNTDOWN),
   [CUSTOM_INSTRUCTIONS_FIELD]: z.string().max(CUSTOM_INSTRUCTIONS_LIMIT).default(''),
   subagentDefaultModel: z.transform(z.string().max(80), normalizeSubagentModel).default(''),
   subagentNativeFallback: z.boolean().default(true),
@@ -933,13 +934,16 @@ export function apply(ctx, config = {}) {
   })
   ctx.effect(() => {
     let forecasting = false
-    const warmForecast = value => {
+    const warmForecast = (value, previous) => {
       const next = normalizeQuickQuotaMode(value[QUICK_QUOTA_MODE_FIELD], value[LEGACY_QUICK_QUOTA_FIELD]) === QUICK_QUOTA_MODE_FORECAST
       if (!next) {
         if (forecasting) void usageReader.clear().catch(error => ctx.logger?.debug?.('could not clear Codex quota forecast: %s', error.message))
         forecasting = false
         return
       }
+      // Saving the time display must not trigger a new quota request.
+      if (forecasting && (value[DATE_TIME_FORMAT_FIELD] !== previous[DATE_TIME_FORMAT_FIELD]
+        || value[SHOW_QUOTA_COUNTDOWN_FIELD] !== previous[SHOW_QUOTA_COUNTDOWN_FIELD])) return
       forecasting = true
       void usageReader.read().catch(error => ctx.logger?.debug?.('could not warm Codex quota forecast: %s', error.message))
     }

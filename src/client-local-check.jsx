@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useDateTime } from './client-date-time.js'
 import { CHANNEL, unwrap } from './rpc-contract.js'
 import { Button } from './client-primitives.jsx'
 import { Hint } from './client-hint.jsx'
@@ -6,6 +7,7 @@ import { Hint } from './client-hint.jsx'
 // All checks read local state. Opening the panel cannot trigger a search,
 // launch a child process, request permissions or authenticate the user.
 export function LocalCheck({rpc, active, t, subagent, accountSnapshot, retryAccount, openSubagentBundle}) {
+  const { format } = useDateTime()
   const [open, setOpen] = useState(false)
   const [revision, refresh] = useState(0)
   const [value, setValue] = useState()
@@ -53,7 +55,7 @@ export function LocalCheck({rpc, active, t, subagent, accountSnapshot, retryAcco
       {last?.total === 0 && <Hint>{t('searchDomainsHint')}</Hint>}
       {last?.event === 'searchUnavailable' && <Hint>{t('checkSearch')}</Hint>}
       {value.slice().reverse().map(({time,event,source,total,ms},i) => <div className="codexInlineStats" key={i}>
-        <time>{new Date(time).toLocaleTimeString()}</time>
+        <time>{format(time, 'time')}</time>
         <span>{t('event_' + event)}{total != null && ' · ' + total}</span>
         <span>{source === 'codex-subscription-fetch' ? 'Codex' : source === 'deepseek-fetch-api' ? 'DeepSeek' : source}
           {ms != null && ' · ' + ms + ' ms'}</span>

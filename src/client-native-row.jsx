@@ -1,7 +1,9 @@
 import { useState } from 'react'
+import { useDateTime } from './client-date-time.js'
 import { nativeAction, nativeTime, nativeUsageText, nativePhase } from './client-native-activity.js'
 
 export function NativeRow({ row, rpc, sessionId, refresh, time, error, t }) {
+  const { format } = useDateTime()
   const [busy, setBusy] = useState(false)
   const [confirm, setConfirm] = useState(false)
   const [message, setMessage] = useState('')
@@ -31,8 +33,8 @@ export function NativeRow({ row, rpc, sessionId, refresh, time, error, t }) {
     <small>{nativeUsageText(row,t)}</small>
     <details>
       <summary>{t('nativeHistory')}</summary>
-      {row.events.map((event, i) => <div key={i}>{new Date(event.at).toLocaleTimeString()} · {nativePhase(event.text,t)}</div>)}
-      {row.end && <div>{new Date(row.end).toLocaleTimeString()} · {nativePhase(row.status,t)}</div>}
+      {row.events.map((event, i) => <div key={i}>{format(event.at, 'time')} {nativePhase(event.text,t)}</div>)}
+      {row.end && <div>{format(row.end, 'time')} {nativePhase(row.status,t)}</div>}
     </details>
     {!row.end && <>
       <button type="button" disabled={busy || row.stopping || error}

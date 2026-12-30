@@ -69,7 +69,7 @@ export const notifyQuickQuota = () => window.dispatchEvent(new Event(QUICK_QUOTA
 
 const formatQuotaForecastView = (view, t, options) => {
   if (view.kind !== 'time') return t(({ resolution: 'forecastResolution', 'changing-pace': 'forecastChanging', stale: 'forecastStale', idle: 'quotaForecastIdle', reset: 'quotaForecastUntilReset', exhausted: 'quotaExhausted' })[view.kind] ?? 'quotaForecastCalibrating')
-  const when = formatQuotaRunout(view, { t, locale: options.locale ?? uiLocale(), now: options.now, timeZone: options.timeZone })
+  const when = formatQuotaRunout(view, { t, locale: options.locale ?? uiLocale(), now: options.now, timeZone: options.timeZone, dateTimeFormat: options.dateTimeFormat })
   return fill(t(view.provisional ? 'quotaForecastRoughAt' : 'quotaForecastAt'), { when })
 }
 
