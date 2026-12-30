@@ -410,6 +410,8 @@ export const en = {
   "accountAtLaunch": "Global at launch",
   "accountUnavailable": "Account unavailable",
   "inferenceActive": "Current",
+  "subagentNativeFallbackTitle": "Route non-Codex models to DSH",
+  "subagentNativeFallbackHint": "When an independent subtask explicitly selects another DSH-authorized provider, run it on DSH’s native subagent engine while keeping DSH’s model authorization and depth limits.",
   "runtimeAutoAdapter": "Match the DSH version automatically",
   "runtimeAutoHint": "Use the matching adapter or download it from npm into a private cache.",
   "runtimeGlobalCli": "Prefer global Codex CLI",

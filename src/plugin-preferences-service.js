@@ -108,6 +108,7 @@ export function createPluginPreferencesService({
         composerModelPicker: normalizeComposerModelPicker(settings.get().composerModelPicker),
         otherModels: settings.get().otherModels === 'off' ? 'off' : 'on',
         subagentBackend: settings.get().subagentBackend ?? 'dsh',
+        subagentNativeFallback: settings.get().subagentNativeFallback !== false,
         subagentDefaultModel: normalizeSubagentModel(settings.get().subagentDefaultModel),
         subagentDefaultEffort: normalizeSubagentEffort(settings.get().subagentDefaultEffort),
         subagentModels: subagentDefaults.list(),

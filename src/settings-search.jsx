@@ -3,7 +3,7 @@ import { useState } from 'react'
 const sections = {
   start: ['quotaSettingsTitle','autoQuotaRetry','quotaAlerts','historyTitle','creditsFoldTitle','overviewTitle','featureOverviewTitle'],
   models: ['pickerModelsTitle','effortVisibility','defaultModelTitle','defaultReasoningEffort','defaultSpeedTitle','speedShortcutTitle','customInstructionsTitle','contextTitle','reviewModelTitle','verbosityTitle','modelsSectionTitle','compactionTitle','answerStyleTitle','connectionTitle','advancedTitle','streamIdleTimeoutTitle','legacyModelPicker','composerPredictions','reasoningSummary','inputImageDetail','reasoningCache','retryPolicy'],
-  tools: ['skydiveTitle','searchTitle','fetchTitle','connectors','subagentBackendTitle','otherModelsTitle'],
+  tools: ['skydiveTitle','searchTitle','fetchTitle','connectors','subagentBackendTitle','subagentNativeFallbackTitle','otherModelsTitle'],
   create: ['imageSettings','featureSketchTitle','imageAdvancedTitle','imageGenerationRow','imageEditingRow','imageShortcutRow','imageViewerRow','imageModel','imageQuality'],
   more: ['remoteTitle','voiceTitle','storageForecast','diagnostics','diagnosticsHealthTitle'],
 }

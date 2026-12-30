@@ -166,6 +166,12 @@ function buildPreferencePatch(payload) {
     }
     patch[CONNECTOR_ACCOUNT_FIELD] = id
   }
+  if (Object.hasOwn(payload ?? {}, 'subagentNativeFallback')) {
+    if (typeof payload.subagentNativeFallback !== 'boolean') {
+      return { error: publicError('invalid-input', 'Invalid subtask fallback') }
+    }
+    patch.subagentNativeFallback = payload.subagentNativeFallback
+  }
   if (['subagentAutoAdapter', 'subagentPreferGlobal', 'subagentGlobalPath'].some(key => Object.hasOwn(payload ?? {}, key))) {
     const { subagentAutoAdapter, subagentPreferGlobal, subagentGlobalPath } = payload
     if (typeof subagentAutoAdapter !== 'boolean' || typeof subagentPreferGlobal !== 'boolean' ||

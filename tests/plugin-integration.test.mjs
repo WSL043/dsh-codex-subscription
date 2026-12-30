@@ -7,6 +7,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PiAiAdapter } from '@deepseek-ai/dsh-llm-pi-ai'
+import * as dshLlm from '@deepseek-ai/dsh-llm'
 import { credentialKey } from '@deepseek-ai/dsh-credentials'
 import { openaiCodexProvider } from '../src/pi-ai-runtime.js'
 import { CODEX_USAGE_URL } from '../src/usage.js'
@@ -708,17 +709,57 @@ test('plugin registers one Codex route, subscription image tool, and DSH-trusted
   assert.equal(profile.streamIdleTimeoutMs, 10 * 60 * 1000)
   assert.deepEqual({
     maxRequestImageBytes: profile.maxRequestImageBytes,
+    maxRequestImages: profile.maxRequestImages,
+    imageOffloadCountQuantum: profile.imageOffloadCountQuantum,
     requestImagePixelBudget: profile.requestImagePixelBudget,
     requestImageMaxBytes: profile.requestImageMaxBytes,
     maxImageBytes: profile.maxImageBytes,
     requestImageBudgetCount: profile.requestImageBudgetCount,
   }, {
     maxRequestImageBytes: 20 * 1024 * 1024,
+    maxRequestImages: 20,
+    imageOffloadCountQuantum: 5,
     requestImagePixelBudget: 2048 * 2048,
     requestImageMaxBytes: 1024 * 1024,
     maxImageBytes: 1024 * 1024,
     requestImageBudgetCount: 20,
   })
+  // Regression (#338): with maxRequestImages (20) and imageOffloadCountQuantum (5) aligned with
+  // 20 MiB / 1 MiB base64, real dsh-llm requiredImageOffload batches 5-image offloads with
+  // zero 1-image-per-step thrashing across 600 screenshot turns.
+  assert.equal(typeof dshLlm.requiredImageOffload, 'function')
+  {
+    const budget = {
+      representation: 'base64',
+      maxBytes: profile.maxRequestImageBytes,
+      maxImages: profile.maxRequestImages,
+      countQuantum: profile.imageOffloadCountQuantum,
+    }
+    const maxRawBytes = Math.floor(profile.maxRequestImageBytes / profile.requestImageBudgetCount / 4) * 3
+    const messages = []
+    let offloads = 0
+    let singleImageOffloads = 0
+    for (let step = 0; step < 600; step++) {
+      messages.push({ role: 'user', content: [{ type: 'image', bytes: maxRawBytes }] })
+      const n = dshLlm.requiredImageOffload(messages, budget, block => block.bytes)
+      if (n > 0) {
+        offloads += 1
+        if (n === 1) singleImageOffloads += 1
+        let remaining = n
+        for (const msg of messages) {
+          for (const block of msg.content) {
+            if (remaining > 0 && block.type === 'image' && block.offloaded !== true) {
+              block.offloaded = true
+              remaining -= 1
+            }
+          }
+        }
+        assert.equal(dshLlm.requiredImageOffload(messages, budget, block => block.bytes), 0, 'batch offload must immediately satisfy both count and byte budgets')
+      }
+    }
+    assert.equal(singleImageOffloads, 0, 'must never thrash with 1-image-per-step offloads (#338)')
+    assert.equal(offloads, 116, '600 screenshots at maxImages=20, countQuantum=5 trigger 116 batch offloads of 5')
+  }
   assert.ok(profile.modelErrors instanceof Map, 'the host adapter reads model diagnostics from the profile on resolution')
   assert.equal(profile.modelErrors.get('gpt-5.5'), undefined, 'a serviceable model records no diagnostic')
   assert.deepEqual(host.searchProviders.map(provider => provider.id), ['codex-subscription', 'codex-subscription-dsh', 'codex-subscription-auto'])
@@ -819,7 +860,7 @@ test('plugin registers one Codex route, subscription image tool, and DSH-trusted
   ] }
   assert.deepEqual(preferenceStatus, {
     ok: true,
-    value: { hiddenEfforts: [], disabledModels: [], autoQuotaRetry: false, accountFailover: false, compactionMode: 'dsh', reasoningCache: 'on', defaultReasoningEffort: 'auto', connectionMode: 'sse', connectors: 'off', connectorAccount: '', sessionConnectors: false, childConnectors: false, childConnectorSource: 'global', childConnectorMode: 'read', reviewModel: 'session', remoteControl: 'off', skydiveAvailable: ['win32','darwin'].includes(process.platform), skydiveWindows: process.platform === 'win32', skydiveWindowsMode: 'status', skydive: 'off', composerPredictions: 'off', composerModelPicker: 'auto', otherModels: 'on', subagentBackend: 'dsh', subagentDefaultModel: '', subagentDefaultEffort: 'auto', subagentModels: [], subagentBackendAvailable: false, subagentRuntimeInstalled: preferenceStatus.value.subagentRuntimeInstalled, subagentAutoAdapter: process.env.DSH_CODEX_AUTO_PREPARE_ADAPTER === '1', subagentPreferGlobal: Boolean(process.env.DSH_CODEX_GLOBAL_CLI), subagentGlobalPath: process.env.DSH_CODEX_GLOBAL_CLI || '', subagentRuntimeInherited: true, ...IMAGE_FEATURE_DEFAULTS, reasoningSummary: 'auto', voiceCall: 'off', voiceVoice: 'cove', voiceLanguage: 'auto', retryPolicy: 'default', imageModel: 'gpt-image-2', imageQuality: 'auto', quickQuotaMode: QUICK_QUOTA_MODE_PERCENT, searchProvider: 'codex', fetchProvider: 'dsh', fetchRoutingAvailable: true, ...fetchOrderStatus, speedMode: SPEED_MODE_STANDARD, speedShortcut: 'off', customInstructions: '', outputVerbosity: OUTPUT_VERBOSITY_DEFAULT, inputImageDetail: 'auto', streamIdleTimeoutMinutes: 10, contextMode: CONTEXT_MODE_STANDARD, customContextWindow: 272_000, customContextGpt54: 1_000_000, customContextGpt54Mini: 400_000, customContextGpt55: 272_000, customContextGpt56: 872_000, customContextGpt6Astra: 272_000, contextModels: activeContextModels, availableModels: preferenceStatus.value.availableModels, verbosityModels, fastModels: preferenceStatus.value.fastModels, ultrafastModels: preferenceStatus.value.ultrafastModels, ultraModels: preferenceStatus.value.ultraModels, catalogStatus: preferenceStatus.value.catalogStatus, customContextModels: {}, searchMode: 'live', searchDomains: [], quotaAlerts: 'important', quotaShortThreshold: 20, quotaLongThreshold: 20, writable: true },
+    value: { hiddenEfforts: [], disabledModels: [], autoQuotaRetry: false, accountFailover: false, compactionMode: 'dsh', reasoningCache: 'on', defaultReasoningEffort: 'auto', connectionMode: 'sse', connectors: 'off', connectorAccount: '', sessionConnectors: false, childConnectors: false, childConnectorSource: 'global', childConnectorMode: 'read', reviewModel: 'session', remoteControl: 'off', skydiveAvailable: ['win32','darwin'].includes(process.platform), skydiveWindows: process.platform === 'win32', skydiveWindowsMode: 'status', skydive: 'off', composerPredictions: 'off', composerModelPicker: 'auto', otherModels: 'on', subagentBackend: 'dsh', subagentNativeFallback: true, subagentDefaultModel: '', subagentDefaultEffort: 'auto', subagentModels: [], subagentBackendAvailable: false, subagentRuntimeInstalled: preferenceStatus.value.subagentRuntimeInstalled, subagentAutoAdapter: process.env.DSH_CODEX_AUTO_PREPARE_ADAPTER === '1', subagentPreferGlobal: Boolean(process.env.DSH_CODEX_GLOBAL_CLI), subagentGlobalPath: process.env.DSH_CODEX_GLOBAL_CLI || '', subagentRuntimeInherited: true, ...IMAGE_FEATURE_DEFAULTS, reasoningSummary: 'auto', voiceCall: 'off', voiceVoice: 'cove', voiceLanguage: 'auto', retryPolicy: 'default', imageModel: 'gpt-image-2', imageQuality: 'auto', quickQuotaMode: QUICK_QUOTA_MODE_PERCENT, searchProvider: 'codex', fetchProvider: 'dsh', fetchRoutingAvailable: true, ...fetchOrderStatus, speedMode: SPEED_MODE_STANDARD, speedShortcut: 'off', customInstructions: '', outputVerbosity: OUTPUT_VERBOSITY_DEFAULT, inputImageDetail: 'auto', streamIdleTimeoutMinutes: 10, contextMode: CONTEXT_MODE_STANDARD, customContextWindow: 272_000, customContextGpt54: 1_000_000, customContextGpt54Mini: 400_000, customContextGpt55: 272_000, customContextGpt56: 872_000, customContextGpt6Astra: 272_000, contextModels: activeContextModels, availableModels: preferenceStatus.value.availableModels, verbosityModels, fastModels: preferenceStatus.value.fastModels, ultrafastModels: preferenceStatus.value.ultrafastModels, ultraModels: preferenceStatus.value.ultraModels, catalogStatus: preferenceStatus.value.catalogStatus, customContextModels: {}, searchMode: 'live', searchDomains: [], quotaAlerts: 'important', quotaShortThreshold: 20, quotaLongThreshold: 20, writable: true },
   })
   const missingConnectorAccount = await host.request('preferences/update', { connectorAccount: 'not-in-the-vault' }, signal)
   assert.equal(missingConnectorAccount.ok, false)
@@ -838,7 +879,7 @@ test('plugin registers one Codex route, subscription image tool, and DSH-trusted
   }, signal)
   assert.deepEqual(preferenceUpdate, {
     ok: true,
-    value: { hiddenEfforts: [], disabledModels: [], autoQuotaRetry: false, accountFailover: false, compactionMode: 'dsh', reasoningCache: 'on', defaultReasoningEffort: 'auto', connectionMode: 'sse', connectors: 'off', connectorAccount: '', sessionConnectors: false, childConnectors: false, childConnectorSource: 'global', childConnectorMode: 'read', reviewModel: 'session', remoteControl: 'off', skydiveAvailable: ['win32','darwin'].includes(process.platform), skydiveWindows: process.platform === 'win32', skydiveWindowsMode: 'status', skydive: 'off', composerPredictions: 'off', composerModelPicker: 'auto', otherModels: 'on', subagentBackend: 'dsh', subagentDefaultModel: '', subagentDefaultEffort: 'auto', subagentModels: [], subagentBackendAvailable: false, subagentRuntimeInstalled: preferenceStatus.value.subagentRuntimeInstalled, subagentAutoAdapter: process.env.DSH_CODEX_AUTO_PREPARE_ADAPTER === '1', subagentPreferGlobal: Boolean(process.env.DSH_CODEX_GLOBAL_CLI), subagentGlobalPath: process.env.DSH_CODEX_GLOBAL_CLI || '', subagentRuntimeInherited: true, ...IMAGE_FEATURE_DEFAULTS, reasoningSummary: 'auto', voiceCall: 'off', voiceVoice: 'cove', voiceLanguage: 'auto', retryPolicy: 'default', imageModel: 'gpt-image-2', imageQuality: 'auto', quickQuotaMode: QUICK_QUOTA_MODE_BAR, searchProvider: 'dsh', fetchProvider: 'dsh', fetchRoutingAvailable: true, ...fetchOrderStatus, speedMode: SPEED_MODE_FAST, speedShortcut: 'off', customInstructions: '', outputVerbosity: OUTPUT_VERBOSITY_DEFAULT, inputImageDetail: 'high', streamIdleTimeoutMinutes: 5, contextMode: CONTEXT_MODE_EXTENDED, customContextWindow: 500_000, customContextGpt54: 1_000_000, customContextGpt54Mini: 400_000, customContextGpt55: 272_000, customContextGpt56: 872_000, customContextGpt6Astra: 272_000, contextModels: activeContextModels, availableModels: preferenceStatus.value.availableModels, verbosityModels, fastModels: preferenceStatus.value.fastModels, ultrafastModels: preferenceStatus.value.ultrafastModels, ultraModels: preferenceStatus.value.ultraModels, catalogStatus: preferenceStatus.value.catalogStatus, customContextModels: {}, searchMode: 'live', searchDomains: [], quotaAlerts: 'important', quotaShortThreshold: 20, quotaLongThreshold: 20, writable: true },
+    value: { hiddenEfforts: [], disabledModels: [], autoQuotaRetry: false, accountFailover: false, compactionMode: 'dsh', reasoningCache: 'on', defaultReasoningEffort: 'auto', connectionMode: 'sse', connectors: 'off', connectorAccount: '', sessionConnectors: false, childConnectors: false, childConnectorSource: 'global', childConnectorMode: 'read', reviewModel: 'session', remoteControl: 'off', skydiveAvailable: ['win32','darwin'].includes(process.platform), skydiveWindows: process.platform === 'win32', skydiveWindowsMode: 'status', skydive: 'off', composerPredictions: 'off', composerModelPicker: 'auto', otherModels: 'on', subagentBackend: 'dsh', subagentNativeFallback: true, subagentDefaultModel: '', subagentDefaultEffort: 'auto', subagentModels: [], subagentBackendAvailable: false, subagentRuntimeInstalled: preferenceStatus.value.subagentRuntimeInstalled, subagentAutoAdapter: process.env.DSH_CODEX_AUTO_PREPARE_ADAPTER === '1', subagentPreferGlobal: Boolean(process.env.DSH_CODEX_GLOBAL_CLI), subagentGlobalPath: process.env.DSH_CODEX_GLOBAL_CLI || '', subagentRuntimeInherited: true, ...IMAGE_FEATURE_DEFAULTS, reasoningSummary: 'auto', voiceCall: 'off', voiceVoice: 'cove', voiceLanguage: 'auto', retryPolicy: 'default', imageModel: 'gpt-image-2', imageQuality: 'auto', quickQuotaMode: QUICK_QUOTA_MODE_BAR, searchProvider: 'dsh', fetchProvider: 'dsh', fetchRoutingAvailable: true, ...fetchOrderStatus, speedMode: SPEED_MODE_FAST, speedShortcut: 'off', customInstructions: '', outputVerbosity: OUTPUT_VERBOSITY_DEFAULT, inputImageDetail: 'high', streamIdleTimeoutMinutes: 5, contextMode: CONTEXT_MODE_EXTENDED, customContextWindow: 500_000, customContextGpt54: 1_000_000, customContextGpt54Mini: 400_000, customContextGpt55: 272_000, customContextGpt56: 872_000, customContextGpt6Astra: 272_000, contextModels: activeContextModels, availableModels: preferenceStatus.value.availableModels, verbosityModels, fastModels: preferenceStatus.value.fastModels, ultrafastModels: preferenceStatus.value.ultrafastModels, ultraModels: preferenceStatus.value.ultraModels, catalogStatus: preferenceStatus.value.catalogStatus, customContextModels: {}, searchMode: 'live', searchDomains: [], quotaAlerts: 'important', quotaShortThreshold: 20, quotaLongThreshold: 20, writable: true },
   })
   assert.equal(host.registered[0].adapter.current().profiles.get('openai-codex').streamIdleTimeoutMs, 5 * 60 * 1000)
   await host.request('preferences/update', { [STREAM_IDLE_TIMEOUT_MINUTES_FIELD]: 10 }, signal)

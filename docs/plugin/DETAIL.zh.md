@@ -31,4 +31,4 @@
 - 在「联网与工具 → ChatGPT 连接器」选择「询问后写入」，然后说“用 Sound 生成 10 秒轻柔雨声”。支持原创纯音乐、环境音和音效，时长 0.1–180 秒。`codex_sound` 返回本地工作区的 WAV 路径。 (#331)
 - Sound 使用当前会话的推理账号，独立于普通连接器账号。需要该账号提供 Sound、主机支持二进制写入且工作区可写。可能消耗额度，不会自动重发或切换付费服务。
 
-[更新日志 · v3.7.1](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v371-zh)
+[更新日志 · v3.7.2](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v372-zh)

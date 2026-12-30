@@ -1,6 +1,90 @@
 # Changelog
 
-[中文](#v371-zh) · [English](#v371-en) · [日本語](#v371-ja) · [Español](#v371-es) · [Français](#v371-fr) · [Deutsch](#v371-de) · [Русский](#v371-ru) · [Português](#v371-pt)
+[中文](#v372-zh) · [English](#v372-en) · [日本語](#v372-ja) · [Español](#v372-es) · [Français](#v372-fr) · [Deutsch](#v372-de) · [Русский](#v372-ru) · [Português](#v372-pt)
+
+## [v3.7.2](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.7.2)
+
+[Compare with v3.7.1](https://github.com/WSL043/dsh-codex-subscription/compare/v3.7.1...v3.7.2) · [Earlier releases](https://github.com/WSL043/dsh-codex-subscription/releases)
+
+<a id="v372-zh"></a>
+
+### 中文
+
+#### 图片批量卸载与多模型子智能体回退
+
+- 修复 `openai-codex` 图片请求预算缺少 `maxRequestImages`（20）与 `imageOffloadCountQuantum`（5）配置的问题：长会话连续附带多张截图时不再每步只卸载 1 张旧图并反复击穿提示词缓存前缀，改为按批卸载 5 张以保持缓存稳定命中。 (#338 · 感谢 @solaceyyyy)
+- 「联网与工具 → 独立子任务」新增「非 Codex 模型自动回退至 DSH」开关（默认开启）：在使用 Codex（订阅）作为独立子任务后端时，若显式指定其他已获 DSH 授权的供应商模型，将自动交由 DSH 原生子智能体执行，同时保留 DSH 原有模型授权校验与递归深度限制，可在同一会话中并行混用 Codex CLI 与其他模型；关闭开关后恢复仅允许 Codex 订阅模型的行为。 (#337 · 感谢 @Glacierelk)
+- 跟进适配官方 DSH `0.4.0-rc.2` 及 `0.4.1-alpha.1` 预览版兼容范围。
+
+<a id="v372-en"></a>
+
+### English
+
+#### Batch image offload & native non-Codex subtask fallback
+
+- Fixed missing `maxRequestImages` (20) and `imageOffloadCountQuantum` (5) limits on the `openai-codex` adapter profile so long screenshot-heavy sessions offload 5 oldest images per batch instead of offloading 1 image every step and repeatedly invalidating the prompt cache prefix. (#338 · thanks @solaceyyyy)
+- Added a **Route non-Codex models to DSH** switch (enabled by default) under **Web & tools → Independent subtasks**: when Codex (subscription) is active and a subtask explicitly requests another DSH-authorized provider, it automatically routes to DSH’s native subagent engine while keeping DSH model authorization and recursion depth limits intact; turning the switch off restores strict Codex-only routing. (#337 · thanks @Glacierelk)
+- Updated compatibility declarations for official DSH `0.4.0-rc.2` and the `0.4.1-alpha.1` preview range.
+
+<a id="v372-ja"></a>
+
+### 日本語
+
+#### 画像バッチ解放と非 Codex サブタスクの自動フォールバック
+
+- `openai-codex` プロファイルに `maxRequestImages`（20）と `imageOffloadCountQuantum`（5）を明示設定し、スクリーンショットが多い長い会話で毎回 1 枚ずつ解放してプロンプトキャッシュが連続失効する不具合を修正しました。 (#338 · @solaceyyyy に感謝)
+- 「Web とツール → 独立サブタスク」に「Codex 以外のモデルは DSH へ自動フォールバック」（初期値オン）を追加しました。Codex（サブスクリプション）利用時でも、DSH で許可済みの他プロバイダーが明示指定された場合は認可設定と再帰深度制限を保ったまま DSH 標準のサブエージェントで並列実行できます。 (#337 · @Glacierelk に感謝)
+- 公式 DSH `0.4.0-rc.2` および `0.4.1-alpha.1` プレビュー版の互換範囲を更新しました。
+
+<a id="v372-es"></a>
+
+### Español
+
+#### Descarga por lotes de imágenes y respaldo nativo para subtareas no Codex
+
+- Se añadieron `maxRequestImages` (20) e `imageOffloadCountQuantum` (5) al perfil de `openai-codex` para descargar 5 imágenes antiguas por lote en sesiones largas con capturas, evitando ciclos de 1 imagen por paso que invalidaban la caché de prompts. (#338 · gracias a @solaceyyyy)
+- Se añadió el interruptor **Usar DSH para modelos ajenos a Codex** (activado por defecto) en **Web y herramientas → Subtareas independientes**: cuando se usa Codex (suscripción) y una subtarea solicita explícitamente otro proveedor autorizado por DSH, se ejecuta en el motor nativo de DSH conservando las autorizaciones y límites de profundidad. (#337 · gracias a @Glacierelk)
+- Se actualizó la compatibilidad para DSH oficial `0.4.0-rc.2` y la vista previa `0.4.1-alpha.1`.
+
+<a id="v372-fr"></a>
+
+### Français
+
+#### Déchargement d’images par lot et bascule native des sous-tâches non-Codex
+
+- Ajout de `maxRequestImages` (20) et `imageOffloadCountQuantum` (5) au profil `openai-codex` afin de décharger 5 anciennes images par lot dans les longues sessions riches en captures, évitant le déchargement image par image qui invalidait sans cesse le cache de prompt. (#338 · merci à @solaceyyyy)
+- Ajout du commutateur **Basculer les modèles non-Codex vers DSH** (activé par défaut) dans **Web et outils → Sous-tâches indépendantes** : lorsque Codex (abonnement) est sélectionné et qu’une sous-tâche demande explicitement un autre fournisseur autorisé par DSH, elle bascule sur le moteur natif de DSH en conservant les autorisations et limites de profondeur. (#337 · merci à @Glacierelk)
+- Mise à jour de la compatibilité pour DSH officiel `0.4.0-rc.2` et l’aperçu `0.4.1-alpha.1`.
+
+<a id="v372-de"></a>
+
+### Deutsch
+
+#### Stapel-Entlastung für Bilder & nativer DSH-Fallback für Nicht-Codex-Unteraufgaben
+
+- `maxRequestImages` (20) und `imageOffloadCountQuantum` (5) wurden im `openai-codex`-Profil ergänzt, sodass lange Sessions mit vielen Screenshots jeweils 5 älteste Bilder im Block entlasten, statt in jedem Schritt 1 Bild zu entfernen und den Prompt-Cache ständig zu verwerfen. (#338 · danke an @solaceyyyy)
+- Unter **Web & Tools → Unabhängige Unteraufgaben** gibt es nun den Schalter **Nicht-Codex-Modelle automatisch an DSH übergeben** (standardmäßig aktiv): Fordert eine Unteraufgabe im Codex-Modus ausdrücklich einen anderen von DSH freigegebenen Anbieter an, übernimmt die native DSH-Subagent-Engine inklusive Freigabe- und Tiefenprüfung. (#337 · danke an @Glacierelk)
+- Kompatibilität für das offizielle DSH `0.4.0-rc.2` und die Vorschau `0.4.1-alpha.1` aktualisiert.
+
+<a id="v372-ru"></a>
+
+### Русский
+
+#### Пакетная выгрузка изображений и возврат не-Codex подзадач в DSH
+
+- В профиль `openai-codex` добавлены `maxRequestImages` (20) и `imageOffloadCountQuantum` (5): длинные сеансы со скриншотами теперь выгружают по 5 старых изображений пакетом вместо выгрузки по 1 изображению на каждом шаге и постоянного сброса кеша промптов. (#338 · спасибо @solaceyyyy)
+- В разделе **Веб и инструменты → Независимые подзадачи** добавлен переключатель **Передавать модели не-Codex в DSH** (включён по умолчанию): если в режиме Codex явно запрошен другой провайдер, разрешённый в DSH, подзадача запускается на встроенном движке DSH с сохранением проверок доступа и лимита глубины. (#337 · спасибо @Glacierelk)
+- Обновлена совместимость с официальным DSH `0.4.0-rc.2` и предварительной версией `0.4.1-alpha.1`.
+
+<a id="v372-pt"></a>
+
+### Português
+
+#### Descarga em lote de imagens e fallback nativo para subtarefas não-Codex
+
+- Adicionados `maxRequestImages` (20) e `imageOffloadCountQuantum` (5) ao perfil `openai-codex` para descarregar 5 imagens antigas em lote em sessões longas com capturas de tela, evitando remoções de 1 imagem por passo que invalidavam o cache de prompt. (#338 · obrigado @solaceyyyy)
+- Adicionada a opção **Usar DSH para modelos que não são Codex** (ativada por padrão) em **Web e ferramentas → Subtarefas independentes**: ao usar Codex (assinatura), solicitações explícitas para outro provedor autorizado pelo DSH executam no motor nativo mantendo autorizações e limite de profundidade. (#337 · obrigado @Glacierelk)
+- Compatibilidade atualizada para DSH oficial `0.4.0-rc.2` e prévia `0.4.1-alpha.1`.
 
 ## [v3.7.1](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.7.1)
 

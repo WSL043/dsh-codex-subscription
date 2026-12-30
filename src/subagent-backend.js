@@ -230,6 +230,21 @@ export function createSubagentBackendSwitcher({ entries, prepare, persist, hostV
   return {
     select,
     configure,
+    nativeDepth(service) {
+      if (disposed || selected !== 'codex') throw new Error('Subagent backend changed; retry delegation')
+      // The activation does not identify its preset; enforce the strictest native depth cap
+      // and fail closed if the host default or any replaced preset cap cannot be resolved.
+      const valid = value => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+      const hostDefault = service.resolveMaxDepth()
+      if (!valid(hostDefault)) return undefined
+      let strictest = hostDefault
+      for (const original of originals.values()) {
+        const resolved = service.resolveMaxDepth(original.maxDepth)
+        if (!valid(resolved)) return undefined
+        strictest = Math.min(strictest, resolved)
+      }
+      return strictest
+    },
     async dispose() {
       await tail.catch(() => {})
       disposed = true

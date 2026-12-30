@@ -392,6 +392,8 @@ export const zh = {
   "accountAtLaunch": "启动时使用全局账号",
   "accountUnavailable": "账号不可用",
   "inferenceActive": "当前",
+  "subagentNativeFallbackTitle": "非 Codex 模型自动回退至 DSH",
+  "subagentNativeFallbackHint": "独立子任务显式指定其他已授权供应商的模型时，自动使用 DSH 原生子智能体执行，保留原有授权与递归深度限制。",
   "runtimeAutoAdapter": "自动适配 DSH 版本",
   "runtimeAutoHint": "优先使用与宿主匹配的适配器，缺失时从 npm 下载到插件专用缓存。",
   "runtimeGlobalCli": "优先使用全局 Codex CLI",

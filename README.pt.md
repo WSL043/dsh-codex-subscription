@@ -25,11 +25,13 @@ Entre com o ChatGPT Plus / Pro para usar GPT-6 e outros modelos Codex, a cota, a
 > [!NOTE]
 > **Frequência de manutenção**: Como o mantenedor tem usado menos GPT / Codex no dia a dia, a manutenção rotineira e novos recursos serão menos frequentes (correções críticas e de compatibilidade continuam conforme necessário). Pull requests são bem-vindos.
 
-## Novidades · v3.7.1
+## Novidades · v3.7.2
 
-- Subagentes bifurcados agora reutilizam o cache de prompt da conversa pai já na primeira requisição enviando o `session-id` do pai (e a chave correspondente em WebSocket, preservada no fallback SSE). Subagentes novos e requisições auxiliares mantêm seu próprio `session-id`, e a seleção de conta e o isolamento do pool WebSocket continuam por sessão filha. (#334 · #335 · @pd90506)
+- Adicionados `maxRequestImages` (20) e `imageOffloadCountQuantum` (5) ao perfil `openai-codex` para descarregar 5 imagens antigas em lote em sessões longas com capturas de tela e preservar o cache de prompt. (#338 · @solaceyyyy)
+- Adicionada a opção **Usar DSH para modelos que não são Codex** (ativada por padrão) em **Web e ferramentas → Subtarefas independentes**, roteando solicitações explícitas de outros provedores autorizados pelo DSH para o motor nativo mantendo autorizações e limite de profundidade. (#337 · @Glacierelk)
+- Compatibilidade atualizada para DSH oficial `0.4.0-rc.2` e prévia `0.4.1-alpha.1`.
 
-[Histórico de alterações](CHANGELOG.md#v371-pt) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.7.1)
+[Histórico de alterações](CHANGELOG.md#v372-pt) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.7.2)
 
 ### OpenAI Sound
 
@@ -80,7 +82,7 @@ Consulte o [guia oficial do DSH](https://github.com/deepseek-ai/deepseek-harness
 2. Cole o nome deste pacote, com a versão, no campo **Nome ou endereço do pacote**:
 
    ```text
-   dsh-codex-subscription@3.7.1
+   dsh-codex-subscription@3.7.2
    ```
 
 3. Clique em **Instalar** e aguarde a conclusão. Siga as instruções da página; salve seu trabalho antes de reiniciar, se solicitado.
@@ -97,7 +99,7 @@ Por que a versão está incluída: a página de plugins do DSH só instala vers�
 <summary>Instalação pelo terminal (com um comando dsh existente)</summary>
 
 ```sh
-dsh plugin --profile web add dsh-codex-subscription@3.7.1
+dsh plugin --profile web add dsh-codex-subscription@3.7.2
 ```
 
 Siga as instruções para reiniciar e entre em **Configurações → Codex**. Tanto a página Plugins quanto o terminal usam o gerenciamento de instalações do DSH.
@@ -110,7 +112,7 @@ Siga as instruções para reiniciar e entre em **Configurações → Codex**. Ta
 Depois de entrar e selecionar um modelo Codex na versão Web, instale o mesmo plugin no perfil Headless:
 
 ```sh
-dsh plugin --profile headless add dsh-codex-subscription@3.7.1
+dsh plugin --profile headless add dsh-codex-subscription@3.7.2
 dsh --profile headless "Reply with only the word: ok"
 ```
 
@@ -361,7 +363,7 @@ Encontre este plugin na página **Plugins** do DSH e use a opção de atualizaç
 <summary>Comandos do terminal</summary>
 
 ```sh
-dsh plugin --profile web update dsh-codex-subscription@3.7.1
+dsh plugin --profile web update dsh-codex-subscription@3.7.2
 ```
 
 Execute somente quando quiser desinstalar:

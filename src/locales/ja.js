@@ -390,6 +390,8 @@ export default {
   "accountAtLaunch": "起動時の全体設定",
   "accountUnavailable": "利用できないアカウント",
   "inferenceActive": "現在",
+  "subagentNativeFallbackTitle": "Codex 以外のモデルは DSH へ自動フォールバック",
+  "subagentNativeFallbackHint": "独立サブタスクで DSH 許可済みの別プロバイダーが明示指定された場合、DSH 標準のサブエージェント実行に切り替え、許可設定と再帰深度制限を維持します。",
   "runtimeAutoAdapter": "DSH のバージョンに自動対応",
   "runtimeAutoHint": "一致するアダプターがない場合は npm から専用キャッシュにダウンロードします。",
   "runtimeGlobalCli": "グローバルの Codex CLI を優先",

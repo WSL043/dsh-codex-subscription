@@ -395,6 +395,8 @@ export default {
   "accountAtLaunch": "Globales Konto beim Start",
   "accountUnavailable": "Konto nicht verfügbar",
   "inferenceActive": "Aktuell",
+  "subagentNativeFallbackTitle": "Nicht-Codex-Modelle automatisch an DSH übergeben",
+  "subagentNativeFallbackHint": "Wenn eine unabhängige Unteraufgabe ausdrücklich einen anderen von DSH freigegebenen Anbieter wählt, übernimmt die native DSH-Subagent-Engine unter Beibehaltung der Freigaben und Tiefenbegrenzung.",
   "runtimeAutoAdapter": "DSH-Version automatisch abgleichen",
   "runtimeAutoHint": "Passenden Adapter verwenden oder von npm in einen privaten Cache laden.",
   "runtimeGlobalCli": "Globale Codex CLI bevorzugen",

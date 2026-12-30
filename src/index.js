@@ -83,6 +83,7 @@ import { createDirectSkydive, skydiveAnswer } from './skydive-direct.js'
 import { watchSkydive } from './skydive-tool.js'
 import { createSkydiveProbe } from './windows-skydive.js'
 import { createSubagentBackendSwitcher, createSubscriptionSubagent, loadSubagentRuntime, presetEntries, subagentConfigListener } from './subagent-backend.js'
+import { installMixedRouting } from './subagent-routing.js'
 import { createSubagentCli } from './subagent-cli.js'
 import { createSubagentDefaults, normalizeSubagentModel, readModelSelection } from './subagent-defaults.js'
 import { createNativeMonitor, installNativeActivityBridge } from './subagent-activity.js'
@@ -126,6 +127,10 @@ const ACCOUNT_VAULT_KEY = dshCredentials.credentialKey('codex-subscription', 'ac
 const MAX_REQUEST_IMAGE_BYTES = 20 * 1024 * 1024
 const REQUEST_IMAGE_PIXEL_BUDGET = 2048 * 2048
 const REQUEST_IMAGE_MAX_BYTES = 1024 * 1024
+// Keep maxRequestImages aligned with requestImageBudgetCount (20 * 1 MiB base64 == 20 MiB)
+// and offload in batches of 5 so long computer-use sessions keep prompt-cache headroom (#338).
+const MAX_REQUEST_IMAGES = 20
+const IMAGE_OFFLOAD_COUNT_QUANTUM = 5
 
 const settingsFields = {
   webProvidersManagedByDsh: z.boolean().default(false),
@@ -139,6 +144,7 @@ const settingsFields = {
   [ACCOUNT_FAILOVER_FIELD]: z.boolean().default(DEFAULT_ACCOUNT_FAILOVER),
   [CUSTOM_INSTRUCTIONS_FIELD]: z.string().max(CUSTOM_INSTRUCTIONS_LIMIT).default(''),
   subagentDefaultModel: z.transform(z.string().max(80), normalizeSubagentModel).default(''),
+  subagentNativeFallback: z.boolean().default(true),
   subagentAutoAdapter: z.boolean(),
   subagentPreferGlobal: z.boolean(),
   subagentGlobalPath: z.string().max(4096),
@@ -493,10 +499,12 @@ export function apply(ctx, config = {}) {
     configuredMaxTokens: new Map(),
     modelErrors: new Map(),
     maxRequestImageBytes: MAX_REQUEST_IMAGE_BYTES,
+    maxRequestImages: MAX_REQUEST_IMAGES,
+    imageOffloadCountQuantum: IMAGE_OFFLOAD_COUNT_QUANTUM,
     requestImagePixelBudget: REQUEST_IMAGE_PIXEL_BUDGET,
     requestImageMaxBytes: REQUEST_IMAGE_MAX_BYTES,
     maxImageBytes: REQUEST_IMAGE_MAX_BYTES,
-    requestImageBudgetCount: 20,
+    requestImageBudgetCount: MAX_REQUEST_IMAGES,
     // pi-ai owns prompt_cache_key and encrypted reasoning replay. The explicit
     // profile values make the subscription cache contract auditable.
     cacheRetention: 'short',
@@ -607,6 +615,17 @@ export function apply(ctx, config = {}) {
     })
     // Web presets mount their scoped tool rows lazily, after the settings page.
     const unconfigure = scoped.on('internal/config', subagentConfigListener(switcher), { global: true })
+    scoped.effect(
+      () => installMixedRouting(
+        scoped.subagents,
+        instance.provider,
+        switcher,
+        () => scoped.get?.('subagentModelSelection'),
+        message => scoped.logger?.warn?.(message),
+        () => settings.get().subagentNativeFallback !== false,
+      ),
+      'codex-subscription: route explicit non-Codex subtasks to spawn',
+    )
     let requested = 'dsh'
     const select = async (mode, options) => {
       requested = mode

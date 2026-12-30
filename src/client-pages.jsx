@@ -318,6 +318,9 @@ export function ToolsPage({ preference, rpc, t, active = true, accountSnapshot, 
         <Radios snapshot={snapshot} preference={preference} field="subagentBackend" values={['dsh', 'codex']} name="codex-subagent-backend" label={t('subagentBackendTitle')} text={value => t(`subagentBackend_${value}`)}
           disabled={!snapshot.subagentBackendAvailable} disabledValues={codexReady || subagentsOn || snapshot.subagentAutoAdapter ? [] : ['codex']} />
       </div>
+      {snapshot.subagentBackendAvailable && subagentsOn ? <SwitchRow loaded={snapshot.status === 'ready'} t={t} title={t('subagentNativeFallbackTitle')} description={t('subagentNativeFallbackHint')}
+        checked={snapshot.subagentNativeFallback} disabled={!writable || snapshot.saving}
+        onChange={subagentNativeFallback => { void preference.set({ subagentNativeFallback }) }} /> : null}
       {snapshot.subagentBackendAvailable && <RuntimePreferences preference={preference} snapshot={snapshot} t={t} />}
       {snapshot.subagentBackendAvailable && <div className="codexInlineStats">
         <span>CLI · {codexReady ? t('subagentRuntimeInstalled') : t('runtimeUpdateRequired')}</span>
