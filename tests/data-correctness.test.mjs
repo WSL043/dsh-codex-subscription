@@ -98,6 +98,8 @@ test('one date preference preserves the precision of reset times, tooltips, even
   assert.equal(formatDateTime(noon, 'us', 'clock', 'ru', 'UTC'), '12:00 PM')
   assert.equal(formatDateTime(noon + 12 * HOUR, 'us', 'clock', 'ru', 'UTC'), '12:00 AM')
   assert.equal(formatDateTime(null, 'iso'), '')
+  assert.equal(formatDateTime(false, 'iso'), '')
+  assert.equal(formatDateTime('2027-02-29', 'iso', 'date'), '')
   assert.equal(formatDateTime(NaN, 'auto'), '')
 })
 

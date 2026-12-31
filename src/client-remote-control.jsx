@@ -141,7 +141,7 @@ export function RemoteControlCard({ rpc, preference, snapshot, t, active = true 
       {clients && clients.length > 0 ? <div className="codexSubscriptionRemoteClients" role="list" aria-label={t('remotePaired')}>
         <span className="codexSubscriptionPreferenceLabel">{t('remotePaired')} · {clients.length}</span>
         {clients.map(client => <div key={client.clientId} role="listitem" className="codexSubscriptionPreference">
-          <span>{[client.name ?? t('remotePhoneUnknown'), client.platform, client.lastSeenAt ? t('remoteLastSeen').replace('{date}', format(client.lastSeenAt, 'full')) : null].filter(Boolean).join(' ')}</span>
+          <span>{[client.name ?? t('remotePhoneUnknown'), client.platform, client.lastSeenAt ? t('remoteLastSeen').replace('{date}', format(client.lastSeenAt, 'full')) : null].filter(Boolean).join(' · ')}</span>
           <Button type="button" variant="outline" disabled={Boolean(removing)} onClick={() => { void remove(client) }}>{t('remoteRevoke')}</Button>
         </div>)}
       </div> : null}

@@ -67,14 +67,14 @@ function expiryOf(value) {
   return undefined
 }
 
-function creditsOf(value, planType) {
+function creditsOf(value, planType, nowMs) {
   if (value === undefined || value === null) return undefined
   if (!record(value) || typeof value.has_credits !== 'boolean' || typeof value.unlimited !== 'boolean') {
     throw new Error('Codex returned malformed credit details')
   }
   if (!value.has_credits) return undefined
   const balance = value.balance === undefined || value.balance === null ? undefined : decimal(value.balance, 'credit balance')
-  const expiry = value.unlimited ? undefined : creditExpiry({ planType, balance, apiExpiresAt: expiryOf(value) })
+  const expiry = value.unlimited ? undefined : creditExpiry({ planType, balance, apiExpiresAt: expiryOf(value) }, nowMs)
   const local = messageRange(value.approx_local_messages), cloud = messageRange(value.approx_cloud_messages)
   return {
     unlimited: value.unlimited,
@@ -192,7 +192,7 @@ export function parseCodexUsage(value, nowMs = Date.now()) {
     ? value.rate_limit.allowed
     : undefined
   const chatPass = chatPassOf(value.chatpass, nowSeconds)
-  const credits = creditsOf(value.credits, typeof value.plan_type === 'string' ? value.plan_type : undefined)
+  const credits = creditsOf(value.credits, typeof value.plan_type === 'string' ? value.plan_type : undefined, nowMs)
   const individualLimit = individualOf(value.spend_control)
   const spendControlReached = spendControlReachedOf(value.spend_control)
   const resetCredits = resetCreditsOf(value.rate_limit_reset_credits)

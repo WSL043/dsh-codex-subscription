@@ -25,13 +25,13 @@
 > [!NOTE]
 > **维护频率说明**：作者日常主力已转向其他模型，近期较少使用 GPT / Codex，本项目将降低日常维护与新功能迭代频率（仍会按需跟进关键兼容性与故障修复）。欢迎提交 PR。
 
-## 本版更新 · v3.7.2
+## 本版更新 · v3.7.3
 
-- 修复 `openai-codex` 图片请求预算缺少 `maxRequestImages`（20）与 `imageOffloadCountQuantum`（5）配置的问题：长会话连续附带多张截图时改为按批卸载 5 张，避免每步单图卸载反复击穿提示词缓存前缀。 (#338 · @solaceyyyy)
-- 「联网与工具 → 独立子任务」新增「非 Codex 模型自动回退至 DSH」开关（默认开启）：使用 Codex（订阅）作为独立子任务后端时，显式指定其他已获 DSH 授权供应商的模型会自动回退至 DSH 原生子智能体并行执行，同时保留模型授权与递归深度限制。 (#337 · @Glacierelk)
-- 跟进适配官方 DSH `0.4.0-rc.2` 与 `0.4.1-alpha.1` 预览版兼容范围。
+- 「开始 → 额度显示与提醒」新增「显示额度重置倒计时」（默认开启），在聊天悬浮详情、订阅额度、已保存账号与额度探测结果（「探测后」）直接显示本地倒计时且不额外发请求。 (#339 · #340 · @mikeoborotov)
+- 「手机与更多」新增「日期和时间格式」（跟随界面语言 / 欧式 / 美式 / ISO 8601 / 月份缩写），在保留本地时区的前提下统一应用于全插件时间显示，并优化多语言与窄栏额度卡片排版。 (#339 · #340 · @mikeoborotov)
+- 修复输入预测浮层按整数 `offsetWidth` 取整导致在 150% DPI 等小数缩放下触发双滚动条闪烁的问题，改为保留输入框计算后的小数宽度与 `box-sizing`。 (#341 · #342 · @Czerror)
 
-[更新日志](CHANGELOG.md#v372-zh) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.7.2)
+[更新日志](CHANGELOG.md#v373-zh) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.7.3)
 
 ### OpenAI Sound
 
@@ -74,7 +74,7 @@ CLI 和 Web 的 Node.js 要求见 [DSH 官方运行说明](https://github.com/de
 2. 在 **包名或地址** 输入框中粘贴下面的包名（已带版本号）：
 
    ```text
-   dsh-codex-subscription@3.7.2
+   dsh-codex-subscription@3.7.3
    ```
 
 3. 点击 **安装**，等待安装完成；按页面提示操作，需要重启时先保存工作。
@@ -91,7 +91,7 @@ CLI 和 Web 的 Node.js 要求见 [DSH 官方运行说明](https://github.com/de
 <summary>终端安装（已能运行 dsh 命令）</summary>
 
 ```sh
-dsh plugin --profile web add dsh-codex-subscription@3.7.2
+dsh plugin --profile web add dsh-codex-subscription@3.7.3
 ```
 
 安装完成后按提示重启 DSH，再到 **设置 → Codex 订阅** 登录。插件页面和终端均由 DSH 管理安装。
@@ -104,7 +104,7 @@ dsh plugin --profile web add dsh-codex-subscription@3.7.2
 先在 Web 中完成登录并选择一次 Codex 模型，再把同一个插件安装到 Headless profile：
 
 ```sh
-dsh plugin --profile headless add dsh-codex-subscription@3.7.2
+dsh plugin --profile headless add dsh-codex-subscription@3.7.3
 dsh --profile headless "只回复：ok"
 ```
 
@@ -352,7 +352,7 @@ dsh --profile headless "只回复：ok"
 <summary>终端方式</summary>
 
 ```sh
-dsh plugin --profile web update dsh-codex-subscription@3.7.2
+dsh plugin --profile web update dsh-codex-subscription@3.7.3
 ```
 
 仅在需要卸载时运行：

@@ -20,7 +20,7 @@ export function UsageHeatmap({ days, t }) {
   const known = new Set(days.map(d => d.date))
   const position = Math.max(0, day ? cells.findIndex(c => c.date === day) : cells.length - 1)
   const selected = cells[position]
-  const describe = cell => format(cell.date, 'date') + ' ' + (!known.has(cell.date) ? '-' : cell.tokens === 0 ? t('overviewNoUse') : fill(t('overviewTokens'), {value:cell.tokens.toLocaleString(uiLocale())}))
+  const describe = cell => format(cell.date, 'date') + ' · ' + (!known.has(cell.date) ? '—' : cell.tokens === 0 ? t('overviewNoUse') : fill(t('overviewTokens'), {value:cell.tokens.toLocaleString(uiLocale())}))
   return <>
     <div className="codexInlineStats">
       <select aria-label={t('overviewHeatmap')} value={weeks} onChange={e => setWeeks(Number(e.target.value))}>

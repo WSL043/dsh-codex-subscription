@@ -182,7 +182,7 @@ export function AccountCard({ rpc, t, account, setAccount, onSignedOut, active =
     </div>
     {signedIn && accounts.length > 0 ? <div className="codexSubscriptionAccounts">
       {account.autoSwitch && <div className="codexInlineStats">
-        <span>{t('event_accountSwitch')} {t(account.autoSwitch.cause === 'capacity' ? 'serviceBusy' : 'quotaExhausted')} {format(account.autoSwitch.time, 'time')} {t('scopeSessions')}</span>
+        <span>{t('event_accountSwitch')} · {t(account.autoSwitch.cause === 'capacity' ? 'serviceBusy' : 'quotaExhausted')} · {format(account.autoSwitch.time, 'time')} · {t('scopeSessions')}</span>
         <span>#{accounts.findIndex(a=>a.id === account.autoSwitch.from)+1} → #{accounts.findIndex(a=>a.active)+1}</span>
       </div>}
       {accounts.map((candidate, index) => {

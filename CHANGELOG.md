@@ -1,6 +1,90 @@
 # Changelog
 
-[中文](#v372-zh) · [English](#v372-en) · [日本語](#v372-ja) · [Español](#v372-es) · [Français](#v372-fr) · [Deutsch](#v372-de) · [Русский](#v372-ru) · [Português](#v372-pt)
+[中文](#v373-zh) · [English](#v373-en) · [日本語](#v373-ja) · [Español](#v373-es) · [Français](#v373-fr) · [Deutsch](#v373-de) · [Русский](#v373-ru) · [Português](#v373-pt)
+
+## [v3.7.3](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.7.3)
+
+[Compare with v3.7.2](https://github.com/WSL043/dsh-codex-subscription/compare/v3.7.2...v3.7.3) · [Earlier releases](https://github.com/WSL043/dsh-codex-subscription/releases)
+
+<a id="v373-zh"></a>
+
+### 中文
+
+#### 额度重置倒计时、全局日期时间格式与输入预测小数宽度修复
+
+- 「开始 → 额度显示与提醒」新增「显示额度重置倒计时」开关（默认开启）：在聊天悬浮卡片、订阅额度、已保存账号及额度探测结果（「探测后」）的重置时间下方直接显示本地倒计时，完全按设备时钟计算且不发送额外请求；关闭后仍保留重置日期与时间。 (#339 · #340 · 感谢 @mikeoborotov)
+- 「手机与更多」新增「日期和时间格式」（默认跟随界面语言，支持欧式、美式、ISO 8601 与月份缩写），在保留本地时区的前提下统一应用于全插件的时间显示，同时优化了多语言与窄栏下的额度重置卡片排版。 (#339 · #340 · 感谢 @mikeoborotov)
+- 修复输入预测浮层使用整数 `offsetWidth` 导致在非整数缩放比例（如 Windows 150% DPI）下可能反复触发横向与纵向滚动条闪烁的问题：改为保留输入框计算后的小数宽度与 `box-sizing`，使单行预测与输入框严格对齐。 (#341 · #342 · 感谢 @Czerror)
+
+<a id="v373-en"></a>
+
+### English
+
+#### Quota reset countdown, plugin-wide date & time format & fractional prediction width fix
+
+- Added **Show time until quota reset** (enabled by default) under **Start → Quota display and alerts** to show a local countdown below each quota reset time across the chat hover popover, Subscription quota, Saved accounts, and Quota probe (“After probe”) with zero extra API requests; turning it off keeps the reset date and time visible. (#339 · #340 · thanks @mikeoborotov)
+- Added **Date and time format** under **Phone & more** (Follow language, European, American, ISO 8601, Short month) applied plugin-wide while keeping your local time zone, along with clearer quota reset layouts for narrow panels and multiple languages. (#339 · #340 · thanks @mikeoborotov)
+- Fixed composer input predictions flashing both scrollbars on fractional display scales (such as 150% Windows DPI) by preserving the editor’s computed fractional `width` and `box-sizing` instead of rounding with `offsetWidth`. (#341 · #342 · thanks @Czerror)
+
+<a id="v373-ja"></a>
+
+### 日本語
+
+#### 利用枠リセットまでのカウントダウン、日時形式選択、入力予測の小数値幅修正
+
+- 「はじめに → 利用枠の表示と通知」に「利用枠のリセットまでの時間を表示」（初期値オン）を追加しました。入力欄ホバー詳細、利用枠概要、保存済みアカウント、利用枠テスト（「テスト後」）で追加リクエストなしにローカル時計でカウントダウンを表示します。オフにしてもリセット日時はそのまま残ります。 (#339 · #340 · @mikeoborotov に感謝)
+- 「スマートフォン・その他」に「日付と時刻の形式」（表示言語に合わせる / 欧州式 / 米国式 / ISO 8601 / 月名略称）を追加し、ローカルタイムゾーンを保ったままプラグイン全体の日時表示を統一しました。狭い幅や多言語での利用枠表示レイアウトも整理しています。 (#339 · #340 · @mikeoborotov に感謝)
+- 入力予測オーバーレイが整数丸めされた `offsetWidth` を使っていたことで、150% スケーリング等の端数幅環境で縦横スクロールバーが点滅する不具合を修正し、計算済みの小数値 `width` と `box-sizing` をそのまま引き継ぐようにしました。 (#341 · #342 · @Czerror に感謝)
+
+<a id="v373-es"></a>
+
+### Español
+
+#### Cuenta atrás para reinicio de cuota, formato de fecha y hora y corrección de ancho fraccional en predicciones
+
+- Se añadió **Mostrar el tiempo hasta el reinicio de la cuota** (activado por defecto) en **Inicio → Visualización y alertas de cuota** para mostrar una cuenta atrás local bajo cada hora de reinicio en la ventana emergente del chat, el resumen de cuota, las cuentas guardadas y la prueba de cuota («Después de la prueba»), sin solicitudes adicionales. (#339 · #340 · gracias a @mikeoborotov)
+- Se añadió **Formato de fecha y hora** en **Teléfono y más** (Según el idioma, Europeo, Estadounidense, ISO 8601 y Mes abreviado) para todo el plugin conservando la zona horaria local, junto con un diseño más claro de los períodos de cuota. (#339 · #340 · gracias a @mikeoborotov)
+- Se corrigió el parpadeo de ambas barras de desplazamiento en las predicciones de entrada con escalas fraccionales (como 150 % en Windows) conservando el `width` fraccional calculado y `box-sizing` del editor en lugar de redondear con `offsetWidth`. (#341 · #342 · gracias a @Czerror)
+
+<a id="v373-fr"></a>
+
+### Français
+
+#### Compte à rebours de réinitialisation du quota, format de date/heure et largeur fractionnaire des prédictions
+
+- Ajout de **Afficher le temps avant la réinitialisation du quota** (activé par défaut) dans **Démarrer → Affichage et alertes de quota** afin d’afficher un compte à rebours local sous chaque date de réinitialisation (infobulle du chat, résumé du quota, comptes enregistrés et test de quota « Après le test »), sans requête supplémentaire. (#339 · #340 · merci à @mikeoborotov)
+- Ajout de **Format de date et d’heure** dans **Téléphone et plus** (Selon la langue, Européen, Américain, ISO 8601, Mois abrégé) appliqué à l’ensemble du plugin tout en conservant votre fuseau horaire local, avec une mise en page plus lisible des cartes de quota. (#339 · #340 · merci à @mikeoborotov)
+- Correction du clignotement des deux barres de défilement sur les prédictions de saisie aux facteurs d’échelle fractionnaires (ex. 150 % sous Windows) en conservant la largeur calculée fractionnaire et `box-sizing` de l’éditeur au lieu d’arrondir via `offsetWidth`. (#341 · #342 · merci à @Czerror)
+
+<a id="v373-de"></a>
+
+### Deutsch
+
+#### Countdown bis zum Kontingent-Reset, Datums-/Uhrzeitformat & Fix für Bruchteilsbreiten bei Eingabevorschlägen
+
+- Unter **Start → Anzeige und Benachrichtigungen zum Nutzungskontingent** wurde **Zeit bis zum Zurücksetzen des Kontingents anzeigen** (standardmäßig aktiv) ergänzt: zeigt lokal und ohne zusätzliche Anfragen einen Countdown unter jeder Reset-Zeit in Chat-Popover, Kontingentübersicht, gespeicherten Konten und Kontingenttest („Nach dem Test“). (#339 · #340 · danke an @mikeoborotov)
+- Unter **Telefon & mehr** steht nun **Datums- und Uhrzeitformat** (Nach Sprache, Europäisch, US-amerikanisch, ISO 8601, Monat abgekürzt) für das gesamte Plugin bei unveränderter lokaler Zeitzone bereit, samt aufgeräumtem Reset-Layout für schmale Ansichten. (#339 · #340 · danke an @mikeoborotov)
+- Das Aufblitzen beider Bildlaufleisten bei einzeiligen Eingabevorschlägen unter gebrochener Skalierung (z. B. 150 % Windows-DPI) wurde behoben, indem die berechnete Bruchteilsbreite und `box-sizing` des Editors statt des gerundeten `offsetWidth` übernommen werden. (#341 · #342 · danke an @Czerror)
+
+<a id="v373-ru"></a>
+
+### Русский
+
+#### Обратный отсчёт до сброса квоты, формат даты и времени и исправление дробной ширины подсказок ввода
+
+- В разделе **Начало → Отображение лимита и оповещения** добавлен переключатель **Показывать время до сброса квоты** (включён по умолчанию): показывает локальный обратный отсчёт под временем сброса во всплывающем окне чата, сводке квоты, сохранённых аккаунтах и проверке квоты («После проверки») без лишних запросов к серверу. (#339 · #340 · спасибо @mikeoborotov)
+- В разделе **Телефон и ещё** добавлен **Формат даты и времени** (По языку, Европейский, Американский, ISO 8601, Месяц словом) для всего плагина с сохранением локального часового пояса, а также улучшена вёрстка карточек сброса квоты. (#339 · #340 · спасибо @mikeoborotov)
+- Исправлено мерцание обеих полос прокрутки у однострочных подсказок ввода при дробном масштабировании (например, 150% DPI в Windows): слой подсказки теперь наследует точную вычисленную ширину и `box-sizing` редактора вместо округлённого `offsetWidth`. (#341 · #342 · спасибо @Czerror)
+
+<a id="v373-pt"></a>
+
+### Português
+
+#### Contagem regressiva de redefinição de cota, formato de data/hora e correção de largura fracionária nas previsões
+
+- Adicionada a opção **Mostrar tempo até a redefinição da cota** (ativada por padrão) em **Início → Exibição e alertas de cota** para exibir uma contagem regressiva local sob cada horário de redefinição no popover do chat, resumo de cota, contas salvas e teste de cota (“Após o teste”), sem requisições extras. (#339 · #340 · obrigado @mikeoborotov)
+- Adicionado **Formato de data e hora** em **Celular e mais** (Seguir idioma, Europeu, Americano, ISO 8601, Mês abreviado) aplicado em todo o plugin mantendo o fuso horário local, além de layouts mais claros para os períodos de cota. (#339 · #340 · obrigado @mikeoborotov)
+- Corrigido o piscar de ambas as barras de rolagem nas previsões de entrada em escalas fracionárias (como 150% no Windows) preservando o `width` fracionário calculado e o `box-sizing` do editor em vez de arredondar com `offsetWidth`. (#341 · #342 · obrigado @Czerror)
 
 ## [v3.7.2](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.7.2)
 

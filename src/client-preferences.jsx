@@ -392,7 +392,7 @@ export function ModelCatalogStatus({ preference, t, title }) {
   return <><div className="codexModelsHead">
     {title ? <h3>{title}</h3> : null}
     <span className={failed && !online ? 'codexSubscriptionError' : 'codexSubscriptionPreferenceHint'} role={failed && !online ? 'alert' : undefined}><span>{t(message)}</span>
-      {snapshot.catalogStatus?.asOf ? <time> {format(snapshot.catalogStatus.asOf, 'full')}</time> : null}
+      {snapshot.catalogStatus?.asOf ? <time> · {format(snapshot.catalogStatus.asOf, 'full')}</time> : null}
     </span>
     {online || cached || catalogRefresh !== 'idle' ? <Button type="button" variant="outline" disabled={snapshot.modelsLoading} aria-busy={snapshot.modelsLoading} onClick={() => { void preference.refreshModels() }}>{t(snapshot.modelsLoading ? 'refreshing' : 'catalogRefresh')}</Button> : null}
   </div>

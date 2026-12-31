@@ -31,4 +31,4 @@ Sign in to ChatGPT under **Start** below, then choose a Codex model in the conve
 - In Web & tools → ChatGPT connectors, choose Write after asking. Try “Use Sound to generate 10 seconds of gentle rain.” For original instrumentals, ambience and effects (0.1–180 seconds), `codex_sound` returns a local workspace WAV path. (#331)
 - Sound uses the conversation’s inference account independently of the regular connector account. Requires Sound access, host binary writes and a writable workspace. Uses quota, with no automatic resubmission or paid fallback.
 
-[Changelog · v3.7.2](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v372-en)
+[Changelog · v3.7.3](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v373-en)

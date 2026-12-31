@@ -30,16 +30,20 @@ test('status counts days and calls out the last 30', () => {
 })
 
 test('the usage projection carries expiry, message estimates and ChatPass without touching rate limits', () => {
-  const usage = parseCodexUsage({
+  const payload = {
     plan_type: 'pro',
     chatpass: { windows: [{ used_percent: 10, limit_window_seconds: 604800, reset_at: 1791503997 }] },
     credits: { has_credits: true, unlimited: false, balance: '63561.07', approx_local_messages: [15890, 82629], approx_cloud_messages: [2542, 15890] },
-  })
+  }
+  const usage = parseCodexUsage(payload, at(2026, 10, 2))
   assert.deepEqual(usage.rateLimits, [])
   assert.equal(usage.chatPass.windows[0].remainingPercent, 90)
   assert.equal(usage.credits.expirySource, 'estimate')
   assert.deepEqual(usage.credits.approxLocalMessages, [15890, 82629])
-  const odd = parseCodexUsage({ credits: { has_credits: true, unlimited: false, balance: '1', approx_local_messages: 'x' }, chatpass: { windows: 'x' } })
+  const expired = parseCodexUsage(payload, at(2027, 1, 2))
+  assert.equal(expired.credits.expiresAt, undefined)
+  assert.equal(expired.credits.expirySource, undefined)
+  const odd = parseCodexUsage({ credits: { has_credits: true, unlimited: false, balance: '1', approx_local_messages: 'x' }, chatpass: { windows: 'x' } }, at(2026, 10, 2))
   assert.equal(odd.credits.approxLocalMessages, undefined)
   assert.equal(odd.chatPass, undefined)
 })

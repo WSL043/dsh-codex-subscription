@@ -25,13 +25,13 @@ Melde dich mit ChatGPT Plus / Pro an, um GPT-6 und andere Codex-Modelle, Konting
 > [!NOTE]
 > **Wartungsfrequenz**: Da der Maintainer GPT / Codex im Alltag kaum noch nutzt, werden reguläre Updates und neue Funktionen seltener erscheinen (wichtige Kompatibilitäts- und Fehlerbehebungen erfolgen weiterhin nach Bedarf). Pull Requests sind willkommen.
 
-## Neu in dieser Version · v3.7.2
+## Neu in dieser Version · v3.7.3
 
-- `maxRequestImages` (20) und `imageOffloadCountQuantum` (5) wurden im `openai-codex`-Profil ergänzt, damit lange Sessions mit vielen Screenshots jeweils 5 älteste Bilder im Block entlasten, statt den Prompt-Cache bei jedem Schritt zu verwerfen. (#338 · @solaceyyyy)
-- Unter **Web & Tools → Unabhängige Unteraufgaben** gibt es nun den Schalter **Nicht-Codex-Modelle automatisch an DSH übergeben** (standardmäßig aktiv), um ausdrücklich gewählte andere von DSH freigegebene Anbieter unter Beibehaltung von Freigaben und Tiefenbegrenzung nativ auszuführen. (#337 · @Glacierelk)
-- Kompatibilität für das offizielle DSH `0.4.0-rc.2` und die Vorschau `0.4.1-alpha.1` aktualisiert.
+- Unter **Start → Anzeige und Benachrichtigungen zum Nutzungskontingent** wurde **Zeit bis zum Zurücksetzen des Kontingents anzeigen** (standardmäßig aktiv) ergänzt: zeigt lokal und ohne zusätzliche Anfragen einen Countdown unter jeder Reset-Zeit. (#339 · #340 · @mikeoborotov)
+- Unter **Telefon & mehr** steht nun **Datums- und Uhrzeitformat** (Nach Sprache, Europäisch, US-amerikanisch, ISO 8601, Monat abgekürzt) für das gesamte Plugin bei unveränderter lokaler Zeitzone bereit. (#339 · #340 · @mikeoborotov)
+- Das Aufblitzen beider Bildlaufleisten bei Eingabevorschlägen unter gebrochener Skalierung (z. B. 150 % Windows-DPI) wurde behoben, indem die berechnete Bruchteilsbreite und `box-sizing` des Editors übernommen werden. (#341 · #342 · @Czerror)
 
-[Änderungsprotokoll](CHANGELOG.md#v372-de) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.7.2)
+[Änderungsprotokoll](CHANGELOG.md#v373-de) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.7.3)
 
 ### OpenAI Sound
 
@@ -82,7 +82,7 @@ Die Node.js-Anforderungen für CLI und Web findest du in der [offiziellen DSH-An
 2. Füge diesen Paketnamen einschließlich Version in das Feld **Paketname oder Adresse** ein:
 
    ```text
-   dsh-codex-subscription@3.7.2
+   dsh-codex-subscription@3.7.3
    ```
 
 3. Klicke auf **Installieren** und warte, bis der Vorgang abgeschlossen ist. Folge den Anweisungen auf der Seite; speichere deine Arbeit, bevor du neu startest, falls du dazu aufgefordert wirst.
@@ -99,7 +99,7 @@ Warum die Version angegeben ist: Auf der Plugin-Seite von DSH werden nur Version
 <summary>Installation über das Terminal (mit einem vorhandenen dsh-Befehl)</summary>
 
 ```sh
-dsh plugin --profile web add dsh-codex-subscription@3.7.2
+dsh plugin --profile web add dsh-codex-subscription@3.7.3
 ```
 
 Folge den Anweisungen zum Neustart und melde dich anschließend unter **Einstellungen → Codex** an. Sowohl die Plugins-Seite als auch das Terminal verwenden die Installationsverwaltung von DSH.
@@ -112,7 +112,7 @@ Folge den Anweisungen zum Neustart und melde dich anschließend unter **Einstell
 Melde dich an und wähle in Web ein Codex-Modell aus. Installiere anschließend dasselbe Plugin im Headless-Profil:
 
 ```sh
-dsh plugin --profile headless add dsh-codex-subscription@3.7.2
+dsh plugin --profile headless add dsh-codex-subscription@3.7.3
 dsh --profile headless "Reply with only the word: ok"
 ```
 
@@ -363,7 +363,7 @@ Suche dieses Plugin auf der DSH-Seite **Plugins** und verwende dort die Aktion z
 <summary>Terminalbefehle</summary>
 
 ```sh
-dsh plugin --profile web update dsh-codex-subscription@3.7.2
+dsh plugin --profile web update dsh-codex-subscription@3.7.3
 ```
 
 Nur ausführen, wenn du deinstallieren möchtest:

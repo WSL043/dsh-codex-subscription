@@ -26,18 +26,22 @@ const pad = number => String(number).padStart(2, '0')
 
 /** Display only. Calendar keys are days, not instants at local midnight. */
 export function formatDateTime(value, format, style = 'short', locale, timeZone) {
-  if (value == null || value === '') return ''
+  if (typeof value !== 'number' && typeof value !== 'string' && !(value instanceof Date)) return ''
+  if (value === '') return ''
   const instant = new Date(value)
   if (!Number.isFinite(instant.getTime())) return ''
-  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/u.test(value)) timeZone = 'UTC'
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/u.test(value)) {
+    if (instant.toISOString().slice(0, 10) !== value) return ''
+    timeZone = 'UTC'
+  }
   if (!format || format === 'auto') return formatter(style, locale, timeZone).format(instant).replace(/[\u202f\u00a0]/gu, ' ')
 
   const parts = formatter('parts', 'en-GB', timeZone).formatToParts(instant)
   const part = name => parts.find(item => item.type === name).value
   const hour = Number(part('hour'))
-  const seconds = style === 'time' || style === 'full' ? `:${part('second')}` : ''
+  const seconds = style === 'time' || style === 'full' ? `:${pad(part('second'))}` : ''
   const suffix = format === 'us' ? (hour >= 12 ? ' PM' : ' AM') : ''
-  const at = `${pad(format === 'us' ? hour % 12 || 12 : hour)}:${part('minute')}${seconds}${suffix}`
+  const at = `${pad(format === 'us' ? hour % 12 || 12 : hour)}:${pad(part('minute'))}${seconds}${suffix}`
   if (style === 'clock' || style === 'time') return at
 
   const year = part('year'), month = pad(part('month')), day = pad(part('day'))

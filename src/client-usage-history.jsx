@@ -94,13 +94,13 @@ export function UsageHistory({ rpc, t, signedIn, resetKey, refreshKey, forceRefr
     const startDay = format(item.startsAt, 'day'), endDay = format(item.endsAt, 'day')
     if (item.windowMinutes !== undefined && item.windowMinutes < 1440) {
       const end = startDay === endDay ? format(item.endsAt, 'clock') : format(item.endsAt)
-      return `${format(item.startsAt)} - ${end}`
+      return `${format(item.startsAt)}–${end}`
     }
-    return `${startDay} - ${endDay}`
+    return `${startDay}–${endDay}`
   }
   const periodMenuItems = periods.map(item => ({
     id: historyPeriodKey(item),
-    label: item.usedPercent === undefined ? shortPeriodLabel(item) : `${shortPeriodLabel(item)} ${amount(item.usedPercent)}%`,
+    label: item.usedPercent === undefined ? shortPeriodLabel(item) : `${shortPeriodLabel(item)}  ·  ${amount(item.usedPercent)}%`,
   }))
   return <details className="codexSubscriptionHistory" onToggle={event => { if (!event.currentTarget.open) setMenuOpen(false) }}>
     <summary>{t('historyTitle')}</summary>

@@ -31,4 +31,4 @@ Melde dich unten unter **Start** bei ChatGPT an und wähle im Eingabefeld ein Co
 - Unter ChatGPT-Connectoren »Schreiben nach Rückfrage« wählen und z. B. »Erzeuge mit Sound 10 Sekunden leichten Regen« eingeben. Für eigene Instrumentalmusik, Atmosphäre und Effekte (0,1–180 s) gibt `codex_sound` den lokalen WAV-Pfad zurück. (#331)
 - Verwendet das Inferenzkonto der Unterhaltung unabhängig vom regulären Connector-Konto. Erfordert Sound-Zugang, binäres Schreiben und einen beschreibbaren Arbeitsbereich. Verbraucht Kontingent ohne automatische Wiederholung oder Wechsel zu anderen Bezahldiensten.
 
-[Änderungsprotokoll · v3.7.2](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v372-de)
+[Änderungsprotokoll · v3.7.3](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v373-de)
