@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { recoveryCall } from './client-recovery.js'
 import { SIGN_IN_RENEW } from './http-failure.js'
-import { accessFailureText, fill, percent, uiLocale, windowLabel } from './client-shared.js'
-
-const when = seconds => new Date(seconds * 1000).toLocaleString(uiLocale(), { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+import { accessFailureText } from './client-shared.js'
+import { orderedQuotaWindows, QuotaPeriod } from './client-quota-period.jsx'
 
 /** Quota of every signed-in account (read-only; the active account does not change). */
 export function useAccountQuotas(rpc, ids, active = true, revision = 0) {
@@ -73,8 +72,10 @@ export function AccountQuota({ entry, loading, showQuota, t }) {
   }
   if (state !== 'connected' || !showQuota) return <small className="codexSubscriptionAccountQuota" role="status">{status}</small>
   const windows = entry.usage?.rateLimits?.find(limit => limit.id === 'codex')?.windows ?? []
-  return <small className="codexSubscriptionAccountQuota" role="status">{status}{windows.length === 0 ? t('accountQuotaNone') : windows.map(window => <span key={window.windowSeconds}>
-    {fill(t('accountQuotaLeft'), { label: windowLabel(window.windowSeconds, t), value: percent(window.remainingPercent) })}
-    {window.resetsAt === undefined ? '' : ` · ${fill(t('accountQuotaResets'), { value: when(window.resetsAt) })}`}
-  </span>)}</small>
+  return <>
+    <small className="codexSubscriptionAccountQuota" role="status">{status}{windows.length === 0 ? t('accountQuotaNone') : null}</small>
+    {windows.length > 0 && <div className="codexAccountPeriods" role="status">
+      {orderedQuotaWindows(windows).map((quota, index) => <QuotaPeriod key={`${quota.windowSeconds}-${index}`} quota={quota} t={t} />)}
+    </div>}
+  </>
 }

@@ -15,6 +15,7 @@ import {
   DISABLED_MODELS_FIELD,
   MAX_CONNECTOR_ACCOUNT_LENGTH,
   OUTPUT_VERBOSITY_FIELD,
+  SHOW_QUOTA_COUNTDOWN_FIELD,
   SPEED_MODE_FIELD,
   normalizeCustomContextWindow,
   normalizeDisabledModels,
@@ -130,6 +131,12 @@ function buildPreferencePatch(payload) {
       return { error: publicError('internal', 'Invalid account failover preference') }
     }
     patch[ACCOUNT_FAILOVER_FIELD] = payload[ACCOUNT_FAILOVER_FIELD]
+  }
+  if (Object.hasOwn(payload ?? {}, SHOW_QUOTA_COUNTDOWN_FIELD)) {
+    if (typeof payload[SHOW_QUOTA_COUNTDOWN_FIELD] !== 'boolean') {
+      return { error: publicError('internal', 'Invalid quota countdown preference') }
+    }
+    patch[SHOW_QUOTA_COUNTDOWN_FIELD] = payload[SHOW_QUOTA_COUNTDOWN_FIELD]
   }
   for (const [field, rule] of Object.entries(PREFERENCE_FIELDS)) {
     if (!Object.hasOwn(payload ?? {}, field)) continue

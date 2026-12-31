@@ -1,11 +1,15 @@
 import { useInferenceAccount } from './client-inference-account.js'
 import { LocalCheck } from './client-local-check.jsx'
 import { WindowsSkydiveGuide } from './client-skydive-guide.jsx'
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { Hint, SettingsLabel } from './client-hint.jsx'
 import { Radios, SwitchRow } from './client-preferences-shared.jsx'
-import { Button, Switch, IconChevronRightOutline14 } from './client-primitives.jsx'
-import { usePreferenceSnapshot } from './client-shared.js'
+import { Button, Menu, Switch, IconChevronDownOutline14, IconChevronRightOutline14 } from './client-primitives.jsx'
+import { isApproximateWindow, usePreferenceSnapshot, windowLabel } from './client-shared.js'
+import { quotaCountdown, useDateTime, useMinuteClock } from './client-date-time.js'
+import { useQuotaUsage } from './client-quota.jsx'
+import { selectModelQuotaWindows } from './sidebar-quota.js'
+import { quotaReadingIsStale } from './quota-forecast-view.js'
 import { CapabilityPreferences } from './capability-preferences.jsx'
 import { DefaultModelPreference } from './default-model-preferences.jsx'
 import { DefaultReasoningEffortPreference } from './default-reasoning-preferences.jsx'
@@ -20,7 +24,11 @@ import {
   PickerModelsPreference, QuickQuotaPreference, ReasoningCachePreference, ReasoningSummaryPreference, RetryPolicyPreference, SearchProviderPreference,
   StreamIdleTimeoutPreference, FetchOrderPreference,
 } from './client-preferences.jsx'
-import { CUSTOM_INSTRUCTIONS_FIELD, CUSTOM_INSTRUCTIONS_LIMIT, OUTPUT_VERBOSITY_DEFAULT, OUTPUT_VERBOSITY_FIELD, OUTPUT_VERBOSITY_HIGH, OUTPUT_VERBOSITY_LOW, OUTPUT_VERBOSITY_MEDIUM, QUICK_QUOTA_MODE_OFF, SPEED_SHORTCUT_FIELD, SPEED_SHORTCUT_STYLES, SPEED_MODE_FIELD, SPEED_MODE_FAST, SPEED_MODE_STANDARD, SPEED_MODE_ULTRAFAST } from './settings-contract.js'
+import {
+  CUSTOM_INSTRUCTIONS_FIELD, CUSTOM_INSTRUCTIONS_LIMIT, DATE_TIME_FORMAT_FIELD, DATE_TIME_FORMATS,
+  OUTPUT_VERBOSITY_DEFAULT, OUTPUT_VERBOSITY_FIELD, OUTPUT_VERBOSITY_HIGH, OUTPUT_VERBOSITY_LOW, OUTPUT_VERBOSITY_MEDIUM,
+  QUICK_QUOTA_MODE_OFF, SHOW_QUOTA_COUNTDOWN_FIELD, SPEED_SHORTCUT_FIELD, SPEED_SHORTCUT_STYLES, SPEED_MODE_FIELD, SPEED_MODE_FAST, SPEED_MODE_STANDARD, SPEED_MODE_ULTRAFAST,
+} from './settings-contract.js'
 import { IMAGE_MODELS, imageModelLabel as modelLabel, isExperimentalImageModel } from './image-models.js'
 import { ImageChoice } from './image-preferences.jsx'
 import { useWebProviderForm, webProviderTitle } from './client-web-provider-settings.jsx'
@@ -71,9 +79,24 @@ export function FeatureOverview({ preference, t, go, webSettingsContext }) {
 }
 
 /** Showing quota in the composer comes first; the alert only does something once there is something to look at. */
-export function QuotaSettingsCard({ preference, t }) {
+export function QuotaSettingsCard({ preference, t, rpc, active, signedIn }) {
   const snapshot = usePreferenceSnapshot(preference)
+  const id = useId()
   const hidden = snapshot.quickQuotaMode === QUICK_QUOTA_MODE_OFF
+  const enabled = snapshot.showQuotaCountdown
+  // Follow the summary's active account, including automatic switches, without another poll.
+  const { usage, error } = useQuotaUsage(rpc, false)
+  const fresh = usage && !quotaReadingIsStale({ fetchedAt: usage.fetchedAt, refreshError: error !== undefined })
+  const windows = enabled && signedIn && fresh ? selectModelQuotaWindows(usage) : []
+  const now = useMinuteClock(active && enabled, windows.map(window => window.resetsAt))
+  const example = !enabled ? t('quotaCountdownOff') : windows.map(({ windowSeconds, resetsAt }) => {
+    const countdown = quotaCountdown(resetsAt, now, t)
+    if (!countdown) return ''
+    const label = isApproximateWindow(windowSeconds, 18_000) ? t('quotaCountdownFiveHours')
+      : isApproximateWindow(windowSeconds, 604_800) ? t('quotaCountdownWeekly') : windowLabel(windowSeconds, t)
+    return `${label}: ${countdown}`
+  }).filter(Boolean).join('\n')
+  const hintId = snapshot.status === 'ready' && example ? `${id}-example` : undefined
   return <section className="codexSubscriptionCard codexSubscriptionPreferencesCard" aria-label={t('quotaSettingsTitle')}>
     <h3>{t('quotaSettingsTitle')}</h3>
     <QuickQuotaPreference preference={preference} t={t} />
@@ -86,6 +109,15 @@ export function QuotaSettingsCard({ preference, t }) {
     <AutoQuotaRetryPreference preference={preference} t={t} />
     <div className="codexSubscriptionDivider" />
     <AccountFailoverPreference preference={preference} t={t} />
+    <div className="codexSubscriptionDivider" />
+    <div className="codexSubscriptionPreference codexTimePreference">
+      <div className="codexSubscriptionPreferenceCopy">
+        <SettingsLabel as="label" htmlFor={id}>{t('showQuotaCountdown')}</SettingsLabel>
+        {hintId && <span className="codexSubscriptionPreferenceHint" id={hintId}>{example}</span>}
+      </div>
+      <Switch id={id} label={t('showQuotaCountdown')} checked={enabled} ariaDescribedBy={hintId}
+        disabled={!ready(snapshot) || snapshot.saving} onChange={next => { void preference.set({ [SHOW_QUOTA_COUNTDOWN_FIELD]: next }) }} />
+    </div>
   </section>
 }
 
@@ -367,11 +399,38 @@ export function CreatePage({ preference, t }) {
   </div>
 }
 
+function DateTimeFormatCard({ preference, snapshot, t, active }) {
+  const id = useId()
+  const { format } = useDateTime()
+  const now = useMinuteClock(active)
+  const [open, setOpen] = useState(false)
+  const disabled = !active || !ready(snapshot) || snapshot.saving
+  useEffect(() => { if (disabled) setOpen(false) }, [disabled])
+  const title = t('dateTimeFormat')
+  const value = snapshot.dateTimeFormat
+  const items = DATE_TIME_FORMATS.map(id => ({ id, label: t(`dateTimeFormat_${id}`) }))
+  return <section className="codexSubscriptionCard codexSubscriptionPreferencesCard" aria-label={title}>
+    <div className="codexSubscriptionPreference codexTimePreference">
+      <div className="codexSubscriptionPreferenceCopy">
+        <SettingsLabel as="label" htmlFor={id}>{title}</SettingsLabel>
+        <span className="codexSubscriptionPreferenceHint" id={`${id}-example`}>{format(now)}</span>
+      </div>
+      <Menu open={open && !disabled} items={items} selectedId={value} align="end" onClose={() => setOpen(false)}
+        onSelect={next => { setOpen(false); if (next !== value) void preference.set({ [DATE_TIME_FORMAT_FIELD]: next }) }}
+        anchor={<button type="button" className="codexSubscriptionContextTrigger" id={id} aria-label={title}
+          aria-describedby={`${id}-value ${id}-example`} aria-expanded={open && !disabled} disabled={disabled} onClick={() => setOpen(current => !current)}>
+          <span id={`${id}-value`}>{t(`dateTimeFormat_${value}`)}</span><IconChevronDownOutline14 />
+        </button>} />
+    </div>
+  </section>
+}
+
 export function MorePage({ preference, rpc, t, diagnostics, active = true }) {
   const snapshot = usePreferenceSnapshot(preference)
   return <div className="codexSubscriptionAdvancedPreferences">
     <RemoteControlCard rpc={rpc} preference={preference} snapshot={snapshot} t={t} active={active} />
     <VoiceCallCard rpc={rpc} preference={preference} snapshot={snapshot} t={t} />
+    <DateTimeFormatCard preference={preference} snapshot={snapshot} t={t} active={active} />
     <StorageCard rpc={rpc} t={t} />
     <DiagnosticsCard rpc={rpc} t={t} diagnostics={diagnostics} />
   </div>

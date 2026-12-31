@@ -1,4 +1,5 @@
 import { forecastRunway } from './quota-pace.js'
+import { formatDateTime } from './date-time.js'
 
 export function quotaReadingIsStale({ fetchedAt, now = Date.now(), resetsAt, refreshError = false }) {
   return refreshError || (Number.isFinite(fetchedAt) && (fetchedAt > now || now - fetchedAt > 5 * 60_000))
@@ -79,7 +80,7 @@ function cachedFormatter(key, locale, options) {
   return fmt
 }
 
-export function formatQuotaRunout(view, { t, locale, now = Date.now(), timeZone }) {
+export function formatQuotaRunout(view, { t, locale, now = Date.now(), timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone, dateTimeFormat }) {
   // Calendar days and day parts belong to the viewer's time zone, independently
   // of interface language. UTC day serials avoid 23/25-hour DST-day arithmetic.
   const tzKey = timeZone ?? ''
@@ -110,7 +111,7 @@ export function formatQuotaRunout(view, { t, locale, now = Date.now(), timeZone 
     const day = view.grain === 'part' ? weekday(time) : gap === 0 ? t('paceDay_today') : gap === 1 ? t('paceDay_tomorrow')
       : gap > 1 && gap < 7
         ? cachedFormatter(`wd|${locKey}|${tzKey}|${isZh ? 'short' : 'long'}`, locale, { timeZone, weekday: isZh ? 'short' : 'long' }).format(time)
-        : cachedFormatter(`md|${locKey}|${tzKey}`, locale, { timeZone, month: 'numeric', day: 'numeric' }).format(time)
+        : formatDateTime(time, dateTimeFormat, 'day', locale, timeZone)
     const part = date.hour < 5 ? 'early' : date.hour < 12 ? 'morning' : date.hour < 18 ? 'afternoon' : date.hour < 23 ? 'evening' : 'night'
     const partText = t(`pacePart_${part}`)
     const key = view.grain === 'part' ? (part === 'early' ? 'quotaOutlookEarly' : 'quotaOutlookPart')

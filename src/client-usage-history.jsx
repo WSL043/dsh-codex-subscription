@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useDateTime } from './client-date-time.js'
 import { IconChevronDownOutline14, Menu } from './client-primitives.jsx'
 import { recoveryCall } from './client-recovery.js'
 import { accessFailureText, fill, windowLabel } from './client-shared.js'
@@ -31,17 +32,6 @@ const BRAND_LABELS = new Map([
   ['vscode', 'VS Code'], ['jetbrains', 'JetBrains'], ['github', 'GitHub'],
   ['sdk', 'SDK'], ['slack', 'Slack'], ['linear', 'Linear'],
 ])
-const day = value => new Date(value).toLocaleDateString(uiLocale(), { month: 'numeric', day: 'numeric' })
-const time = value => new Date(value).toLocaleTimeString(uiLocale(), { hour: '2-digit', minute: '2-digit' })
-const shortPeriodLabel = item => {
-  const startDay = day(item.startsAt), endDay = day(item.endsAt)
-  if (item.windowMinutes !== undefined && item.windowMinutes < 1440) {
-    return startDay === endDay
-      ? `${startDay} ${time(item.startsAt)}–${time(item.endsAt)}`
-      : `${startDay} ${time(item.startsAt)}–${endDay} ${time(item.endsAt)}`
-  }
-  return `${startDay}–${endDay}`
-}
 const amount = value => value > 0 && value < 0.1 ? `<${(0.1).toLocaleString(uiLocale())}` : (value >= 10 ? Math.round(value) : Math.round(value * 10) / 10).toLocaleString(uiLocale())
 const labelOf = (dimension, key, t) => (dimension === 'model' ? key : LABELS.has(key) ? t(LABELS.get(key)) : BRAND_LABELS.get(key) ?? key.replaceAll('_', ' '))
 
@@ -59,6 +49,7 @@ function Rows({ dimension, rows, total, t }) {
 
 // What the allowance was spent on, from the same report the official Codex /usage dashboard shows.
 export function UsageHistory({ rpc, t, signedIn, resetKey, refreshKey, forceRefreshKey }) {
+  const { format } = useDateTime()
   const [state, setState] = useState({ status: 'idle' })
   const [selected, setSelected] = useState()
   const [bucket, setBucket] = useState('weekly')
@@ -99,9 +90,17 @@ export function UsageHistory({ rpc, t, signedIn, resetKey, refreshKey, forceRefr
   const currentIndex = Math.max(0, periods.indexOf(period))
   const selectedKey = historyPeriodKey(period)
   const present = DIMENSIONS.filter(dimension => period?.breakdowns?.[dimension]?.length > 0)
+  const shortPeriodLabel = item => {
+    const startDay = format(item.startsAt, 'day'), endDay = format(item.endsAt, 'day')
+    if (item.windowMinutes !== undefined && item.windowMinutes < 1440) {
+      const end = startDay === endDay ? format(item.endsAt, 'clock') : format(item.endsAt)
+      return `${format(item.startsAt)} - ${end}`
+    }
+    return `${startDay} - ${endDay}`
+  }
   const periodMenuItems = periods.map(item => ({
     id: historyPeriodKey(item),
-    label: item.usedPercent === undefined ? shortPeriodLabel(item) : `${shortPeriodLabel(item)}  ·  ${amount(item.usedPercent)}%`,
+    label: item.usedPercent === undefined ? shortPeriodLabel(item) : `${shortPeriodLabel(item)} ${amount(item.usedPercent)}%`,
   }))
   return <details className="codexSubscriptionHistory" onToggle={event => { if (!event.currentTarget.open) setMenuOpen(false) }}>
     <summary>{t('historyTitle')}</summary>
@@ -143,7 +142,7 @@ export function UsageHistory({ rpc, t, signedIn, resetKey, refreshKey, forceRefr
       : <p className="codexSubscriptionEmpty" role="status">{t('historyTotalUnavailable')}</p>}
     {present.length === 0 ? <p className="codexSubscriptionEmpty" role="status">{t('historyNoBreakdown')}</p> : null}
     {present.map(dimension => <Rows key={dimension} dimension={dimension} rows={period.breakdowns[dimension]} total={period.usedPercent} t={t} />)}
-    {value.asOf ? <p className="codexSubscriptionCreditNote">{fill(t('historyAsOf'), { date: new Date(value.asOf).toLocaleDateString(uiLocale(), { month: 'numeric', day: 'numeric' }) })}</p> : null}
+    {value.asOf ? <p className="codexSubscriptionCreditNote">{fill(t('historyAsOf'), { date: format(value.asOf, 'day') })}</p> : null}
     {value.approximate ? <p className="codexSubscriptionCreditNote">{t('historyApproximate')}</p> : null}
   </details>
 }

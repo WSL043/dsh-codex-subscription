@@ -4,6 +4,7 @@ import { SleepCounter } from './client-sleep.jsx'
 import { SoundOutput } from './client-sound.jsx'
 import { soundConversationNode } from './sound-output.js'
 import { usePreferenceSnapshot } from './client-shared.js'
+import { DateTimeContext } from './client-date-time.js'
 import { createNativeActivity, createNativeBadgeStore, nativeBadgeView } from './client-native-activity.js'
 import { useCallback, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import { createSketchSessionRegistry, createSketchWorkspaceRegistry } from './sketch-session-state.js'
@@ -53,7 +54,7 @@ function ComposerRight(props) {
   const prefs = usePreferenceSnapshot(props.preference)
   const nativeEnabled = prefs.subagentBackend === 'codex'
   useLayoutEffect(() => () => optionsMenu.clearSession(sessionId), [optionsMenu, sessionId])
-  return <>
+  return <DateTimeContext.Provider value={prefs}>
     {sessionId && props.available && prefs.skydiveWindows && prefs.skydive === 'on' && prefs.skydiveWindowsMode === 'direct'
       && <SkydivePrompt key={'sky:' + sessionId} {...props} />}
     <TaskActivity nativeEnabled={nativeEnabled} activity={activity} key={sessionId} {...props} />
@@ -61,7 +62,7 @@ function ComposerRight(props) {
     <CodexComposerQuota {...props} activity={activity} />
     <VoiceCallButton {...props} />
     <CodexSpeedShortcut {...props} />
-  </>
+  </DateTimeContext.Provider>
 }
 
 export function apply(ctx) {

@@ -2,6 +2,9 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import { creditExpiry, creditExpiryDateText } from '../src/credit-expiry.js'
+import { formatDateTime } from '../src/date-time.js'
+import { nextMinuteChange, quotaCountdown } from '../src/client-date-time.js'
+import ruStrings from '../src/locales/ru.js'
 import { creditAmount, formatQuotaForecast, windowLabel } from '../src/client-shared.js'
 import { estimateQuotaForecast, observeQuotaForecast } from '../src/quota-forecast.js'
 import { forecastRunway, roundRunwaySeconds } from '../src/quota-pace.js'
@@ -68,6 +71,65 @@ test('durations use the interface language units', () => {
   assert.equal(formatDuration(115_668, zh), '32.1 小时')
   assert.equal(formatDuration(115_668, en), '32.1 h')
   assert.equal(formatDuration(90, zh), '2 分钟')
+})
+
+test('one date preference preserves the precision of reset times, tooltips, events and reports', () => {
+  const at = new Date(2027, 0, 3, 1, 44, 5)
+  for (const locale of ['ru', 'en-US', 'de', 'fr', 'es', 'pt', 'zh', 'ja']) {
+    const expected = at.toLocaleString(locale, { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+    assert.equal(formatDateTime(at, 'auto', 'short', locale), expected.replace(/[\u202f\u00a0]/gu, ' '))
+    assert.equal(formatDateTime(at, 'auto', 'full', locale), at.toLocaleString(locale).replace(/[\u202f\u00a0]/gu, ' '))
+    assert.equal(formatDateTime(at, 'auto', 'time', locale), at.toLocaleTimeString(locale).replace(/[\u202f\u00a0]/gu, ' '))
+  }
+  assert.equal(formatDateTime(at, 'eu'), '03.01, 01:44')
+  assert.equal(formatDateTime(at, 'us'), '01/03, 01:44 AM')
+  assert.equal(formatDateTime(at, 'iso'), '2027-01-03 01:44')
+  assert.equal(formatDateTime(at, 'eu', 'full'), '03.01.2027, 01:44:05')
+  assert.equal(formatDateTime(at, 'us', 'full'), '01/03/2027, 01:44:05 AM')
+  assert.equal(formatDateTime(at, 'iso', 'time'), '01:44:05')
+  assert.equal(formatDateTime(at, 'shortMonth', 'clock'), '01:44')
+  assert.equal(formatDateTime(at, 'eu', 'day'), '03.01')
+  const late = new Date(2026, 11, 29, 23, 13, 7)
+  assert.equal(formatDateTime(late, 'shortMonth', 'short', 'ru'), '29 дек 23:13')
+  assert.equal(formatDateTime(late, 'shortMonth', 'short', 'en'), '29 Dec 23:13')
+  assert.equal(formatDateTime(late, 'shortMonth', 'full', 'ru'), '29 дек 2026 23:13:07')
+  assert.equal(formatDateTime(late, 'us', 'time'), '11:13:07 PM')
+  const noon = Date.UTC(2026, 11, 31, 12)
+  assert.equal(formatDateTime(noon, 'us', 'clock', 'ru', 'UTC'), '12:00 PM')
+  assert.equal(formatDateTime(noon + 12 * HOUR, 'us', 'clock', 'ru', 'UTC'), '12:00 AM')
+  assert.equal(formatDateTime(null, 'iso'), '')
+  assert.equal(formatDateTime(NaN, 'auto'), '')
+})
+
+test('switching the system time zone changes the local year but not heatmap or estimated expiry days', () => {
+  const original = process.env.TZ, at = Date.UTC(2026, 11, 31, 22, 44)
+  try {
+    process.env.TZ = 'UTC'
+    assert.equal(formatDateTime(at, 'iso'), '2026-12-31 22:44')
+    process.env.TZ = 'Europe/Moscow'
+    assert.equal(formatDateTime(at, 'iso'), '2027-01-01 01:44')
+    assert.equal(formatDateTime(at, 'shortMonth', 'short', 'ru'), '1 янв 01:44')
+    assert.equal(formatDateTime(at, 'iso', 'short', 'en', 'Pacific/Kiritimati'), '2027-01-01 12:44')
+    assert.equal(formatDateTime('2027-01-01', 'eu', 'date', 'en', 'America/Los_Angeles'), '01.01.2027')
+    assert.equal(creditExpiryDateText(at, 'estimate', 'ru', 'iso'), '2026-12-31')
+  } finally {
+    if (original === undefined) delete process.env.TZ
+    else process.env.TZ = original
+  }
+})
+
+test('countdowns round up, omit zero units, and stop at each reset without moving the reading', () => {
+  const now = Date.UTC(2026, 11, 31, 23, 59, 43), ru = key => ruStrings[key]
+  const soon = now / 1000 + 1, later = now / 1000 + 162 * 60
+  assert.equal(quotaCountdown(later, now, ru), 'через 2ч 42мин')
+  assert.equal(quotaCountdown(later, now + 42 * 60_000, en), 'in 2h')
+  assert.equal(quotaCountdown(now / 1000 + 8834 * 60, now, ru), 'через 6д 3ч 14мин')
+  assert.equal(quotaCountdown(soon, now + 999, ru), 'через 1мин')
+  for (const reset of [soon, undefined, null, NaN, -1, Number.MAX_SAFE_INTEGER]) assert.equal(quotaCountdown(reset, now + 1000, en), '')
+  assert.equal(nextMinuteChange(now), now + 17_000)
+  assert.equal(nextMinuteChange(now, [later, soon]), now + 1000)
+  assert.equal(nextMinuteChange(now + 1000, [later, soon]), now + 60_000)
+  assert.equal(nextMinuteChange(now + 4 * HOUR, [soon, later]), Infinity)
 })
 
 test('a Pro balance far above the grant gets no expiry estimate', () => {

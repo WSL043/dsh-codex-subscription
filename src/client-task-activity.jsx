@@ -5,9 +5,9 @@ const noTasks = { rows: [] }
 import { readOriginalImage } from './original-image-download.js'
 import { useState, useImperativeHandle, useRef, useEffect, useId, useSyncExternalStore } from 'react'
 import { CHANNEL, unwrap } from './rpc-contract.js'
+import { useDateTime } from './client-date-time.js'
 import { IconCloseOutline16, useAnchoredPosition, useDismissOnOutsidePointer, usePopover } from './client-primitives.jsx'
 
-const time = ms => new Date(ms).toLocaleTimeString()
 const secs = ms => {
   const total = Math.max(0, Math.round(ms / 1000))
   if (total < 60) return total + 's'
@@ -31,6 +31,8 @@ function Watched(props) {
   return <ActivityPanel {...props} busy={!!turn && turn !== 'closed'} />
 }
 function ActivityPanel({ sessionId, rpc, busy, t, activity, nativeActivity, nativeEnabled }) {
+  const { format } = useDateTime()
+  const time = ms => format(ms, 'time')
   const [open, setOpen] = useState(false)
   const feed = sessionId && (nativeEnabled || open) ? nativeActivity : null
   const subscribe = useCallback(fn => feed?.subscribe(sessionId, fn) ?? (() => {}), [feed, sessionId])

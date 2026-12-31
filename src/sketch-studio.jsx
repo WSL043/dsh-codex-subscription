@@ -58,6 +58,7 @@ export function SketchStudio({
   attachSketch,
   enabled,
   t,
+  formatTimestamp,
   incoming,
   sessionId,
   sessionState,
@@ -778,6 +779,7 @@ export function SketchStudio({
             <span>Beta</span>
           </div>
           <SketchFiles
+            formatTimestamp={formatTimestamp}
             save={save}
             load={load}
             fresh={fresh}

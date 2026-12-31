@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { createClientFeature, createFeatureReadiness } from './client-feature.js'
 import { connectSketchAgent } from './sketch-agent-client.js'
 import { FeatureLoadStatus } from './client-feature-status.jsx'
+import { formatDateTime } from './date-time.js'
+import { uiLocale } from './client-shared.js'
 
 const feature = createClientFeature(() => import('./client-sketch.jsx'))
 
@@ -96,6 +98,7 @@ export function SketchWorkspace({ preference, attachSketch, registerOpen, opener
       onAgentState={state => workspaces?.setDrawing(sessionId, state === 'drawing')} agentEnabled={settings.imageSketchAgent}
       visible={visible} onOpen={() => { opener.current = document.activeElement; setOpen(true) }} sessionId={sessionId}
       incoming={incoming} open={visible && open} onClose={() => { setOpen(false); opener.current?.focus() }}
+      formatTimestamp={value => formatDateTime(value, settings.dateTimeFormat, 'full', uiLocale())}
       attachSketch={attachSketch} enabled={enabled} t={t} /> : null}
   </>
 }

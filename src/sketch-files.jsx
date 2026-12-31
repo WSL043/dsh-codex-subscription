@@ -3,6 +3,7 @@ import { useSketchDismiss } from './sketch-interactions.js'
 import { sketchDrafts } from './sketch-drafts.js'
 import { SKETCH_FILE_ACCEPT } from './sketch-formats.js'
 export function SketchFiles({
+  formatTimestamp,
   save,
   load,
   fresh,
@@ -169,7 +170,7 @@ export function SketchFiles({
           <small>{t('sketchFormatHint')}</small>
           <small>{t('sketchLocalDrafts')}</small>
           {storage && <small>{(storage.bytes/1048576).toFixed(2)} / {storage.limit/1048576} MiB
-            {storage.recovery > 0 ? ' · ' + t('recoveryPoint') + ' ' + new Date(storage.recovery).toLocaleString() : null}</small>}
+            {storage.recovery > 0 ? ' ' + t('recoveryPoint') + ' ' + formatTimestamp(storage.recovery) : null}</small>}
           <div className="codexSketchDraftList">
             {rows.map((row) => (
               <div key={row.id}>

@@ -83,6 +83,10 @@ Expand **Account proxy isolation** at the bottom of the Account card under **Set
 
 Quota groups follow backend-provided data; missing limits are not invented.
 
+When a reset time is known, the plugin shows a countdown next to it by default. The countdown uses your device clock and makes no extra requests. To hide it, turn off **Show time until quota reset** under **Start → Quota display and alerts**.
+
+**Phone & more → Date and time format** applies throughout the plugin. The default is **Follow language**. Changing the format keeps your local time zone.
+
 Live example: GPT-6-Astra with Max (the highest reasoning level) and Fast mode (lightning icon), with remaining quota visible on the left.
 
 Choose Off, Percent, Progress bar, or Beta Runway under Account. When a five-hour window exists, the composer shows that window only; the popover retains all windows. A weekly-only display omits the week label and uses compact durations such as `36% · ≈10h–12h`.

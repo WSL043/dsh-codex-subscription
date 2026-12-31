@@ -11,8 +11,12 @@ import { en, zh } from '../src/client-locales.js'
 import { registerModelPickerExtensions } from '../src/client-model-picker-slot.js'
 import { createPreferenceController } from '../src/preference-controller.js'
 import { createSubscriptionRpcHandler } from '../src/subscription-rpc.js'
-import { PROJECT_URL, accountStatusErrorText, maskEmail, unwrap, usageFailureText, validDate } from '../src/client-shared.js'
+import { PROJECT_URL, accountStatusErrorText, isApproximateWindow, maskEmail, unwrap, usageFailureText, validDate, windowLabel } from '../src/client-shared.js'
 import { quotaReadingIsStale } from '../src/quota-forecast-view.js'
+import { formatDateTime } from '../src/date-time.js'
+import { quotaCountdown } from '../src/client-date-time.js'
+import { selectModelQuotaWindows } from '../src/sidebar-quota.js'
+import ru from '../src/locales/ru.js'
 import { SIGN_IN_RENEW } from '../src/http-failure.js'
 
 // Compile the actual components in memory. The hook/clock host below exercises
@@ -76,13 +80,14 @@ async function component(file, name, props, additions = {}, invoke = (fn, value)
     cells[index] = { deps, cleanup: previous?.cleanup }
     pending.push(() => { cells[index].cleanup?.(); cells[index].cleanup = run() })
   }
-  const hooks = { useState: state, useRef(initial) { const index = cursor++; return cells[index] ??= { current: initial } },
+  const hooks = { useState: state, createContext: value => ({ value }), useRef(initial) { const index = cursor++; return cells[index] ??= { current: initial } },
     useMemo: factory => factory(), useSyncExternalStore: (_subscribe, getSnapshot) => getSnapshot(),
     useEffect: effect, useLayoutEffect: effect, useId: () => fixtureId, forwardRef: fn => fn }
   const shared = { useAccountStatusSnapshot: () => ({ status: 'ready', account: { authenticated: true } }),
     usePreferenceSnapshot: () => ({}), uiLocale: () => 'en-US', fill: value => value, percent: String, windowLabel: String, validDate }
   const dependencies = { react: hooks, 'react/jsx-runtime': { jsx: element, jsxs: element },
     './account-names.js': { accountNames },
+    './client-date-time.js': { useDateTime: () => ({ format: (value, style) => formatDateTime(value, 'auto', style, 'en-US'), showQuotaCountdown: true, active: true }), useMinuteClock: Date.now, quotaCountdown },
     './client-shared.js': shared, './rpc-contract.js': { CHANNEL: 'fixture' },
     './client-recovery.js': { recoveryCall: (rpc, endpoint, payload) => rpc.call('fixture', endpoint, payload) },
     ...additions }
@@ -99,6 +104,9 @@ async function component(file, name, props, additions = {}, invoke = (fn, value)
   }
   if (!Object.hasOwn(dependencies, './client-preferences-shared.jsx') && (file === 'client-preferences.jsx' || file === 'client-pages.jsx')) {
     dependencies['./client-preferences-shared.jsx'] = runCompiled('client-preferences-shared.jsx', await codeFor('client-preferences-shared.jsx'))
+  }
+  if (!Object.hasOwn(dependencies, './client-quota-period.jsx') && ['client-account-quota.jsx', 'client-composer-quota.jsx', 'client-quota-probe.jsx', 'client-usage.jsx'].includes(file)) {
+    dependencies['./client-quota-period.jsx'] = runCompiled('client-quota-period.jsx', await codeFor('client-quota-period.jsx'))
   }
   const module = { exports: runCompiled(file, await codeFor(file)) }
   const render = (patch = {}) => {
@@ -534,6 +542,123 @@ test('quota marks an old reading outside forecast mode and distinguishes refresh
   } finally { h.dispose() }
 })
 
+const renderLocal = (fn, props) => expandComponents(fn(props), node => !node.type.displayName)
+const quotaText = tree => Array.isArray(tree) ? tree.map(quotaText).join('')
+  : typeof tree === 'string' ? tree : tree?.props ? quotaText(tree.props.children) : ''
+
+function quotaFixture() {
+  const now = Date.UTC(2026, 11, 31, 23, 59, 30)
+  const prefs = { active: true, showQuotaCountdown: true, dateTimeFormat: 'iso', locale: 'en-US' }
+  const clocks = []
+  const dependencies = {
+    './client-shared.js': { validDate, windowLabel, isApproximateWindow, percent: String, notifyQuickQuota() {} },
+    './client-date-time.js': { quotaCountdown, useMinuteClock: (active, reset) => { if (active) clocks.push(reset); return now },
+      useDateTime: () => ({ ...prefs, format: (value, style) => formatDateTime(value, prefs.dateTimeFormat, style, prefs.locale, 'UTC') }) },
+  }
+  return { now, resetsAt: now / 1000 + 90, t: key => en[key] ?? key, prefs, clocks, dependencies }
+}
+
+test('open composer details follow language, date format and countdown without losing Runway', async () => {
+  const { now, resetsAt, t, prefs, dependencies } = quotaFixture()
+  const windows = [{ windowSeconds: 604800, remainingPercent: 33, resetsAt: resetsAt + 86400 },
+    { windowSeconds: 18000, remainingPercent: 61, resetsAt, forecast: { status: 'calibrating' } }]
+  const current = { provider: 'openai-codex', model: 'gpt-5.5' }
+  const quotas = selectModelQuotaWindows({ rateLimits: [{ id: 'codex', windows }] }, current.model).map(q => ({ ...q, now, fetchedAt: now }))
+  const h = await component('client-composer-quota.jsx', 'CodexComposerQuota', {
+    t, directory: { getSnapshot: () => ({ current }) }, activity: { current() {} }, openSettings() {},
+  }, {
+    ...dependencies, './settings-contract.js': settingsContract,
+    './client-shared.js': { ...await import('../src/client-shared.js'), usePreferenceSnapshot: () => ({ status: 'ready', quickQuotaMode: 'forecast', quotaAlerts: 'off' }) },
+    './client-quota.jsx': { useQuickQuota: () => ({ quotas }) }, './capability-settings.js': { quotaWarning: () => false },
+  }, renderLocal)
+  const details = () => quotaText(nodes(h.tree, node => node.props.role === 'dialog')[0])
+  try {
+    nodes(h.tree, node => node.props['aria-haspopup'] === 'dialog')[0].props.onMouseEnter(); h.render()
+    assert.match(details(), /61% remaining.*2027-01-01 00:01.*in 2m.*33% remaining/u)
+    assert.ok(details().includes(en.quotaForecastCalibrating))
+    Object.assign(prefs, { locale: 'ru', dateTimeFormat: 'shortMonth', showQuotaCountdown: false })
+    h.render({ t: key => ru[key] })
+    assert.match(details(), /61% осталось.*1 янв 00:01/u)
+    assert.ok(!details().includes('через') && details().includes(ru.quotaForecastCalibrating))
+    assert.ok(details().includes(ru.sessionActivity) && details().includes(ru.openSubscriptionSettings))
+  } finally { h.dispose() }
+})
+
+test('saved account quotas sort only Codex periods and distinguish zero from missing data', async () => {
+  const { resetsAt, t, prefs, clocks, dependencies } = quotaFixture()
+  const windows = Object.freeze([{ windowSeconds: 604800, remainingPercent: null, resetsAt: Number.MAX_SAFE_INTEGER }, { windowSeconds: 18000, remainingPercent: 0, resetsAt }])
+  const entry = { usage: { rateLimits: [{ id: 'other', windows: [{ remainingPercent: 33 }] }, { id: 'codex', windows }] } }
+  const h = await component('client-account-quota.jsx', 'AccountQuota', { entry, t, showQuota: true }, dependencies, renderLocal)
+  try {
+    const text = quotaText(h.tree)
+    assert.ok(text.includes(`${en.windowFiveHours}0% ${en.quotaRemainingLabel}`) && text.includes(`${en.windowWeekly}${en.unavailable}`))
+    assert.ok(text.indexOf(en.windowFiveHours) < text.indexOf(en.windowWeekly))
+    assert.ok(text.includes(en.quotaResetMissing) && text.includes('2027-01-01 00:01') && text.includes('in 2m'))
+    assert.doesNotMatch(text, /33%|NaN|Invalid Date/u)
+    prefs.showQuotaCountdown = false; prefs.dateTimeFormat = 'eu'
+    const changed = quotaText(h.render())
+    assert.ok(changed.includes('01.01, 00:01') && !changed.includes('in 2m'))
+    assert.equal(nodes(h.render({ showQuota: false }), node => node.type === 'time').length, 0)
+    assert.deepEqual(clocks, [resetsAt])
+  } finally { h.dispose() }
+})
+
+test('quota probe matches periods across gaps and never counts down a previous reading', async () => {
+  const { resetsAt, t, clocks, dependencies } = quotaFixture()
+  const before = Object.freeze([{ windowSeconds: 604800, remainingPercent: 70, resetsAt }, { windowSeconds: 18000, remainingPercent: 0 }])
+  const after = Object.freeze([{ windowSeconds: 604800, remainingPercent: 60, resetsAt }, { windowSeconds: 86400, remainingPercent: 80 }])
+  const result = { id: 'a', status: 'completed', windows: after }
+  const h = await component('client-quota-probe.jsx', 'QuotaProbe', {
+    accounts: [{ id: 'a' }], names: ['A'], t, refresh() {}, entries: { a: { usage: { rateLimits: [{ id: 'codex', windows: before }] } } },
+    rpc: { async call() { return { results: [result] } } },
+  }, dependencies, renderLocal, { AbortController })
+  const probe = async () => {
+    nodes(h.tree, node => node.props.label === 'A')[0].props.onChange(true); h.render()
+    nodes(h.tree, node => node.props.variant === 'primary')[0].props.onClick(); await flush(); h.render()
+    return nodes(h.tree, node => node.type === 'section').map(quotaText)
+  }
+  try {
+    nodes(h.tree, node => node.props['aria-expanded'] === false)[0].props.onClick(); h.render()
+    const [old, fresh] = await probe()
+    for (const column of [old, fresh]) {
+      assert.ok(column.includes(en.windowFiveHours) && column.indexOf(en.windowFiveHours) < column.indexOf(en.windowDaily))
+      assert.ok(column.indexOf(en.windowDaily) < column.indexOf(en.windowWeekly))
+    }
+    assert.ok(old.includes(`${en.windowDaily}${en.unavailable}`) && old.includes('70%') && !old.includes('in 2m'))
+    assert.ok(fresh.includes(`${en.windowFiveHours}${en.unavailable}`) && fresh.includes('60%') && fresh.includes('in 2m'))
+    assert.deepEqual(clocks, [resetsAt])
+    delete result.windows
+    const [prior, missing] = await probe()
+    assert.ok(prior?.includes('70%') && !prior.includes('in 2m'))
+    assert.ok(missing.includes(en.unavailable) && !missing.includes('0%'))
+  } finally { h.dispose() }
+})
+
+test('quota summary labels Codex periods and keeps the lowest marker across rate limits separate from extra credits', async () => {
+  const { now, resetsAt, t, dependencies } = quotaFixture()
+  const windows = Object.freeze([{ windowSeconds: 604800, remainingPercent: 60, resetsAt }, { windowSeconds: 18000, remainingPercent: 90 }])
+  const extra = { windowSeconds: 86400, remainingPercent: 20 }
+  const usage = { fetchedAt: now, rateLimits: [{ id: 'codex', name: 'Codex', windows }, { id: 'extra', name: 'Extra', windows: [extra] }],
+    chatPass: { windows: [{ windowSeconds: 604800, remainingPercent: 5, resetsAt }] }, individualLimit: { used: '99', limit: '100', remainingPercent: 1, resetsAt } }
+  const h = await component('client-usage.jsx', 'UsageCard', { signedIn: true, t }, {
+    ...dependencies, './quota-forecast-view.js': { quotaReadingIsStale }, './client-quota.jsx': { useQuotaUsage: () => ({ now, usage }) },
+    './client-shared.js': { ...await import('../src/client-shared.js'), usePreferenceSnapshot: () => ({}) },
+  }, renderLocal)
+  try {
+    const text = quotaText(h.tree)
+    assert.ok(text.includes(`Codex: ${en.quotaPeriodFiveHours}90%`) && text.includes(`Codex: ${en.quotaPeriodWeekly}60%`))
+    assert.ok(text.includes(`Extra20%${en.windowDaily}${en.lowestQuota}`))
+    assert.ok(text.includes(en.chatPass) && text.includes(en.monthlyCreditLimit) && text.includes(en.resetUnknown))
+    assert.equal(nodes(h.tree, node => node.type === 'time' && node.props.title === '2027-01-01 00:01:00').length, 3)
+    assert.equal(nodes(h.tree, node => node.type === 'progress').length, 5)
+    extra.remainingPercent = 0
+    const exhausted = quotaText(h.render())
+    assert.ok(exhausted.includes(en.quotaBlocked) && !exhausted.includes(en.lowestQuota))
+    usage.fetchedAt -= 600_000
+    assert.ok(!quotaText(h.render()).includes(en.quotaBlocked))
+  } finally { h.dispose() }
+})
+
 test('catalog timeouts explain the failure while retaining an available directory', async () => {
   for (const source of ['unavailable', 'cached', 'online']) {
     const h = await component('client-preferences.jsx', 'ModelCatalogStatus', { t: key => key, preference: {} }, {
@@ -799,6 +924,100 @@ test('legacy interop composition keeps connector controls usable without an acco
     assert.equal(status(), en.connectorsMode_read)
     assert.equal(enabled(), 4)
   } finally { host.dispose() }
+})
+
+test('reset hint follows the active Codex windows without enabling composer quota or requesting usage', async () => {
+  const now = Math.floor(Date.now() / 1000) * 1000
+  const window = (windowSeconds, minutes) => ({ windowSeconds, remainingPercent: 0, resetsAt: now / 1000 + minutes * 60 })
+  const windows = [window(604800, 8834), window(18000, 162)]
+  const reading = { usage: { fetchedAt: now, alertScope: 'A', rateLimits: [{ id: 'code_review', windows: [window(18000, 1)] }, { id: 'codex', windows }] } }
+  const snapshot = { status: 'ready', writable: true, quickQuotaMode: 'off', showQuotaCountdown: true }
+  const writes = []
+  const h = await component('client-pages.jsx', 'QuotaSettingsCard', {
+    t: key => ru[key], active: true, signedIn: true, preference: { set: patch => writes.push({ ...patch }) },
+  }, {
+    './settings-contract.js': settingsContract, './sidebar-quota.js': { selectModelQuotaWindows },
+    './client-shared.js': { usePreferenceSnapshot: () => snapshot, isApproximateWindow, windowLabel },
+    './client-quota.jsx': { useQuotaUsage: (_, retain) => { assert.equal(retain, false); return reading } },
+    './quota-forecast-view.js': { quotaReadingIsStale },
+    './client-date-time.js': { quotaCountdown, useMinuteClock: () => now },
+  })
+  const row = () => nodes(h.tree, node => node.props.label === ru.showQuotaCountdown)[0].props
+  const hint = () => row().ariaDescribedBy && nodes(h.tree, node => node.props.id === row().ariaDescribedBy)[0].props.children
+  try {
+    assert.ok(!row().disabled)
+    assert.ok(nodes(h.tree, node => node.props.htmlFor === row().id && node.props.children === ru.showQuotaCountdown).length)
+    assert.equal(hint(), 'Пятичасовая: через 2ч 42мин\nНедельная: через 6д 3ч 14мин')
+    windows[1].resetsAt = now / 1000; h.render()
+    assert.equal(hint(), 'Недельная: через 6д 3ч 14мин')
+    reading.usage = { fetchedAt: now, alertScope: 'B', rateLimits: [{ id: 'codex', windows: [window(18000, 45)] }] }
+    h.render(); assert.equal(hint(), 'Пятичасовая: через 45мин')
+    reading.error = 'offline'; h.render(); assert.ok(!hint())
+    delete reading.error; reading.usage.fetchedAt -= 600_000; h.render(); assert.ok(!hint())
+    reading.usage.fetchedAt = now; h.render({ signedIn: false }); assert.ok(!hint())
+    reading.usage = undefined; h.render({ signedIn: true }); assert.ok(!hint())
+    row().onChange(false); assert.deepEqual(writes, [{ showQuotaCountdown: false }])
+    snapshot.showQuotaCountdown = false; h.render()
+    assert.equal(hint(), ru.quotaCountdownOff)
+  } finally { h.dispose() }
+})
+
+test('the format menu previews the current minute and writes only the selected format', async () => {
+  const snapshot = { status: 'ready', writable: true, dateTimeFormat: 'eu' }, writes = []
+  let now = new Date(2026, 11, 31, 23, 59, 59).getTime()
+  const h = await component('client-pages.jsx', 'MorePage', { t: key => en[key], preference: { set: patch => writes.push({ ...patch }) } }, {
+    './settings-contract.js': settingsContract, './client-shared.js': { usePreferenceSnapshot: () => snapshot },
+    './client-date-time.js': { useMinuteClock: () => now, useDateTime: () => ({ format: value => formatDateTime(value, snapshot.dateTimeFormat) }) },
+  }, renderLocal)
+  const menu = () => nodes(h.tree, node => node.props.anchor?.props['aria-label'] === en.dateTimeFormat)[0].props
+  try {
+    assert.deepEqual(Array.from(menu().items, item => item.id), settingsContract.DATE_TIME_FORMATS)
+    assert.ok(nodes(h.tree, node => node.props.children === '31.12, 23:59').length)
+    menu().anchor.props.onClick(); h.render(); assert.equal(menu().open, true)
+    menu().onSelect('iso'); assert.deepEqual(writes, [{ dateTimeFormat: 'iso' }])
+    Object.assign(snapshot, writes[0]); h.render()
+    assert.ok(nodes(h.tree, node => node.props.children === '2026-12-31 23:59').length)
+    now += 1000; h.render()
+    assert.ok(nodes(h.tree, node => node.props.children === '2027-01-01 00:00').length)
+    h.render({ active: false }); assert.ok(menu().anchor.props.disabled)
+  } finally { h.dispose() }
+})
+
+test('settings search opens the time controls by local terms and format names', async () => {
+  for (const [language, term, page, key] of [[ru, 'отсчёт', 'start', 'showQuotaCountdown'], [en, 'countdown', 'start', 'showQuotaCountdown'], [ru, 'ISO', 'more', 'dateTimeFormat']]) {
+    let selected, focused
+    const h = await component('settings-search.jsx', 'SettingsSearch', { root: 'settings', t: name => language[name], go: next => { selected = next } },
+      { './settings-contract.js': settingsContract }, undefined, { requestAnimationFrame: run => run() })
+    try {
+      const label = { tagName: 'SPAN', textContent: language[key] }
+      const button = { tagName: 'BUTTON', tabIndex: 0, getAttribute: () => language[key], hasAttribute: () => false, focus() { focused = this }, scrollIntoView() {} }
+      h.document.getElementById = id => id === `settings-${page}` && { querySelectorAll: () => [label, button] }
+      const input = () => nodes(h.tree, node => node.type === 'input')[0].props
+      input().onChange({ target: { value: term } }); h.render()
+      input().onKeyDown({ key: 'Enter', nativeEvent: {}, preventDefault() {} })
+      assert.equal(selected, page); assert.equal(focused, button)
+    } finally { h.dispose() }
+  }
+})
+
+test('the minute clock sleeps when hidden and releases its timer on expiry or unmount', async () => {
+  let now = 55_000, timer, delay
+  const h = await component('client-date-time.js', 'useMinuteClock', { active: true }, {}, (fn, props) => fn(props.active, props.reset), {
+    Date: { now: () => now }, setTimeout(fn, ms) { delay = ms; return timer = fn }, clearTimeout() { timer = undefined },
+  })
+  try {
+    assert.equal(delay, 5000)
+    h.document.hidden = true; h.document.dispatchEvent(new Event('visibilitychange')); assert.equal(timer, undefined)
+    now = 121_000; h.document.hidden = false; h.document.dispatchEvent(new Event('visibilitychange')); h.render()
+    assert.equal(h.tree, now); assert.equal(delay, 59_000)
+    h.render({ active: false }); assert.equal(timer, undefined)
+    h.render({ active: true, reset: 130 }); assert.equal(delay, 9000)
+    now = 130_000; timer(); h.render(); assert.equal(timer, undefined)
+    h.render({ reset: 140 }); assert.equal(delay, 10_000)
+    now = 10_000; timer(); assert.equal(timer, undefined)
+    h.render(); assert.equal(delay, 10_000)
+  } finally { h.dispose() }
+  assert.equal(timer, undefined)
 })
 
 test('unused settings panels do not mount; visited panels and accessible targets survive navigation', async () => {

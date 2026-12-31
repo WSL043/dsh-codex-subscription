@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { create as createQr } from 'qrcode/lib/core/qrcode.js'
 import { Button, Switch } from './client-primitives.jsx'
 import { CHANNEL } from './rpc-contract.js'
-import { uiLocale } from './client-shared.js'
+import { useDateTime } from './client-date-time.js'
 
 const PAIR_URL = 'https://chatgpt.com/codex/pair?pairing_code='
 const STATUS_KEYS = { connected: 'remoteConnected', connecting: 'remoteConnecting', waiting: 'remoteWaiting', error: 'remoteError', stopped: 'remoteStopped' }
@@ -24,6 +24,7 @@ function Qr({ value, label }) {
 
 /** Beta: show this DSH in the ChatGPT mobile app's Codex list (Remote Control). */
 export function RemoteControlCard({ rpc, preference, snapshot, t, active = true }) {
+  const { format } = useDateTime()
   const [state, setState] = useState()
   const [pairing, setPairing] = useState()
   const [busy, setBusy] = useState(false)
@@ -140,7 +141,7 @@ export function RemoteControlCard({ rpc, preference, snapshot, t, active = true 
       {clients && clients.length > 0 ? <div className="codexSubscriptionRemoteClients" role="list" aria-label={t('remotePaired')}>
         <span className="codexSubscriptionPreferenceLabel">{t('remotePaired')} · {clients.length}</span>
         {clients.map(client => <div key={client.clientId} role="listitem" className="codexSubscriptionPreference">
-          <span>{[client.name ?? t('remotePhoneUnknown'), client.platform, client.lastSeenAt ? t('remoteLastSeen').replace('{date}', new Date(client.lastSeenAt).toLocaleString(uiLocale())) : null].filter(Boolean).join(' · ')}</span>
+          <span>{[client.name ?? t('remotePhoneUnknown'), client.platform, client.lastSeenAt ? t('remoteLastSeen').replace('{date}', format(client.lastSeenAt, 'full')) : null].filter(Boolean).join(' ')}</span>
           <Button type="button" variant="outline" disabled={Boolean(removing)} onClick={() => { void remove(client) }}>{t('remoteRevoke')}</Button>
         </div>)}
       </div> : null}

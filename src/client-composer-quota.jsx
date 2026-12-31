@@ -1,7 +1,9 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { useAnchoredPosition, useDismissOnOutsidePointer, usePopover } from './client-primitives.jsx'
 import { QUICK_QUOTA_MODE_BAR, QUICK_QUOTA_MODE_FORECAST, QUICK_QUOTA_MODE_OFF } from './settings-contract.js'
-import { fill, percent, uiLocale, windowLabel, usePreferenceSnapshot, formatQuotaForecast, usageFailureText } from './client-shared.js'
+import { fill, percent, windowLabel, usePreferenceSnapshot, formatQuotaForecast, usageFailureText } from './client-shared.js'
+import { useDateTime } from './client-date-time.js'
+import { QuotaPeriod } from './client-quota-period.jsx'
 import { useQuickQuota } from './client-quota.jsx'
 import { quotaWarning } from './capability-settings.js'
 
@@ -91,10 +93,7 @@ export function CodexComposerQuota({ preference, rpc, t, directory, openSettings
     {visible ? <section ref={panel} id={id} popover="manual" role="dialog" aria-label={t('quotaDetails')}
       className="codexQuotaPopover" tabIndex={-1} onMouseEnter={enter} onMouseLeave={leave}
       style={{ ...position, visibility: position ? 'visible' : 'hidden' }}>
-      {quotas.map((quota, index) => <div className="codexQuotaDetail" key={`${quota.windowSeconds}-${index}`}>
-        <div><span>{windowLabel(quota.windowSeconds, t)}</span><strong>{fill(t('remaining'), { value: percent(quota.remainingPercent) })}</strong><span className="codexQuotaReset">{shortReset(quota, t)}</span></div>
-        {forecastMode && quota.forecast !== undefined ? <p>{formatQuotaForecast(quota.forecast, t, quota)}</p> : null}
-      </div>)}
+      <ComposerQuotaDetails quotas={quotas} forecastMode={forecastMode} t={t} />
       {reached && quotas.every(q => Number.isSafeInteger(q.resetsAt)) ? <button type="button" className="codexQuotaSettingsLink" aria-pressed={mutedPeriod === period}
         onClick={toggleMute}>{mutedPeriod === period ? '✓ ' : ''}{t('periodSilent')}</button> : null}
       {activity?.current && <button type="button" className="codexQuotaSettingsLink"
@@ -113,8 +112,11 @@ function quotaUnavailableView(error, t) {
   return <span className="codexComposerQuota" data-unavailable="true" role="status"
     title={usageFailureText(error, t)} aria-label={`${t('quotaDetails')}: ${t('quotaUnavailable')}`}>{t('quotaUnavailable')}</span>
 }
-function shortReset(quota, t) {
-  if (!Number.isSafeInteger(quota.resetsAt)) return t('resetUnknown')
-  const value = new Date(quota.resetsAt * 1000).toLocaleString(uiLocale(), { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
-  return fill(t('quotaPopoverResetAt'), { value })
+
+function ComposerQuotaDetails({ quotas, forecastMode, t }) {
+  const { dateTimeFormat } = useDateTime()
+  return quotas.map((quota, index) => <div className="codexQuotaDetail" key={`${quota.windowSeconds}-${index}`}>
+    <QuotaPeriod quota={quota} t={t} />
+    {forecastMode && quota.forecast !== undefined ? <p>{formatQuotaForecast(quota.forecast, t, { ...quota, dateTimeFormat })}</p> : null}
+  </div>)
 }

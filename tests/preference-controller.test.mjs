@@ -125,8 +125,11 @@ test('the full model list stays visible while a disabled choice is saved', async
 test('preference save reflects the chosen value while keeping ready surfaces mounted', async () => {
   const { controller, ready, settle } = harness()
   await ready()
-  const pending = controller.set({ [CONTEXT_MODE_FIELD]: CONTEXT_MODE_EXTENDED })
+  assert.partialDeepStrictEqual(controller.getSnapshot(), { showQuotaCountdown: true, dateTimeFormat: 'auto' })
+  const display = { showQuotaCountdown: false, dateTimeFormat: 'shortMonth' }
+  const pending = controller.set({ [CONTEXT_MODE_FIELD]: CONTEXT_MODE_EXTENDED, ...display })
 
+  assert.partialDeepStrictEqual(controller.getSnapshot(), display)
   assert.equal(controller.getSnapshot().status, 'ready')
   assert.equal(controller.getSnapshot().contextMode, CONTEXT_MODE_EXTENDED)
   assert.equal(controller.getSnapshot().writable, false)
@@ -134,22 +137,29 @@ test('preference save reflects the chosen value while keeping ready surfaces mou
 
   settle()
   await pending
+  assert.partialDeepStrictEqual(controller.getSnapshot(), { ...display, quickQuotaMode: 'off' })
   assert.equal(controller.getSnapshot().contextMode, CONTEXT_MODE_EXTENDED)
   assert.equal(controller.getSnapshot().writable, true)
   assert.equal(controller.getSnapshot().saving, false)
 })
 
 test('failed preference save rolls back the optimistic value and keeps retry state', async () => {
-  const { controller, ready, settle } = harness({ fail: true })
+  let saved = { showQuotaCountdown: false, dateTimeFormat: 'iso' }
+  const { controller, ready, settle } = harness({ fail: true, extra: () => saved })
   await ready()
-  const pending = controller.set({ [CONTEXT_MODE_FIELD]: CONTEXT_MODE_EXTENDED })
+  const pending = controller.set({ [CONTEXT_MODE_FIELD]: CONTEXT_MODE_EXTENDED, showQuotaCountdown: true, dateTimeFormat: 'us' })
 
   assert.equal(controller.getSnapshot().contextMode, CONTEXT_MODE_EXTENDED)
+  assert.partialDeepStrictEqual(controller.getSnapshot(), { showQuotaCountdown: true, dateTimeFormat: 'us' })
   settle()
   await pending
+  assert.partialDeepStrictEqual(controller.getSnapshot(), saved)
   assert.equal(controller.getSnapshot().contextMode, CONTEXT_MODE_STANDARD)
   assert.equal(controller.getSnapshot().status, 'ready')
   assert.equal(controller.getSnapshot().error, true)
+  saved = { showQuotaCountdown: 0, dateTimeFormat: 'unknown' }
+  await controller.load()
+  assert.partialDeepStrictEqual(controller.getSnapshot(), { showQuotaCountdown: true, dateTimeFormat: 'auto' })
 })
 
 test('preference save adopts the Host accepted value instead of the optimistic patch', async () => {

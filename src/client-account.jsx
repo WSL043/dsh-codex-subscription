@@ -7,6 +7,7 @@ import { CHANNEL, unwrap, accountStatusErrorText, maskEmail, notifyQuickQuota, a
 import { isAccessFailureMessage, SIGN_IN_RENEW } from './http-failure.js'
 import { recoveryCall } from './client-recovery.js'
 import { AccountQuota, useAccountQuotas } from './client-account-quota.jsx'
+import { useDateTime } from './client-date-time.js'
 import { QuotaProbe } from './client-quota-probe.jsx'
 import { AccountProxySection } from './client-account-proxy.jsx'
 const LOGIN_FAILURES = ['account-claim', 'network', 'token-exchange', 'callback', 'account-mismatch']
@@ -26,6 +27,7 @@ export function AccountEmail({ candidate, fallback, t, emailVisible, onClick }) 
 const signedInIds = account => account?.authenticated === true ? (account.accounts ?? []).map(candidate => candidate.id).filter(id => typeof id === 'string') : []
 
 export function AccountCard({ rpc, t, account, setAccount, onSignedOut, active = true, revision }) {
+  const { format } = useDateTime()
   const [flow, setFlow] = useState()
   const flowGeneration = useRef(0)
   const [manualCode, setManualCode] = useState('')
@@ -180,7 +182,7 @@ export function AccountCard({ rpc, t, account, setAccount, onSignedOut, active =
     </div>
     {signedIn && accounts.length > 0 ? <div className="codexSubscriptionAccounts">
       {account.autoSwitch && <div className="codexInlineStats">
-        <span>{t('event_accountSwitch')} · {t(account.autoSwitch.cause === 'capacity' ? 'serviceBusy' : 'quotaExhausted')} · {new Date(account.autoSwitch.time).toLocaleTimeString()} · {t('scopeSessions')}</span>
+        <span>{t('event_accountSwitch')} {t(account.autoSwitch.cause === 'capacity' ? 'serviceBusy' : 'quotaExhausted')} {format(account.autoSwitch.time, 'time')} {t('scopeSessions')}</span>
         <span>#{accounts.findIndex(a=>a.id === account.autoSwitch.from)+1} → #{accounts.findIndex(a=>a.active)+1}</span>
       </div>}
       {accounts.map((candidate, index) => {
@@ -191,8 +193,8 @@ export function AccountCard({ rpc, t, account, setAccount, onSignedOut, active =
             <div className="codexSubscriptionAccountMain">
               <strong style={{ overflowWrap: 'anywhere' }}>{names[index]}</strong>
               {candidate.email && <AccountEmail candidate={candidate} t={t} emailVisible={emailVisibleForAccount} onClick={toggleEmail} />}
-              <AccountQuota entry={entry} loading={quotas.busy} showQuota={accounts.length > 1} t={t} />
             </div>
+            <AccountQuota entry={entry} loading={quotas.busy} showQuota={accounts.length > 1} t={t} />
             <div className="codexSubscriptionActions">
               <Button type="button" variant="outline" disabled={disabled || candidate.aliasUnavailable} onClick={() => {
                 setError(undefined); setEditing({ id: candidate.id, expected: candidate.alias ?? '', value: candidate.alias ?? '' })
