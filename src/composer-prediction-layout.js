@@ -137,7 +137,9 @@ export function attachPredictionLayout(editor, anchor, layer, onAnchorChange) {
     layer.style.setProperty('--codex-prediction-ink', style.color)
     layer.style.left = `${editor.offsetLeft}px`
     layer.style.top = `${editor.offsetTop}px`
-    layer.style.width = `${editor.offsetWidth}px`
+    // offsetWidth rounds fractional widths and can make the scrollbars toggle on every resize.
+    layer.style.boxSizing = style.boxSizing
+    layer.style.width = style.width
     const minimum = predictionMinHeight(layer.offsetHeight, style)
     if (minimum !== null) height.set(`${Math.ceil(minimum)}px`)
     layer.style.visibility = 'visible'
