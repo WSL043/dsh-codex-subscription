@@ -52,6 +52,18 @@ try {
   }), 0, 'cleanup must cancel pending work')
   await page.eval('predictionFixture.setMounted(true)')
   await page.until(ready, 6000, 'remounted editor')
+
+  // A wider prediction can trigger both scrollbars; a narrower one wraps too soon.
+  await measure((_, editor, api) => api.setWidth(600.5))
+  const { editor, overlay } = await page.eval('predictionFixture.snapshot()')
+  assert.equal(overlay.width, editor.width, 'prediction must fit the fractional editor width')
+  await measure((_, editor, api) => {
+    editor.style.boxSizing = 'content-box'
+    api.setWidth(600.25)
+  })
+  const resized = await page.eval('predictionFixture.snapshot()')
+  assert.equal(resized.overlay.width, resized.editor.width, 'prediction must include editor padding exactly once')
+
   assert.deepEqual(await page.eval('predictionFixture.snapshot().records.errors'), [])
   assert.deepEqual(page.problems, [])
   console.log('PASS: 100 unrelated updates, batched changes, disabled input, replacement, cleanup and remount')
