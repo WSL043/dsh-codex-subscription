@@ -100,7 +100,12 @@ export function attachPredictionLayout(editor, anchor, layer, onAnchorChange) {
   const card = editor.closest('[data-composer-card]')
   const placeholders = new Map()
   const resize = new ResizeObserver(schedule)
-  const mutations = new MutationObserver(schedule)
+  // The host can publish a new column width after this frame's animation callbacks.
+  const mutations = new MutationObserver(records => {
+    if (!records.some(record => record.attributeName === 'style' && record.target.contains(editor))) return schedule()
+    cancelAnimationFrame(frame)
+    layout()
+  })
   function restorePlaceholders() {
     for (const lease of placeholders.values()) lease.restore()
     placeholders.clear()
@@ -121,13 +126,11 @@ export function attachPredictionLayout(editor, anchor, layer, onAnchorChange) {
       return
     }
     const currentScroll = scroll.scrollTop
-    // Measure the host's natural minimum, not our last reservation. These writes
-    // and the replacement happen in one frame, before the browser paints.
-    height.restore()
     position.restore()
     if (getComputedStyle(anchor).position === 'static') position.set('relative')
     const style = getComputedStyle(editor)
     if (!editor.offsetWidth || editor.offsetParent !== anchor) {
+      height.restore()
       layer.style.visibility = 'hidden'
       restorePlaceholders()
       mutations.takeRecords()
@@ -139,7 +142,11 @@ export function attachPredictionLayout(editor, anchor, layer, onAnchorChange) {
     layer.style.top = `${editor.offsetTop}px`
     // offsetWidth rounds fractional widths and can make the scrollbars toggle on every resize.
     layer.style.boxSizing = style.boxSizing
+    // Keep the reserved height while measuring width to avoid a temporary scrollbar.
     layer.style.width = style.width
+    // Measure the host's natural minimum, not our last reservation. These writes
+    // and the replacement happen in one frame, before the browser paints.
+    height.restore()
     const minimum = predictionMinHeight(layer.offsetHeight, style)
     if (minimum !== null) height.set(`${Math.ceil(minimum)}px`)
     layer.style.visibility = 'visible'

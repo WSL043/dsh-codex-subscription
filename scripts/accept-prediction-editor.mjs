@@ -57,6 +57,30 @@ try {
   await measure((_, editor, api) => api.setWidth(600.5))
   const { editor, overlay } = await page.eval('predictionFixture.snapshot()')
   assert.equal(overlay.width, editor.width, 'prediction must fit the fractional editor width')
+
+  // Sample the first frame after each resize, before a deferred layout can catch up.
+  await page.send('Emulation.setScrollbarsHidden', { hidden: false })
+  const frames = await page.eval(`(async () => {
+    const scroll = document.querySelector('[data-input-scroll]')
+    const samples = []
+    await new Promise(requestAnimationFrame)
+    for (const width of [480.5, 280.5, 240.5, 600.5]) {
+      predictionFixture.setWidth(width)
+      await new Promise(requestAnimationFrame)
+      const { activeEditor, editor, overlay } = predictionFixture.snapshot()
+      samples.push({ activeEditor, editor, overlay, overflow: scroll.scrollWidth - scroll.clientWidth })
+    }
+    return samples
+  })()`)
+  for (const frame of frames) {
+    assert.ok(frame.activeEditor)
+    assert.equal(frame.overlay.visibility, 'visible')
+    assert.equal(frame.overflow, 0, 'resizing a focused prediction must not flash a scrollbar')
+    assert.equal(frame.overlay.width, frame.editor.width, 'prediction must track the editor through a wrap')
+    assert.ok(frame.overlay.height <= frame.editor.height, 'reserve wrapped height before paint')
+  }
+  assert.ok(frames.some(frame => frame.overlay.height > overlay.height), 'the prediction should wrap during resize')
+
   await measure((_, editor, api) => {
     editor.style.boxSizing = 'content-box'
     api.setWidth(600.25)
@@ -66,7 +90,7 @@ try {
 
   assert.deepEqual(await page.eval('predictionFixture.snapshot().records.errors'), [])
   assert.deepEqual(page.problems, [])
-  console.log('PASS: 100 unrelated updates, batched changes, disabled input, replacement, cleanup and remount')
+  console.log('PASS: 100 unrelated updates, batched changes, disabled input, replacement, remount and focused resizing')
 } finally {
   await page.close()
 }
