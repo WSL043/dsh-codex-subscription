@@ -1,4 +1,28 @@
 const pixels = value => Number.parseFloat(value) || 0
+const PAINT_ONLY_PROPERTIES = new Set([
+  'opacity', 'color', 'background', 'background-color', 'background-image', 'background-position', 'background-size',
+  'box-shadow', 'text-shadow', 'border-color', 'outline', 'outline-color', 'cursor', 'pointer-events',
+  'filter', 'backdrop-filter', 'transform', 'transition', 'animation', 'will-change', 'z-index', 'caret-color', 'accent-color',
+])
+
+function layoutStyleSignature(styleText) {
+  if (typeof styleText !== 'string' || !styleText.trim()) return ''
+  const entries = []
+  for (const raw of styleText.split(';')) {
+    const colon = raw.indexOf(':')
+    if (colon <= 0) continue
+    const rawName = raw.slice(0, colon).trim()
+    const name = rawName.startsWith('--') ? rawName : rawName.toLowerCase()
+    if (!name || PAINT_ONLY_PROPERTIES.has(name)) continue
+    entries.push(`${name}:${raw.slice(colon + 1).trim()}`)
+  }
+  return entries.join(';')
+}
+
+/** True when an inline style mutation changed a layout- or custom-property declaration. */
+export function layoutStyleChanged(previousStyle, nextStyle) {
+  return layoutStyleSignature(previousStyle) !== layoutStyleSignature(nextStyle)
+}
 
 /** Convert the mirror's border-box height to the editor's CSS min-height. */
 export function predictionMinHeight(height, style) {
@@ -101,8 +125,13 @@ export function attachPredictionLayout(editor, anchor, layer, onAnchorChange) {
   const placeholders = new Map()
   const resize = new ResizeObserver(schedule)
   // The host can publish a new column width after this frame's animation callbacks.
+  // Restrict synchronous layout to mutations that actually change a non-paint
+  // declaration so unrelated opacity/transform/color animations stay rAF-batched.
   const mutations = new MutationObserver(records => {
-    if (!records.some(record => record.attributeName === 'style' && record.target.contains(editor))) return schedule()
+    const needsSync = records.some(record => record.attributeName === 'style'
+      && record.target.contains(editor)
+      && layoutStyleChanged(record.oldValue, record.target.getAttribute?.('style')))
+    if (!needsSync) return schedule()
     cancelAnimationFrame(frame)
     layout()
   })
@@ -188,8 +217,8 @@ export function attachPredictionLayout(editor, anchor, layer, onAnchorChange) {
   }
   // Observe only this ancestry, not the conversation subtree. Theme changes can
   // arrive via body attributes, a stylesheet marker, or editor inline styles.
-  for (let element = editor; element; element = element.parentElement) mutations.observe(element, { attributes: true })
-  if (card) mutations.observe(card, { attributes: true, childList: true, subtree: true, attributeFilter: ['class', 'style', 'contenteditable'] })
+  for (let element = editor; element; element = element.parentElement) mutations.observe(element, { attributes: true, attributeOldValue: true })
+  if (card) mutations.observe(card, { attributes: true, attributeOldValue: true, childList: true, subtree: true, attributeFilter: ['class', 'style', 'contenteditable'] })
   window.addEventListener('resize', schedule)
   document.fonts?.addEventListener('loadingdone', schedule)
   editor.addEventListener('input', dispose)

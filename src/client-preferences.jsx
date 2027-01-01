@@ -15,7 +15,7 @@ import { FetchOrderPreference } from './client-fetch-order.jsx'
 export { FetchOrderPreference } from './client-fetch-order.jsx'
 import { useId, useEffect, useRef, useState } from 'react'
 import { Button, IconChevronDownOutline14, Input, Menu, Switch } from './client-primitives.jsx'
-import { effectiveInputImageDetail, ACCOUNT_FAILOVER_FIELD, AUTO_QUOTA_RETRY_FIELD, CONNECTORS_FIELD, CONNECTOR_ACCOUNT_FIELD, CONNECTOR_MODES, REASONING_SUMMARY_FIELD, REASONING_SUMMARIES, RETRY_POLICY_FIELD, RETRY_POLICIES, CONTEXT_MODE_CUSTOM, CONTEXT_MODE_EXTENDED, CONTEXT_MODE_FIELD, CONTEXT_MODE_STANDARD, DISABLED_MODELS_FIELD, clampModelContext, INPUT_IMAGE_DETAIL_FIELD, INPUT_IMAGE_DETAILS, STREAM_IDLE_TIMEOUT_MINUTES_FIELD, STREAM_IDLE_TIMEOUT_MINUTES, MIN_CUSTOM_CONTEXT_WINDOW, formatContextWindow, parseContextWindow, QUICK_QUOTA_MODE_BAR, QUICK_QUOTA_MODE_FORECAST, QUICK_QUOTA_MODE_FIELD, QUICK_QUOTA_MODE_OFF, QUICK_QUOTA_MODE_PERCENT, SEARCH_PROVIDER_AUTO, SEARCH_PROVIDER_CODEX, SEARCH_PROVIDER_DSH, SEARCH_PROVIDER_FIELD } from './settings-contract.js'
+import { effectiveInputImageDetail, ACCOUNT_FAILOVER_FIELD, ACCOUNT_FAILOVER_THRESHOLD_FIELD, AUTO_QUOTA_RETRY_FIELD, normalizeAccountFailoverThreshold, validAccountFailoverThreshold, CONNECTORS_FIELD, CONNECTOR_ACCOUNT_FIELD, CONNECTOR_MODES, REASONING_SUMMARY_FIELD, REASONING_SUMMARIES, RETRY_POLICY_FIELD, RETRY_POLICIES, CONTEXT_MODE_CUSTOM, CONTEXT_MODE_EXTENDED, CONTEXT_MODE_FIELD, CONTEXT_MODE_STANDARD, DISABLED_MODELS_FIELD, clampModelContext, INPUT_IMAGE_DETAIL_FIELD, INPUT_IMAGE_DETAILS, STREAM_IDLE_TIMEOUT_MINUTES_FIELD, STREAM_IDLE_TIMEOUT_MINUTES, MIN_CUSTOM_CONTEXT_WINDOW, formatContextWindow, parseContextWindow, QUICK_QUOTA_MODE_BAR, QUICK_QUOTA_MODE_FORECAST, QUICK_QUOTA_MODE_FIELD, QUICK_QUOTA_MODE_OFF, QUICK_QUOTA_MODE_PERCENT, SEARCH_PROVIDER_AUTO, SEARCH_PROVIDER_CODEX, SEARCH_PROVIDER_DSH, SEARCH_PROVIDER_FIELD } from './settings-contract.js'
 import { reconcileContextDrafts } from './context-draft-state.js'
 import { draftStep, toggleModelId } from './picker-draft.js'
 import { accountStatusErrorText, fill, usePreferenceSnapshot } from './client-shared.js'
@@ -46,6 +46,46 @@ export function AccountFailoverPreference({ preference, t }) {
   return <SwitchRow t={t} title={t('accountFailover')} description={[t('scopeSessions'),t('accountFailoverHint')].join(' · ')} state="accountFailover"
     loaded={snapshot.status === 'ready'} checked={snapshot.accountFailover} disabled={!writable}
     onChange={next => { void preference.set({ [ACCOUNT_FAILOVER_FIELD]: next }) }} />
+}
+
+export function AccountFailoverThresholdPreference({ preference, t }) {
+  const snapshot = usePreferenceSnapshot(preference)
+  const writable = snapshot.status === 'ready' && snapshot.writable === true
+  const savedThreshold = normalizeAccountFailoverThreshold(snapshot.accountFailoverThreshold)
+  const [draft, setDraft] = useState(String(savedThreshold))
+  const [invalid, setInvalid] = useState(false)
+  const inputRef = useRef(null)
+  const thresholdId = useId()
+  useEffect(() => { setDraft(String(savedThreshold)); setInvalid(false) }, [savedThreshold])
+  const thresholdDisabled = !writable || snapshot.saving || snapshot.accountFailover !== true
+  const saveThreshold = () => {
+    if (inputRef.current?.validity?.badInput) { setInvalid(true); return }
+    const trimmed = draft.trim()
+    const value = trimmed === '' ? 0 : Number(trimmed)
+    if (!validAccountFailoverThreshold(value)) { setInvalid(true); return }
+    setInvalid(false)
+    if (trimmed === '') setDraft('0')
+    if (value !== savedThreshold) void preference.set({ [ACCOUNT_FAILOVER_THRESHOLD_FIELD]: value })
+  }
+  const thresholdHint = savedThreshold > 0
+    ? fill(t('accountFailoverThresholdActive'), { used: savedThreshold, remaining: 100 - savedThreshold })
+    : t('accountFailoverThresholdOff')
+  return <div className="codexSubscriptionPreference codexAccountFailoverThreshold" data-disabled={thresholdDisabled || undefined}>
+    <div className="codexSubscriptionPreferenceCopy">
+      <SettingsLabel as="label" htmlFor={thresholdId} description={t('accountFailoverThresholdHint')}>{t('accountFailoverThreshold')}</SettingsLabel>
+      {snapshot.status === 'ready' ? <Hint>{thresholdHint}</Hint> : null}
+      {invalid ? <span className="codexSubscriptionError" role="alert">{t('accountFailoverThresholdInvalid')}</span> : null}
+    </div>
+    <div className="codexAccountFailoverThresholdInput">
+      <Input ref={inputRef} id={thresholdId} type="number" min={0} max={99} step={1}
+        aria-label={t('accountFailoverThreshold')} aria-invalid={invalid}
+        value={draft} disabled={thresholdDisabled}
+        onChange={event => setDraft(event.currentTarget.value)}
+        onBlur={saveThreshold}
+        onKeyDown={event => { if (event.key === 'Enter') saveThreshold() }} />
+      <span>%</span>
+    </div>
+  </div>
 }
 
 export function SearchProviderPreference({ preference, t, webSettingsContext }) {

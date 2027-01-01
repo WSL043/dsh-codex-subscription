@@ -87,6 +87,8 @@ When a reset time is known, the plugin shows a countdown next to it by default. 
 
 **Phone & more → Date and time format** applies throughout the plugin. The default is **Follow language**. Changing the format keeps your local time zone.
 
+When **Start → Quota display and alerts → Switch accounts on failure** is enabled, you can also configure **Switch at quota usage** (`0` to disable, off by default; `1–99` to proactively switch after a completed turn once any ordinary Codex quota window reaches that used percentage, targeting the available signed-in account with the lowest known fresh usage strictly below the threshold). It reuses quota data already returned by existing requests and inference response headers without extra polling; if no suitable account is known, the current account stays active and normal exhaustion failover remains in place.
+
 Live example: GPT-6-Astra with Max (the highest reasoning level) and Fast mode (lightning icon), with remaining quota visible on the left.
 
 Choose Off, Percent, Progress bar, or Beta Runway under Account. When a five-hour window exists, the composer shows that window only; the popover retains all windows. A weekly-only display omits the week label and uses compact durations such as `36% · ≈10h–12h`.

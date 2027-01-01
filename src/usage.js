@@ -241,6 +241,7 @@ export function createCodexUsageReader(options) {
   const readCredential = options.readCredential
   const fetchUsage = options.fetch ?? fetch
   const now = options.now ?? Date.now
+  const onObserved = options.onObserved
   // A cached reading ages faster as the quota runs low, unless the caller fixed a lifetime.
   const ttlFor = value => options.ttlMs ?? quotaRefreshMs(highestUsed(value?.rateLimits?.find(limit => limit.id === 'codex')?.windows))
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS
@@ -283,7 +284,8 @@ export function createCodexUsageReader(options) {
     } catch {
       throw new Error('ChatGPT returned an unreadable usage response')
     }
-    return { ...parseCodexUsage(value, now()), fetchedAt: now() }
+    const parsed = { ...parseCodexUsage(value, now()), fetchedAt: now() }
+    return { parsed, access, accountId }
   }
 
   return Object.freeze({
@@ -300,18 +302,21 @@ export function createCodexUsageReader(options) {
       return requests.run('read', async sharedSignal => {
         const currentGeneration = generation
         try {
-          const value = await load(sharedSignal)
+          const { parsed, access, accountId } = await load(sharedSignal)
           sharedSignal.throwIfAborted()
           if (generation === currentGeneration) {
-            cached = structuredClone(value)
+            cached = structuredClone(parsed)
             failed = undefined
+            try { onObserved?.({ access, accountId, usage: parsed }) } catch {}
           }
-          return value
+          return parsed
         } catch (error) {
           sharedSignal.throwIfAborted()
           if (generation === currentGeneration && error?.name !== 'AbortError') {
             const delay = Number.isFinite(error?.retryAfterMs) ? error.retryAfterMs : failureTtlMs
-            failed = { message: error instanceof Error ? error.message : 'ChatGPT usage request failed', code: error?.code, retryAt: now() + delay }
+            const message = error instanceof Error ? error.message : 'ChatGPT usage request failed'
+            failed = { message, code: error?.code, retryAt: now() + delay }
+            try { onObserved?.({ error: message, observedAt: now() }) } catch {}
           }
           throw error
         }

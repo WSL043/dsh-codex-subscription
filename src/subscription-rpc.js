@@ -5,6 +5,7 @@ import { REQUEST_BLOCKED, SIGN_IN_RENEW, isAccessFailureMessage } from './http-f
 import { PREFERENCE_FIELDS } from './preference-fields.js'
 import {
   ACCOUNT_FAILOVER_FIELD,
+  ACCOUNT_FAILOVER_THRESHOLD_FIELD,
   AUTO_QUOTA_RETRY_FIELD,
   CONNECTOR_ACCOUNT_FIELD,
   CUSTOM_CONTEXT_MODEL_CAPS,
@@ -19,6 +20,7 @@ import {
   SPEED_MODE_FIELD,
   normalizeCustomContextWindow,
   normalizeDisabledModels,
+  validAccountFailoverThreshold,
 } from './settings-contract.js'
 import { FETCH_ORDER_FIELD, FETCH_ORDER_RELOAD_REQUIRED, validateFetchOrder } from './fetch-order.js'
 import { normalizeSubagentModel } from './subagent-defaults.js'
@@ -131,6 +133,12 @@ function buildPreferencePatch(payload) {
       return { error: publicError('internal', 'Invalid account failover preference') }
     }
     patch[ACCOUNT_FAILOVER_FIELD] = payload[ACCOUNT_FAILOVER_FIELD]
+  }
+  if (Object.hasOwn(payload ?? {}, ACCOUNT_FAILOVER_THRESHOLD_FIELD)) {
+    if (!validAccountFailoverThreshold(payload[ACCOUNT_FAILOVER_THRESHOLD_FIELD])) {
+      return { error: publicError('internal', 'Invalid account failover threshold preference') }
+    }
+    patch[ACCOUNT_FAILOVER_THRESHOLD_FIELD] = payload[ACCOUNT_FAILOVER_THRESHOLD_FIELD]
   }
   if (Object.hasOwn(payload ?? {}, SHOW_QUOTA_COUNTDOWN_FIELD)) {
     if (typeof payload[SHOW_QUOTA_COUNTDOWN_FIELD] !== 'boolean') {
@@ -711,7 +719,7 @@ export function createSubscriptionRpcHandler({
       const previous = previousAccount?.()
       const accounts = result.value.accounts
       if (previous && accounts.some(a => a.active && a.id === previous.to) && accounts.some(a => !a.active && a.id === previous.from)) {
-        return ok({ ...result.value, autoSwitch: { from: previous.from, time: previous.time, cause: previous.cause } })
+        return ok({ ...result.value, autoSwitch: { from: previous.from, time: previous.time, cause: previous.cause, ...(Number.isInteger(previous.threshold) ? { threshold: previous.threshold } : {}) } })
       }
     }
     if (result.ok === true && (endpoint === 'logout' || endpoint === 'account/select' || endpoint === 'account/remove'

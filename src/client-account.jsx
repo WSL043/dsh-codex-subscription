@@ -3,7 +3,7 @@ import { Hint } from './client-hint.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { Button, Input } from './client-primitives.jsx'
 import { readLoginProgress } from './login-progress.js'
-import { CHANNEL, unwrap, accountStatusErrorText, maskEmail, notifyQuickQuota, accessFailureText } from './client-shared.js'
+import { CHANNEL, unwrap, accountStatusErrorText, fill, maskEmail, notifyQuickQuota, accessFailureText } from './client-shared.js'
 import { isAccessFailureMessage, SIGN_IN_RENEW } from './http-failure.js'
 import { recoveryCall } from './client-recovery.js'
 import { AccountQuota, useAccountQuotas } from './client-account-quota.jsx'
@@ -182,7 +182,7 @@ export function AccountCard({ rpc, t, account, setAccount, onSignedOut, active =
     </div>
     {signedIn && accounts.length > 0 ? <div className="codexSubscriptionAccounts">
       {account.autoSwitch && <div className="codexInlineStats">
-        <span>{t('event_accountSwitch')} · {t(account.autoSwitch.cause === 'capacity' ? 'serviceBusy' : 'quotaExhausted')} · {format(account.autoSwitch.time, 'time')} · {t('scopeSessions')}</span>
+        <span>{t('event_accountSwitch')} · {account.autoSwitch.cause === 'capacity' ? t('serviceBusy') : account.autoSwitch.cause === 'threshold' ? fill(t('quotaThresholdReached'), { value: account.autoSwitch.threshold ?? '' }) : t('quotaExhausted')} · {format(account.autoSwitch.time, 'time')} · {t('scopeSessions')}</span>
         <span>#{accounts.findIndex(a=>a.id === account.autoSwitch.from)+1} → #{accounts.findIndex(a=>a.active)+1}</span>
       </div>}
       {accounts.map((candidate, index) => {

@@ -31,4 +31,4 @@ Inicia sesión en ChatGPT en **Inicio** y elige un modelo Codex en el cuadro de 
 - En Conectores de ChatGPT, selecciona Escritura con aprobación y pide «Genera 10 segundos de lluvia suave con Sound». Para música instrumental original, ambientes y efectos (0,1–180 s), `codex_sound` devuelve la ruta local del WAV. (#331)
 - Usa la cuenta de inferencia del chat, independientemente del conector habitual. Requiere acceso a Sound, escritura binaria y un espacio con permiso de escritura. Consume cuota sin reenvíos automáticos ni servicios de pago alternativos.
 
-[Registro de cambios · v3.7.3](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v373-es)
+[Registro de cambios · v3.7.4](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v374-es)

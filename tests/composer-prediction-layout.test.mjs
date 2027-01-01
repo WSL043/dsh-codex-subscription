@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { predictionMinHeight } from '../src/composer-prediction-layout.js'
+import { layoutStyleChanged, predictionMinHeight } from '../src/composer-prediction-layout.js'
 
 const style = overrides => ({
   boxSizing: 'content-box',
@@ -70,4 +70,14 @@ test('computing a minimum does not mutate the sampled styles', () => {
   const computed = Object.freeze(style({ minHeight: '24px', paddingTop: '2px', paddingBottom: '2px' }))
   assert.equal(predictionMinHeight(60, computed), 56)
   assert.equal(computed.minHeight, '24px')
+})
+
+test('layoutStyleChanged triggers sync layout for width/custom-property changes and ignores paint-only updates', () => {
+  assert.equal(layoutStyleChanged('width: 600px; opacity: 1', 'width: 480.5px; opacity: 1'), true)
+  assert.equal(layoutStyleChanged('--col-width: 600px', '--col-width: 520px'), true)
+  assert.equal(layoutStyleChanged('--Width: 600px', '--width: 600px'), true)
+  assert.equal(layoutStyleChanged('width: 600px; opacity: 1', 'width: 600px; opacity: 0.5'), false)
+  assert.equal(layoutStyleChanged('transform: translateY(0px); color: red', 'transform: translateY(4px); color: blue'), false)
+  assert.equal(layoutStyleChanged(null, 'opacity: 0.8; background-color: transparent'), false)
+  assert.equal(layoutStyleChanged(null, 'max-width: 720px'), true)
 })

@@ -155,6 +155,7 @@ export async function createSubscriptionDiagnostics({ auth, preferences, login =
     configuration: {
       ...(typeof preference.autoQuotaRetry === 'boolean' ? { autoQuotaRetry: preference.autoQuotaRetry } : {}),
       ...(typeof preference.accountFailover === 'boolean' ? { accountFailover: preference.accountFailover } : {}),
+      ...(Number.isInteger(preference.accountFailoverThreshold) && preference.accountFailoverThreshold > 0 ? { accountFailoverThreshold: preference.accountFailoverThreshold } : {}),
       connectionMode: preference.connectionMode,
       compactionMode: preference.compactionMode,
       composerModelPicker: preference.composerModelPicker,

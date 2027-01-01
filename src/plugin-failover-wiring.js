@@ -5,8 +5,10 @@ import { catalogModelsReady, createCodexQuotaRetryHandler } from './quota-retry.
 import { hostDshVersion } from './subagent-runtime.js'
 import {
   ACCOUNT_FAILOVER_FIELD,
+  ACCOUNT_FAILOVER_THRESHOLD_FIELD,
   AUTO_QUOTA_RETRY_FIELD,
   normalizeAccountFailover,
+  normalizeAccountFailoverThreshold,
   normalizeAutoQuotaRetry,
 } from './settings-contract.js'
 
@@ -42,6 +44,7 @@ export function registerPluginFailoverWiring({
   modelCatalog,
   usageReader,
   accountUsageReader,
+  passiveQuota,
   planHistoryReader,
   usageProfileReader,
   resetCreditService,
@@ -127,9 +130,14 @@ export function registerPluginFailoverWiring({
   // manual account/select changes the vault, so reading the vault only there can
   // misattribute a late response and rotate back to the account that failed.
   const requestAccountSnapshots = new WeakMap()
+  const completedTurnMarkers = new Map()
+  const failedOverTurns = new Map()
   const requestAttemptKey = (turn, step) => `${turn}:${step}`
   const disposeRequestAccount = ctx.on('agent/request', async ({ agent, turn, step }, next) => {
+    const sessionId = agent?.session?.id
+    if (typeof sessionId === 'string') completedTurnMarkers.delete(sessionId)
     if (agent !== null && typeof agent === 'object') {
+      const epoch = accountFailover.generation()
       const accountId = await accountVault.activeId().catch(() => undefined)
       if (typeof accountId === 'string' && accountId.length > 0) {
         let snapshots = requestAccountSnapshots.get(agent)
@@ -137,9 +145,9 @@ export function registerPluginFailoverWiring({
           snapshots = new Map()
           requestAccountSnapshots.set(agent, snapshots)
         }
-        const entry = { accountId, turn, step, confirmed: false, snapshots }
+        const entry = { accountId, turn, step, epoch, confirmed: false, snapshots }
         snapshots.set(requestAttemptKey(turn, step), entry)
-        if (requestAccountBySession.has(agent.session?.id) || requestAccountBySession.size < 256) requestAccountBySession.set(agent.session?.id, entry)
+        if (requestAccountBySession.has(sessionId) || requestAccountBySession.size < 256) requestAccountBySession.set(sessionId, entry)
         else { entry.accountId = undefined; entry.confirmed = true }
       }
     }
@@ -149,13 +157,29 @@ export function registerPluginFailoverWiring({
     const sessionId = agent?.session?.id
     accountFailover.endTurn({ sessionId, turn })
     if (requestAccountBySession.get(sessionId)?.turn === turn) requestAccountBySession.delete(sessionId)
+    if (failedOverTurns.get(sessionId) === turn) failedOverTurns.delete(sessionId)
+    const marker = completedTurnMarkers.get(sessionId)
+    if (marker?.turn === turn) {
+      completedTurnMarkers.delete(sessionId)
+      if (!failoverLifetime.signal.aborted) {
+        const operation = accountFailover.rebalance({
+          accountId: marker.accountId,
+          epoch: marker.epoch,
+          signal: failoverLifetime.signal,
+        })
+        const tracked = operation.finally(() => activeFailovers.delete(tracked))
+        activeFailovers.add(tracked)
+      }
+    }
     const snapshots = agent !== null && typeof agent === 'object' ? requestAccountSnapshots.get(agent) : undefined
     if (snapshots === undefined) return
     for (const key of snapshots.keys()) if (key.startsWith(`${turn}:`)) snapshots.delete(key)
   })
   const accountFailover = createAccountFailover({
     accountUsageReader,
+    passiveQuota,
     enabled: () => normalizeAccountFailover(settings.get()[ACCOUNT_FAILOVER_FIELD]),
+    threshold: () => normalizeAccountFailoverThreshold(settings.get()[ACCOUNT_FAILOVER_THRESHOLD_FIELD]),
     listAccounts: async () => (await accountVault.list()).filter(account => !account.needsRenewal),
     activeAccountId: () => accountVault.activeId(),
     // The vault serializes the write; everything else an account switch invalidates
@@ -180,9 +204,9 @@ export function registerPluginFailoverWiring({
     },
     modelsReady: catalogModelsReady(modelCatalog),
     onRetry: (id, changed, cause) => tasks?.retry(id, changed, cause),
-    onSwitched: (from, to, cause) => {
-      onAutoSwitch?.(from, to, cause)
-      diagnosticLog.info('account-failover', 'the turn continues on another signed-in account')
+    onSwitched: (from, to, cause, meta) => {
+      onAutoSwitch?.(from, to, cause, meta)
+      if (cause !== 'threshold') diagnosticLog.info('account-failover', 'the turn continues on another signed-in account')
     },
     log: { info: (area, message) => diagnosticLog.info(area, message), warn: (area, message, detail) => diagnosticLog.warn(area, message, detail) },
   })
@@ -191,22 +215,33 @@ export function registerPluginFailoverWiring({
     const entry = requestAccountBySession.get(session.id)
     if (!entry || entry.turn !== event.data.turn || entry.step !== event.data.step) return
     accountFailover.succeeded({ sessionId: session.id, accountId: entry.accountId })
+    if (!entry.pin && typeof entry.accountId === 'string' && entry.accountId.length > 0 && failedOverTurns.get(session.id) !== entry.turn) {
+      if (completedTurnMarkers.has(session.id) || completedTurnMarkers.size < 256) {
+        completedTurnMarkers.set(session.id, { accountId: entry.accountId, turn: entry.turn, epoch: entry.epoch ?? accountFailover.generation() })
+      }
+    } else {
+      completedTurnMarkers.delete(session.id)
+    }
     entry.snapshots.delete(requestAttemptKey(entry.turn, entry.step))
     requestAccountBySession.delete(session.id)
   })
   const disposeFailoverSession = ctx.on('session/disposed', session => {
     requestAccountBySession.delete(session.id)
+    completedTurnMarkers.delete(session.id)
+    failedOverTurns.delete(session.id)
     for (const wait of activeQuotaRetries) if (wait.sessionId === session.id) wait.controller.abort()
     accountFailover.disposeSession(session.id)
   })
   const runFailover = (payload, next) => {
+    const sessionId = payload.agent?.session?.id
+    if (typeof sessionId === 'string') completedTurnMarkers.delete(sessionId)
     const snapshots = payload.agent !== null && typeof payload.agent === 'object'
       ? requestAccountSnapshots.get(payload.agent)
       : undefined
     const entry = snapshots?.get(requestAttemptKey(payload.turn, payload.step))
     const requestAccountId = entry?.accountId
     snapshots?.delete(requestAttemptKey(payload.turn, payload.step))
-    if (requestAccountBySession.get(payload.agent?.session?.id) === entry) requestAccountBySession.delete(payload.agent?.session?.id)
+    if (requestAccountBySession.get(sessionId) === entry) requestAccountBySession.delete(sessionId)
     // A fixed request may wait on its own quota, never adopt a global switch.
     if (entry?.pin) {
       pinnedAttempts.set(payload.agent, entry.pin)
@@ -220,12 +255,24 @@ export function registerPluginFailoverWiring({
     // Registered after the quota listener with the same prepend flag, so this runs
     // first: another account that can serve now beats waiting for this one to reset.
     // The two never both claim a turn, because the one that recovers returns first.
-    const operation = accountFailover({ ...payload, requestAccountId, signal }, next)
+    const operation = accountFailover({ ...payload, requestAccountId, signal }, next).then(result => {
+      if (result?.kind === 'retry' && typeof sessionId === 'string' && Number.isSafeInteger(payload.turn)) {
+        if (failedOverTurns.has(sessionId) || failedOverTurns.size < 256) failedOverTurns.set(sessionId, payload.turn)
+        completedTurnMarkers.delete(sessionId)
+      }
+      return result
+    })
     const tracked = operation.finally(() => activeFailovers.delete(tracked))
     activeFailovers.add(tracked)
     return tracked
   }
-  const disposeFailover = ctx.on(requestEvent, (payload, next) => recoverFailedAttempt(payload, next, runFailover), { prepend: true })
+  const disposeFailover = ctx.on(requestEvent, (payload, next) => {
+    if (requestEvent === 'agent/request-finish' && payload?.reason?.kind && payload.reason.kind !== 'success') {
+      const sessionId = payload.agent?.session?.id
+      if (typeof sessionId === 'string') completedTurnMarkers.delete(sessionId)
+    }
+    return recoverFailedAttempt(payload, next, runFailover)
+  }, { prepend: true })
   ctx.effect(() => async () => {
     disposeRequestAccount()
     disposeRequestSnapshots()
@@ -235,6 +282,8 @@ export function registerPluginFailoverWiring({
     failoverLifetime.abort(new Error('codex-subscription account failover disposed'))
     await Promise.allSettled([...activeFailovers])
     requestAccountBySession.clear()
+    completedTurnMarkers.clear()
+    failedOverTurns.clear()
   }, 'codex-subscription: abort and drain account failover')
 
   return Object.freeze({

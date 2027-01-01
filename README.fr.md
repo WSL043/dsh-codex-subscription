@@ -25,13 +25,12 @@ Connectez-vous avec ChatGPT Plus / Pro pour utiliser GPT-6 et d’autres modèle
 > [!NOTE]
 > **Fréquence de maintenance** : L'auteur utilisant moins GPT / Codex au quotidien, la maintenance courante et les nouvelles fonctionnalités seront moins fréquentes (les correctifs critiques et de compatibilité restent suivis selon les besoins). Les PR sont les bienvenus.
 
-## Nouveautés · v3.7.3
+## Nouveautés · v3.7.4
 
-- Ajout de **Afficher le temps avant la réinitialisation du quota** (activé par défaut) dans **Démarrer → Affichage et alertes de quota** afin d’afficher un compte à rebours local sous chaque date de réinitialisation sans requête supplémentaire. (#339 · #340 · @mikeoborotov)
-- Ajout de **Format de date et d’heure** dans **Téléphone et plus** (Selon la langue, Européen, Américain, ISO 8601, Mois abrégé) appliqué à tout le plugin en conservant le fuseau horaire local, avec des cartes de quota plus lisibles. (#339 · #340 · @mikeoborotov)
-- Correction du clignotement des deux barres de défilement sur les prédictions de saisie aux échelles fractionnaires (ex. 150 % sous Windows) en conservant la largeur fractionnaire calculée et `box-sizing` de l’éditeur. (#341 · #342 · @Czerror)
+- Ajout du seuil facultatif **Changer au seuil d’utilisation du quota** (`0–99`, `0` désactivé par défaut) sous **Démarrer → Affichage et alertes de quota → Changer de compte en cas d’échec**, sans aucune requête supplémentaire. (#343 · @Tihnou)
+- Correction du bref clignotement de la barre de défilement horizontale sur les prédictions Tab lors du redimensionnement de la fenêtre. (#344 · #345 · @Czerror)
 
-[Journal des modifications](CHANGELOG.md#v373-fr) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.7.3)
+[Journal des modifications](CHANGELOG.md#v374-fr) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.7.4)
 
 ### OpenAI Sound
 
@@ -82,7 +81,7 @@ Consultez le [guide officiel de DSH](https://github.com/deepseek-ai/deepseek-har
 2. Collez ce nom de package, avec sa version, dans le champ **Nom ou adresse du package** :
 
    ```text
-   dsh-codex-subscription@3.7.3
+   dsh-codex-subscription@3.7.4
    ```
 
 3. Cliquez sur **Installer** et attendez la fin de l’installation. Suivez les instructions de la page ; enregistrez votre travail avant de redémarrer si cela vous est demandé.
@@ -99,7 +98,7 @@ Pourquoi inclure la version : la page des plugins de DSH n’installe que des ve
 <summary>Installation dans le terminal (avec une commande dsh déjà installée)</summary>
 
 ```sh
-dsh plugin --profile web add dsh-codex-subscription@3.7.3
+dsh plugin --profile web add dsh-codex-subscription@3.7.4
 ```
 
 Suivez les instructions de redémarrage, puis connectez-vous dans **Paramètres → Codex**. La page Plugins et le terminal utilisent tous deux le système de gestion des installations de DSH.
@@ -112,7 +111,7 @@ Suivez les instructions de redémarrage, puis connectez-vous dans **Paramètres 
 Après vous être connecté et avoir sélectionné un modèle Codex dans Web, installez le même plugin dans le profil Headless :
 
 ```sh
-dsh plugin --profile headless add dsh-codex-subscription@3.7.3
+dsh plugin --profile headless add dsh-codex-subscription@3.7.4
 dsh --profile headless "Reply with only the word: ok"
 ```
 
@@ -363,7 +362,7 @@ Trouvez ce plugin sur la page **Plugins** de DSH et utilisez l’action de mise 
 <summary>Commandes de terminal</summary>
 
 ```sh
-dsh plugin --profile web update dsh-codex-subscription@3.7.3
+dsh plugin --profile web update dsh-codex-subscription@3.7.4
 ```
 
 À exécuter uniquement si vous souhaitez désinstaller :

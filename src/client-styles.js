@@ -98,6 +98,7 @@ export const STYLE = `
 .codexComposerQuota[data-unavailable=true]{cursor:default;color:var(--dsw-alias-label-tertiary)}
 .codexComposerQuota[data-unavailable=true]:hover{background:transparent}
 .codexQuotaThresholds{display:flex;gap:14px;flex-wrap:wrap;font-size:12px}.codexQuotaThresholds label{display:flex;align-items:center;gap:5px}.codexQuotaThresholds input{width:64px}.codexQuotaThresholds [role=alert]{color:var(--dsw-alias-label-error)}
+.codexAccountFailoverThreshold{padding-inline-start:14px}.codexAccountFailoverThreshold[data-disabled=true]{opacity:.65}.codexAccountFailoverThresholdInput{display:inline-flex;align-items:center;gap:6px;flex:none;font-size:12px}.codexAccountFailoverThresholdInput input{width:64px}
 .codexImagePreference{align-items:flex-start;padding:10px 0}
 .codexImagePreference>.codexSubscriptionPreferenceCopy{flex:1;min-width:0}
 .codexImagePreference .codexSubscriptionPreferenceHint{max-width:none}

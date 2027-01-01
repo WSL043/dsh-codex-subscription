@@ -345,7 +345,15 @@ async function fetchInCodexScope(scope, fetchBeforeScope, input, init) {
     try { scopedOptions.onFetchFailure?.(error) } catch {}
     throw error
   }
-  if (hostModelFetch || dedicatedProxy) scopedOptions.onModelHttpStatus?.(response.status)
+  if (hostModelFetch || dedicatedProxy) {
+    scopedOptions.onModelHttpStatus?.(response.status)
+    if (scopedOptions.onModelResponseHeaders) {
+      const observedAccountId = scopedOptions.accountId ?? scopedOptions.getAccountId?.()
+      if (typeof observedAccountId === 'string' && observedAccountId.length > 0) {
+        try { scopedOptions.onModelResponseHeaders(observedAccountId, response.headers) } catch {}
+      }
+    }
+  }
   if (response.status === 401 && target.origin === `https://${CODEX_SUBSCRIPTION_HOST}` && scopedOptions.onTokenRevoked) {
     const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined))
     const token = /^Bearer\s+(\S+)$/iu.exec(headers.get('authorization') ?? '')?.[1]
@@ -425,6 +433,12 @@ export async function withCodexNetwork(run, options = {}) {
         if (url.pathname === CODEX_MODEL_SSE_PATH) {
           if (socket instanceof WebSocket) guardCodexConnectingClose(socket)
           socket.once?.('upgrade', response => {
+            if (scope.options.onModelResponseHeaders) {
+              const observedAccountId = scope.options.accountId ?? scope.options.getAccountId?.()
+              if (typeof observedAccountId === 'string' && observedAccountId.length > 0) {
+                try { scope.options.onModelResponseHeaders(observedAccountId, response.headers) } catch {}
+              }
+            }
             const header = response.headers?.[CODEX_WEBSOCKET_LIMIT_HEADER]
             if (typeof header !== 'string' || !/^\d+$/u.test(header)) return
             const limit = Number(header)

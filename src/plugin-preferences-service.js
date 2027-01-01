@@ -5,6 +5,7 @@ import { FETCH_ORDER_FIELD } from './fetch-order.js'
 import { normalizeReasoningCache } from './preference-fields.js'
 import {
   ACCOUNT_FAILOVER_FIELD,
+  ACCOUNT_FAILOVER_THRESHOLD_FIELD,
   AUTO_QUOTA_RETRY_FIELD,
   CONNECTOR_ACCOUNT_FIELD,
   CONNECTORS_FIELD,
@@ -37,6 +38,7 @@ import {
   VOICE_VOICE_FIELD,
   contextModelGroups,
   normalizeAccountFailover,
+  normalizeAccountFailoverThreshold,
   normalizeAutoQuotaRetry,
   normalizeComposerModelPicker,
   normalizeConnectorMode,
@@ -97,6 +99,7 @@ export function createPluginPreferencesService({
         [DISABLED_MODELS_FIELD]: normalizeDisabledModels(settings.get()[DISABLED_MODELS_FIELD]),
         [AUTO_QUOTA_RETRY_FIELD]: normalizeAutoQuotaRetry(settings.get()[AUTO_QUOTA_RETRY_FIELD]),
         [ACCOUNT_FAILOVER_FIELD]: normalizeAccountFailover(settings.get()[ACCOUNT_FAILOVER_FIELD]),
+        [ACCOUNT_FAILOVER_THRESHOLD_FIELD]: normalizeAccountFailoverThreshold(settings.get()[ACCOUNT_FAILOVER_THRESHOLD_FIELD]),
         compactionMode: settings.get().compactionMode ?? 'dsh',
         reasoningCache: normalizeReasoningCache(settings.get().reasoningCache),
         [DEFAULT_REASONING_EFFORT_FIELD]: normalizeDefaultReasoningEffort(settings.get()[DEFAULT_REASONING_EFFORT_FIELD]),

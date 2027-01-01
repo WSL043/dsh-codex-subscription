@@ -1,6 +1,82 @@
 # Changelog
 
-[中文](#v373-zh) · [English](#v373-en) · [日本語](#v373-ja) · [Español](#v373-es) · [Français](#v373-fr) · [Deutsch](#v373-de) · [Русский](#v373-ru) · [Português](#v373-pt)
+[中文](#v374-zh) · [English](#v374-en) · [日本語](#v374-ja) · [Español](#v374-es) · [Français](#v374-fr) · [Deutsch](#v374-de) · [Русский](#v374-ru) · [Português](#v374-pt)
+
+## [v3.7.4](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.7.4)
+
+[Compare with v3.7.3](https://github.com/WSL043/dsh-codex-subscription/compare/v3.7.3...v3.7.4) · [Earlier releases](https://github.com/WSL043/dsh-codex-subscription/releases)
+
+<a id="v374-zh"></a>
+
+### 中文
+
+#### 多账号额度阈值自动切换与窗口缩放输入预测防闪烁
+
+- 「开始 → 额度显示与提醒 → 失败时自动切换账号」下方新增可选的「额度使用达到以下比例时切换账号」（`0–99`，默认 `0` 关闭）：开启后，当任一 Codex 额度周期已用比例达到设定阈值时，会在当前轮次结束后自动切换到已知余量更充足且低于阈值的其他已登录账号。完全复用现有请求已获取的额度缓存与推理响应头，不发送额外轮询请求；若暂无已知达标候选账号则保持当前账号并继续由耗尽切换兜底，账号卡片横幅也会明确标注本次阈值切换原因。 (#343 · 感谢 @Tihnou)
+- 修复聚焦输入框并显示 Tab 预测建议时拖拽缩放窗口可能短暂闪烁横向滚动条的问题：当编辑器或祖先节点发生影响布局的内联样式变化时立即同步预测浮层尺寸，并在释放预留高度前先读取宽度，同时保持纯视觉样式变更走帧合并。 (#344 · #345 · 感谢 @Czerror)
+
+<a id="v374-en"></a>
+
+### English
+
+#### Threshold-based multi-account switching & resize-safe composer predictions
+
+- Added an optional **Switch at quota usage** threshold (`0–99`, default `0` off) under **Start → Quota display and alerts → Switch accounts on failure**: once any ordinary Codex quota window reaches the configured used percentage, the plugin switches after the completed turn to the available signed-in account with the lowest known fresh usage strictly below the threshold. Uses only quota data already obtained from existing requests and inference response headers with zero extra polling; if no suitable candidate is known, the current account remains active and normal failure failover applies. (#343 · thanks @Tihnou)
+- Fixed focused composer Tab predictions briefly flashing a horizontal scrollbar while dragging the window edge: layout-affecting inline style changes on the editor or its ancestors now sync the prediction overlay immediately and measure width before releasing reserved height, while paint-only style mutations remain animation-frame batched. (#344 · #345 · thanks @Czerror)
+
+<a id="v374-ja"></a>
+
+### 日本語
+
+#### 利用率閾値によるアカウント自動切り替えとウィンドウリサイズ時の予測表示修正
+
+- 「はじめに → 利用枠の表示と通知 → 失敗時にアカウントを切り替える」の下に「利用率が次の値に達したらアカウントを切り替え」（`0–99`、初期値 `0` 無効）を追加しました。いずれかの Codex 利用枠が設定した使用率に達すると、ターン完了後に追加ポーリングなしで取得済みの最新情報から閾値未満かつ余裕のある別アカウントへ切り替えます。候補が不明な場合は現在のアカウントを維持します。 (#343 · @Tihnou に感謝)
+- フォーカス中の入力欄で Tab 予測が表示されたままウィンドウ幅をドラッグ変更した際に横スクロールバーが一瞬ちらつく不具合を修正しました。レイアウトに影響するインラインスタイル変更時に即座に予測レイヤーを同期し、予約高さ解放前に幅を計測します。 (#344 · #345 · @Czerror に感謝)
+
+<a id="v374-es"></a>
+
+### Español
+
+#### Cambio automático de cuenta por umbral de cuota y alineación de predicciones al redimensionar
+
+- Se añadió el umbral opcional **Cambiar al alcanzar este uso de cuota** (`0–99`, `0` desactivado por defecto) bajo **Inicio → Visualización y alertas de cuota → Cambiar de cuenta al fallar**: al finalizar un turno, si cualquier ventana de cuota de Codex alcanza el porcentaje configurado, cambia a la cuenta disponible con menor uso reciente por debajo del umbral, reutilizando solo datos ya obtenidos sin sondeos extra. (#343 · gracias a @Tihnou)
+- Se corrigió el breve parpadeo de la barra de desplazamiento horizontal en las predicciones de entrada al arrastrar el borde de la ventana, sincronizando el overlay de inmediato ante cambios de estilo de diseño y midiendo el ancho antes de liberar la altura reservada. (#344 · #345 · gracias a @Czerror)
+
+<a id="v374-fr"></a>
+
+### Français
+
+#### Bascule de compte par seuil de quota et alignement des prédictions lors du redimensionnement
+
+- Ajout du seuil facultatif **Changer au seuil d’utilisation du quota** (`0–99`, `0` désactivé par défaut) sous **Démarrer → Affichage et alertes de quota → Changer de compte en cas d’échec** : à la fin d’un tour, dès qu’une fenêtre Codex atteint le pourcentage défini, le plugin bascule vers le compte disponible dont l’utilisation récente connue est la plus basse sous le seuil, sans aucune requête supplémentaire. (#343 · merci à @Tihnou)
+- Correction du bref clignotement de la barre de défilement horizontale sur les prédictions Tab lors du redimensionnement de la fenêtre en synchronisant immédiatement le calque sur les changements de style de mise en page et en mesurant la largeur avant de libérer la hauteur réservée. (#344 · #345 · merci à @Czerror)
+
+<a id="v374-de"></a>
+
+### Deutsch
+
+#### Kontowechsel bei Kontingent-Schwellenwert & flackerfreie Eingabevorschläge beim Skalieren
+
+- Unter **Start → Anzeige und Benachrichtigungen zum Nutzungskontingent → Bei Fehlern das Konto wechseln** wurde der optionale Schwellenwert **Bei Kontingentnutzung wechseln** (`0–99`, standardmäßig `0` aus) ergänzt: Erreicht ein Codex-Kontingentfenster den eingestellten Nutzungsanteil, wechselt das Plugin nach Abschluss der Runde ohne zusätzliche Abfragen zum verfügbaren Konto mit der niedrigsten bekannten aktuellen Nutzung unterhalb des Schwellenwerts. (#343 · danke an @Tihnou)
+- Das kurze Aufblitzen einer horizontalen Bildlaufleiste bei fokussierten Tab-Eingabevorschlägen während des Fenster-Resizing wurde behoben, indem layoutwirksame Inline-Style-Änderungen sofort synchronisiert und die Breite vor dem Zurücksetzen der reservierten Höhe gemessen wird. (#344 · #345 · danke an @Czerror)
+
+<a id="v374-ru"></a>
+
+### Русский
+
+#### Автопереключение аккаунта по порогу квоты и выравнивание подсказок при изменении размера окна
+
+- Под переключателем **Начало → Отображение лимита и оповещения → Переключать аккаунт при сбое** добавлен необязательный порог **Переключать при использовании квоты** (`0–99`, по умолчанию `0` — выкл.): когда любое окно квоты Codex достигает заданного процента использования, после завершения хода плагин без дополнительных опросов переключается на доступный аккаунт с наименьшим известным свежим использованием ниже порога. (#343 · спасибо @Tihnou)
+- Исправлено кратковременное мерцание горизонтальной полосы прокрутки у подсказок ввода Tab при перетаскивании границы окна: изменения inline-стилей, влияющие на раскладку, теперь синхронизируются немедленно, а ширина считывается до снятия зарезервированной высоты. (#344 · #345 · спасибо @Czerror)
+
+<a id="v374-pt"></a>
+
+### Português
+
+#### Troca automática de conta por limite de cota e alinhamento das previsões ao redimensionar a janela
+
+- Adicionado o limite opcional **Trocar ao atingir este uso de cota** (`0–99`, `0` desativado por padrão) em **Início → Exibição e alertas de cota → Trocar de conta em caso de falha**: ao concluir um turno, quando qualquer janela de cota do Codex atingir o percentual configurado, o plugin alterna sem consultas extras para a conta disponível com menor uso recente conhecido abaixo do limite. (#343 · obrigado @Tihnou)
+- Corrigido o breve piscar da barra de rolagem horizontal nas previsões de entrada ao arrastar a borda da janela, sincronizando o overlay imediatamente diante de alterações de estilo de layout e medindo a largura antes de liberar a altura reservada. (#344 · #345 · obrigado @Czerror)
 
 ## [v3.7.3](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.7.3)
 

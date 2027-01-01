@@ -6,8 +6,10 @@ import { FETCH_ORDER_FIELD, FETCH_ORDER_RELOAD_REQUIRED } from './fetch-order.js
 import { normalizeSubagentModel, normalizeSubagentEffort } from './subagent-defaults.js'
 import {
   ACCOUNT_FAILOVER_FIELD,
+  ACCOUNT_FAILOVER_THRESHOLD_FIELD,
   AUTO_QUOTA_RETRY_FIELD,
   normalizeAccountFailover,
+  normalizeAccountFailoverThreshold,
   DEFAULT_REASONING_EFFORT_FIELD,
   normalizeDefaultReasoningEffort,
   normalizeComposerModelPicker, normalizeSpeedShortcut, SPEED_SHORTCUT_FIELD,
@@ -109,6 +111,7 @@ export function createPreferenceController(rpc) {
       ...capabilities,
       autoQuotaRetry: normalizeAutoQuotaRetry(value?.[AUTO_QUOTA_RETRY_FIELD]),
       accountFailover: normalizeAccountFailover(value?.[ACCOUNT_FAILOVER_FIELD]),
+      accountFailoverThreshold: normalizeAccountFailoverThreshold(value?.[ACCOUNT_FAILOVER_THRESHOLD_FIELD]),
       connectionMode: value?.connectionMode === 'websocket' ? 'websocket' : 'sse',
       ...(value?.reviewRouting ? {reviewRouting:value.reviewRouting} : {}),
       reviewModel: value?.reviewModel === 'official' ? 'official' : 'session',
@@ -223,6 +226,7 @@ export function createPreferenceController(rpc) {
         [DISABLED_MODELS_FIELD]: normalizeDisabledModels(value?.[DISABLED_MODELS_FIELD]),
         [AUTO_QUOTA_RETRY_FIELD]: normalizeAutoQuotaRetry(value?.[AUTO_QUOTA_RETRY_FIELD]),
         [ACCOUNT_FAILOVER_FIELD]: normalizeAccountFailover(value?.[ACCOUNT_FAILOVER_FIELD]),
+        [ACCOUNT_FAILOVER_THRESHOLD_FIELD]: normalizeAccountFailoverThreshold(value?.[ACCOUNT_FAILOVER_THRESHOLD_FIELD]),
         connectionMode: value?.connectionMode === 'websocket' ? 'websocket' : 'sse',
         ...(value?.reviewRouting ? {reviewRouting:value.reviewRouting} : {}),
         reviewModel: value?.reviewModel === 'official' ? 'official' : 'session',

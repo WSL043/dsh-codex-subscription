@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { DATE_TIME_FORMATS } from './settings-contract.js'
 
 const sections = {
-  start: ['quotaSettingsTitle','showQuotaCountdown','autoQuotaRetry','quotaAlerts','historyTitle','creditsFoldTitle','overviewTitle','featureOverviewTitle'],
+  start: ['quotaSettingsTitle','showQuotaCountdown','autoQuotaRetry','accountFailover','accountFailoverThreshold','quotaAlerts','historyTitle','creditsFoldTitle','overviewTitle','featureOverviewTitle'],
   models: ['pickerModelsTitle','effortVisibility','defaultModelTitle','defaultReasoningEffort','defaultSpeedTitle','speedShortcutTitle','customInstructionsTitle','contextTitle','reviewModelTitle','verbosityTitle','modelsSectionTitle','compactionTitle','answerStyleTitle','connectionTitle','advancedTitle','streamIdleTimeoutTitle','legacyModelPicker','composerPredictions','reasoningSummary','inputImageDetail','reasoningCache','retryPolicy'],
   tools: ['skydiveTitle','searchTitle','fetchTitle','connectors','subagentBackendTitle','subagentNativeFallbackTitle','otherModelsTitle'],
   create: ['imageSettings','featureSketchTitle','imageAdvancedTitle','imageGenerationRow','imageEditingRow','imageShortcutRow','imageViewerRow','imageModel','imageQuality'],
@@ -11,6 +11,7 @@ const sections = {
 
 const searchTerms = {
   showQuotaCountdown: t => t('quotaCountdownSearch'),
+  accountFailoverThreshold: t => t('accountFailoverThresholdSearch'),
   dateTimeFormat: t => DATE_TIME_FORMATS.map(value => t(`dateTimeFormat_${value}`)).join(' '),
 }
 

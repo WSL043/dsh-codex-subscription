@@ -25,13 +25,12 @@ Melde dich mit ChatGPT Plus / Pro an, um GPT-6 und andere Codex-Modelle, Konting
 > [!NOTE]
 > **Wartungsfrequenz**: Da der Maintainer GPT / Codex im Alltag kaum noch nutzt, werden reguläre Updates und neue Funktionen seltener erscheinen (wichtige Kompatibilitäts- und Fehlerbehebungen erfolgen weiterhin nach Bedarf). Pull Requests sind willkommen.
 
-## Neu in dieser Version · v3.7.3
+## Neu in dieser Version · v3.7.4
 
-- Unter **Start → Anzeige und Benachrichtigungen zum Nutzungskontingent** wurde **Zeit bis zum Zurücksetzen des Kontingents anzeigen** (standardmäßig aktiv) ergänzt: zeigt lokal und ohne zusätzliche Anfragen einen Countdown unter jeder Reset-Zeit. (#339 · #340 · @mikeoborotov)
-- Unter **Telefon & mehr** steht nun **Datums- und Uhrzeitformat** (Nach Sprache, Europäisch, US-amerikanisch, ISO 8601, Monat abgekürzt) für das gesamte Plugin bei unveränderter lokaler Zeitzone bereit. (#339 · #340 · @mikeoborotov)
-- Das Aufblitzen beider Bildlaufleisten bei Eingabevorschlägen unter gebrochener Skalierung (z. B. 150 % Windows-DPI) wurde behoben, indem die berechnete Bruchteilsbreite und `box-sizing` des Editors übernommen werden. (#341 · #342 · @Czerror)
+- Unter **Start → Anzeige und Benachrichtigungen zum Nutzungskontingent → Bei Fehlern das Konto wechseln** wurde der optionale Schwellenwert **Bei Kontingentnutzung wechseln** (`0–99`, standardmäßig `0` aus) ergänzt – ohne zusätzliche Abfragen. (#343 · @Tihnou)
+- Das kurze Aufblitzen einer horizontalen Bildlaufleiste bei fokussierten Tab-Eingabevorschlägen während des Fenster-Resizing wurde behoben. (#344 · #345 · @Czerror)
 
-[Änderungsprotokoll](CHANGELOG.md#v373-de) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.7.3)
+[Änderungsprotokoll](CHANGELOG.md#v374-de) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.7.4)
 
 ### OpenAI Sound
 
@@ -82,7 +81,7 @@ Die Node.js-Anforderungen für CLI und Web findest du in der [offiziellen DSH-An
 2. Füge diesen Paketnamen einschließlich Version in das Feld **Paketname oder Adresse** ein:
 
    ```text
-   dsh-codex-subscription@3.7.3
+   dsh-codex-subscription@3.7.4
    ```
 
 3. Klicke auf **Installieren** und warte, bis der Vorgang abgeschlossen ist. Folge den Anweisungen auf der Seite; speichere deine Arbeit, bevor du neu startest, falls du dazu aufgefordert wirst.
@@ -99,7 +98,7 @@ Warum die Version angegeben ist: Auf der Plugin-Seite von DSH werden nur Version
 <summary>Installation über das Terminal (mit einem vorhandenen dsh-Befehl)</summary>
 
 ```sh
-dsh plugin --profile web add dsh-codex-subscription@3.7.3
+dsh plugin --profile web add dsh-codex-subscription@3.7.4
 ```
 
 Folge den Anweisungen zum Neustart und melde dich anschließend unter **Einstellungen → Codex** an. Sowohl die Plugins-Seite als auch das Terminal verwenden die Installationsverwaltung von DSH.
@@ -112,7 +111,7 @@ Folge den Anweisungen zum Neustart und melde dich anschließend unter **Einstell
 Melde dich an und wähle in Web ein Codex-Modell aus. Installiere anschließend dasselbe Plugin im Headless-Profil:
 
 ```sh
-dsh plugin --profile headless add dsh-codex-subscription@3.7.3
+dsh plugin --profile headless add dsh-codex-subscription@3.7.4
 dsh --profile headless "Reply with only the word: ok"
 ```
 
@@ -363,7 +362,7 @@ Suche dieses Plugin auf der DSH-Seite **Plugins** und verwende dort die Aktion z
 <summary>Terminalbefehle</summary>
 
 ```sh
-dsh plugin --profile web update dsh-codex-subscription@3.7.3
+dsh plugin --profile web update dsh-codex-subscription@3.7.4
 ```
 
 Nur ausführen, wenn du deinstallieren möchtest:

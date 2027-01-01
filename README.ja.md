@@ -25,13 +25,12 @@ ChatGPT Plus / Pro でサインインすると、DSH 内で GPT-6 などの Code
 > [!NOTE]
 > **メンテナンス頻度について**：作者の普段使いが他モデルへ移行し GPT / Codex の利用頻度が下がっているため、今後の更新・新機能追加の頻度を下げます（重要な互換性対応や不具合修正は必要に応じて継続します）。PR は歓迎します。
 
-## 主な変更点 · v3.7.3
+## 主な変更点 · v3.7.4
 
-- 「はじめに → 利用枠の表示と通知」に「利用枠のリセットまでの時間を表示」（初期値オン）を追加し、入力欄ホバー詳細・利用枠概要・保存済みアカウント・利用枠テスト（「テスト後」）で追加リクエストなしにローカル時計でカウントダウンを表示できるようにしました。 (#339 · #340 · @mikeoborotov)
-- 「スマートフォン・その他」に「日付と時刻の形式」（表示言語に合わせる / 欧州式 / 米国式 / ISO 8601 / 月名略称）を追加し、ローカルタイムゾーンを保ったままプラグイン全体の日時表示を統一しました。 (#339 · #340 · @mikeoborotov)
-- 入力予測オーバーレイが整数丸めの `offsetWidth` を使っていたことで 150% スケーリング等の端数幅環境で縦横スクロールバーが点滅する不具合を修正し、計算済みの小数値 `width` と `box-sizing` をそのまま引き継ぐようにしました。 (#341 · #342 · @Czerror)
+- 「はじめに → 利用枠の表示と通知 → 失敗時にアカウントを切り替える」の下に「利用率が次の値に達したらアカウントを切り替え」（`0–99`、初期値 `0` 無効）を追加し、追加ポーリングなしで取得済みの利用枠情報からターン完了後に余裕のある別アカウントへ切り替えられるようにしました。 (#343 · @Tihnou)
+- フォーカス中の入力欄で Tab 予測が表示されたままウィンドウ幅をドラッグ変更した際に横スクロールバーが一瞬ちらつく不具合を修正しました。 (#344 · #345 · @Czerror)
 
-[変更履歴](CHANGELOG.md#v373-ja) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.7.3)
+[変更履歴](CHANGELOG.md#v374-ja) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.7.4)
 
 ### OpenAI Sound
 
@@ -82,7 +81,7 @@ CLI と Web の Node.js 要件は [DSH の公式手順](https://github.com/deeps
 2. バージョンを含めた以下のパッケージ名を、**パッケージ名またはアドレス**欄に貼り付けます。
 
    ```text
-   dsh-codex-subscription@3.7.3
+   dsh-codex-subscription@3.7.4
    ```
 
 3. **インストール**をクリックし、完了するまで待ちます。ページの指示に従ってください。再起動を求められた場合は、その前に作業内容を保存してください。
@@ -99,7 +98,7 @@ CLI と Web の Node.js 要件は [DSH の公式手順](https://github.com/deeps
 <summary>ターミナルからインストール（dsh コマンドがすでにある場合）</summary>
 
 ```sh
-dsh plugin --profile web add dsh-codex-subscription@3.7.3
+dsh plugin --profile web add dsh-codex-subscription@3.7.4
 ```
 
 再起動の指示に従い、その後 **設定 → Codex** でサインインしてください。プラグインページとターミナルのどちらからインストールしても、DSH のインストール管理機能が使用されます。
@@ -112,7 +111,7 @@ dsh plugin --profile web add dsh-codex-subscription@3.7.3
 Web でサインインし、Codex モデルを選択した後、Headless プロファイルにも同じプラグインをインストールします。
 
 ```sh
-dsh plugin --profile headless add dsh-codex-subscription@3.7.3
+dsh plugin --profile headless add dsh-codex-subscription@3.7.4
 dsh --profile headless "Reply with only the word: ok"
 ```
 
@@ -363,7 +362,7 @@ DSH の **プラグイン** ページでこのプラグインを見つけ、更�
 <summary>ターミナルコマンド</summary>
 
 ```sh
-dsh plugin --profile web update dsh-codex-subscription@3.7.3
+dsh plugin --profile web update dsh-codex-subscription@3.7.4
 ```
 
 アンインストールする場合にのみ実行してください：

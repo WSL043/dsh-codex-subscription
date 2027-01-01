@@ -44,7 +44,7 @@ export function accountCredentialStore(vault, id, expirySkewMs = 0, withAccount 
  * @param {(credentials: object) => object} options.createModels builds a pi-ai Models over a credential store, with the Codex provider set
  * @param {typeof fetch} options.fetch
  */
-export function createAccountUsageReader({ vault, createModels, fetch, expirySkewMs = 0, now = Date.now, activeReader, runForAccount = (_id, fn) => fn() }) {
+export function createAccountUsageReader({ vault, createModels, fetch, expirySkewMs = 0, now = Date.now, activeReader, runForAccount = (_id, fn) => fn(), onObserved }) {
   const readers = new Map()
   const readerFor = id => {
     let reader = readers.get(id)
@@ -58,6 +58,7 @@ export function createAccountUsageReader({ vault, createModels, fetch, expirySke
         },
         fetch,
         now,
+        onObserved: onObserved ? entry => onObserved({ ...entry, accountId: id }) : undefined,
       })
       readers.set(id, reader)
     }
@@ -97,7 +98,9 @@ export function createAccountUsageReader({ vault, createModels, fetch, expirySke
             entries[index] = { id: account.id, usage: await runForAccount(account.id, () => reader.read({ force, signal })) }
           } catch (error) {
             if (partialOnTimeout && signal?.aborted && signal.reason?.name === 'TimeoutError') return
-            entries[index] = { id: account.id, error: summarize(error, signal) }
+            const summary = summarize(error, signal)
+            try { onObserved?.({ accountId: account.id, error: summary, observedAt: now() }) } catch {}
+            entries[index] = { id: account.id, error: summary }
           }
         }
       }

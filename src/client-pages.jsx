@@ -20,7 +20,7 @@ import { VoiceCallCard } from './client-voice-call.jsx'
 import { DiagnosticsCard } from './client-diagnostics.jsx'
 import { StorageCard } from './client-storage.jsx'
 import {
-  AccountFailoverPreference, AutoQuotaRetryPreference, CompactionPreference, ConnectorsPreference, ContextWindowPreference, InputImageDetailPreference, ModelCatalogStatus,
+  AccountFailoverPreference, AccountFailoverThresholdPreference, AutoQuotaRetryPreference, CompactionPreference, ConnectorsPreference, ContextWindowPreference, InputImageDetailPreference, ModelCatalogStatus,
   PickerModelsPreference, QuickQuotaPreference, ReasoningCachePreference, ReasoningSummaryPreference, RetryPolicyPreference, SearchProviderPreference,
   StreamIdleTimeoutPreference, FetchOrderPreference,
 } from './client-preferences.jsx'
@@ -109,6 +109,7 @@ export function QuotaSettingsCard({ preference, t, rpc, active, signedIn }) {
     <AutoQuotaRetryPreference preference={preference} t={t} />
     <div className="codexSubscriptionDivider" />
     <AccountFailoverPreference preference={preference} t={t} />
+    <AccountFailoverThresholdPreference preference={preference} t={t} />
     <div className="codexSubscriptionDivider" />
     <div className="codexSubscriptionPreference codexTimePreference">
       <div className="codexSubscriptionPreferenceCopy">

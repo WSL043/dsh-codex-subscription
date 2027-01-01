@@ -14,6 +14,7 @@ import { PiAiAdapter } from '@deepseek-ai/dsh-llm-pi-ai'
 const z = createRequire(import.meta.resolve('@deepseek-ai/dsh-settings'))('@deepseek-ai/schemastery')
 
 import { accountCredentialStore, createAccountUsageReader } from './account-usage.js'
+import { createPassiveQuotaStore } from './passive-quota.js'
 import { createAccountProxyStore } from './account-proxy-store.js'
 import { DshOAuthAccountVault } from './account-vault.js'
 import {
@@ -64,10 +65,10 @@ import { createRuntimeManagement } from './runtime-management.js'
 import { createSessionPreferences, inheritedCodexSpeed, safeSessionPreferences } from './session-preferences.js'
 import { createSettingsAdapter } from './settings-adapter.js'
 import {
-  ACCOUNT_FAILOVER_FIELD, AUTO_QUOTA_RETRY_FIELD, CONNECTOR_ACCOUNT_FIELD, CONNECTORS_FIELD,
+  ACCOUNT_FAILOVER_FIELD, ACCOUNT_FAILOVER_THRESHOLD_FIELD, AUTO_QUOTA_RETRY_FIELD, CONNECTOR_ACCOUNT_FIELD, CONNECTORS_FIELD,
   CONTEXT_MODE_FIELD, CUSTOM_CONTEXT_MODEL_CAPS, CUSTOM_CONTEXT_MODEL_DEFAULTS,
   CUSTOM_CONTEXT_MODEL_FIELDS, CUSTOM_CONTEXT_WINDOW_FIELD, CUSTOM_INSTRUCTIONS_FIELD,
-  CUSTOM_INSTRUCTIONS_LIMIT, DATE_TIME_FORMAT_FIELD, DEFAULT_ACCOUNT_FAILOVER, DEFAULT_AUTO_QUOTA_RETRY,
+  CUSTOM_INSTRUCTIONS_LIMIT, DATE_TIME_FORMAT_FIELD, DEFAULT_ACCOUNT_FAILOVER, DEFAULT_ACCOUNT_FAILOVER_THRESHOLD, DEFAULT_AUTO_QUOTA_RETRY,
   DEFAULT_CONNECTOR_ACCOUNT, DEFAULT_CUSTOM_CONTEXT_WINDOW, DEFAULT_REASONING_EFFORT_FIELD,
   DEFAULT_SHOW_QUOTA_COUNTDOWN, DISABLED_MODELS_FIELD, INPUT_IMAGE_DETAIL_FIELD, LEGACY_QUICK_QUOTA_FIELD,
   MAX_CONNECTOR_ACCOUNT_LENGTH, QUICK_QUOTA_MODE_FIELD, QUICK_QUOTA_MODE_FORECAST,
@@ -142,6 +143,7 @@ const settingsFields = {
   [DISABLED_MODELS_FIELD]: z.transform(z.array(z.string()).max(100), normalizeDisabledModels).default([]),
   [AUTO_QUOTA_RETRY_FIELD]: z.boolean().default(DEFAULT_AUTO_QUOTA_RETRY),
   [ACCOUNT_FAILOVER_FIELD]: z.boolean().default(DEFAULT_ACCOUNT_FAILOVER),
+  [ACCOUNT_FAILOVER_THRESHOLD_FIELD]: z.number().step(1).min(0).max(99).default(DEFAULT_ACCOUNT_FAILOVER_THRESHOLD),
   [SHOW_QUOTA_COUNTDOWN_FIELD]: z.boolean().default(DEFAULT_SHOW_QUOTA_COUNTDOWN),
   [CUSTOM_INSTRUCTIONS_FIELD]: z.string().max(CUSTOM_INSTRUCTIONS_LIMIT).default(''),
   subagentDefaultModel: z.transform(z.string().max(80), normalizeSubagentModel).default(''),
@@ -222,8 +224,11 @@ export function apply(ctx, config = {}) {
     }
     return recentTokenAccounts.get(apiKey)
   }
+  const passiveQuota = createPassiveQuotaStore()
+  let passiveLifecycleEpoch = 0
   const network = createCodexNetworkTransport({
     onModelProxyProtocol: event => diagnosticLog.info('model-connection', `socket #${event.socketId} ${event.protocol} request #${event.requestNumber}`),
+    onModelResponseHeaders: (accountId, headers) => passiveQuota.observeHeaders(accountId, headers),
     resolveAccountProxy: id => accountProxyStore.planFor(id),
     hasAccountProxies: () => accountProxyStore.hasAccountProxies(),
     resolveAccountForToken,
@@ -923,7 +928,23 @@ export function apply(ctx, config = {}) {
     return () => { unwatch(); void remoteControl.disable().catch(() => {}) }
   }, 'codex-subscription: Remote Control host')
 
-  const baseUsageReader = createCodexUsageReader({ getAuth: resolveAuth, readCredential: options => store.read(PROVIDER, options), fetch: (input, init) => network.fetch('quota', input, init) })
+  const baseUsageReader = createCodexUsageReader({
+    getAuth: resolveAuth,
+    readCredential: options => store.read(PROVIDER, options),
+    fetch: (input, init) => network.fetch('quota', input, init),
+    onObserved: ({ access, usage, error, observedAt }) => {
+      const epoch = passiveLifecycleEpoch
+      if (usage && access) {
+        void resolveAccountForToken(access).then(id => {
+          if (id && epoch === passiveLifecycleEpoch) passiveQuota.observeUsage(id, usage)
+        }).catch(() => {})
+      } else if (error) {
+        void accountVault.activeId().then(id => {
+          if (id && epoch === passiveLifecycleEpoch) passiveQuota.observeError(id, error, observedAt)
+        }).catch(() => {})
+      }
+    },
+  })
   const planHistoryReader = createPlanHistoryReader({ getAuth: resolveAuth, readCredential: options => store.read(PROVIDER, options), fetch: (input, init) => network.fetch('quota', input, init) })
   const usageProfileReader = createUsageProfileReader({ getAuth: resolveAuth, readCredential: options => store.read(PROVIDER, options), fetch: (input, init) => network.fetch('quota', input, init) })
   const usageReader = createQuotaForecastReader({
@@ -941,9 +962,10 @@ export function apply(ctx, config = {}) {
         forecasting = false
         return
       }
-      // Saving the time display must not trigger a new quota request.
+      // Saving the time display or failover threshold must not trigger a new quota request.
       if (forecasting && (value[DATE_TIME_FORMAT_FIELD] !== previous[DATE_TIME_FORMAT_FIELD]
-        || value[SHOW_QUOTA_COUNTDOWN_FIELD] !== previous[SHOW_QUOTA_COUNTDOWN_FIELD])) return
+        || value[SHOW_QUOTA_COUNTDOWN_FIELD] !== previous[SHOW_QUOTA_COUNTDOWN_FIELD]
+        || value[ACCOUNT_FAILOVER_THRESHOLD_FIELD] !== previous[ACCOUNT_FAILOVER_THRESHOLD_FIELD])) return
       forecasting = true
       void usageReader.read().catch(error => ctx.logger?.debug?.('could not warm Codex quota forecast: %s', error.message))
     }
@@ -968,7 +990,17 @@ export function apply(ctx, config = {}) {
     const unwatch = settings.watch(sync)
     return () => { unwatch(); dispose?.(); sketchBridge.dispose() }
   }, 'codex-subscription: native sketch tool')
-  const accountUsageReader = createAccountUsageReader({ vault: accountVault, createModels: createAccountModels, fetch: (input, init) => network.fetch('quota', input, init), expirySkewMs: OAUTH_EXPIRY_SKEW_MS, runForAccount: network.withAccount })
+  const accountUsageReader = createAccountUsageReader({
+    vault: accountVault,
+    createModels: createAccountModels,
+    fetch: (input, init) => network.fetch('quota', input, init),
+    expirySkewMs: OAUTH_EXPIRY_SKEW_MS,
+    runForAccount: network.withAccount,
+    onObserved: ({ accountId, usage, error, observedAt }) => {
+      if (usage) passiveQuota.observeUsage(accountId, usage)
+      else if (error) passiveQuota.observeError(accountId, error, observedAt)
+    },
+  })
   const desktopVoice = withEndCallTool(remoteBridge.desktopVoice, tool => ctx.tools.register(tool))
   const nativeVoice = createNativeVoiceHost({ desktopVoice, log: diagnosticLog })
   ctx.effect(() => {
@@ -1009,7 +1041,9 @@ export function apply(ctx, config = {}) {
   const quotaProbe = createQuotaProbe({ vault: accountVault, accountBinding, network, accountUsageReader })
   ctx.effect(() => () => quotaProbe.cancel(), 'codex-subscription: cancel manual probes')
   const { accountFailover, quotaRetryHandler } = registerPluginFailoverWiring({
-    onAutoSwitch: (from, to, cause) => { previousAccount = { from, to, cause, time: Date.now() } },
+    onAutoSwitch: (from, to, cause, meta) => {
+      previousAccount = { from, to, cause, ...(Number.isInteger(meta?.threshold) ? { threshold: meta.threshold } : {}), time: Date.now() }
+    },
     tasks,
     ctx,
     settings,
@@ -1017,6 +1051,7 @@ export function apply(ctx, config = {}) {
     modelCatalog,
     usageReader,
     accountUsageReader,
+    passiveQuota,
     planHistoryReader,
     usageProfileReader,
     resetCreditService,
@@ -1072,8 +1107,16 @@ export function apply(ctx, config = {}) {
     voicePreview,
     composerPredictions,
     onAccountChanged: (endpoint, id) => {
-      if (endpoint === 'account/remove') clearBindings(id)
-      if (endpoint === 'logout' || endpoint === 'login/status') clearBindings()
+      if (endpoint === 'account/remove') {
+        clearBindings(id)
+        passiveLifecycleEpoch += 1
+        passiveQuota.remove(id)
+      }
+      if (endpoint === 'logout' || endpoint === 'login/status') {
+        clearBindings()
+        passiveLifecycleEpoch += 1
+        passiveQuota.clear()
+      }
       clearAccountCaches(); quotaRetryHandler.notifyAccountChanged(); accountFailover.clear(endpoint === 'account/select' ? id : undefined)
       if (endpoint === 'account/remove' && typeof id === 'string') void accountProxyStore.removeAccount(id).catch(() => {})
       if (endpoint === 'logout') void accountProxyStore.clearAccounts().catch(() => {})

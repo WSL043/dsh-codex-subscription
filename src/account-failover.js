@@ -1,5 +1,5 @@
 import { recordActivity } from './activity-summary.js'
-import { isAccessFailureMessage, SIGN_IN_RENEW } from './http-failure.js'
+import { evaluateQuotaHealth } from './passive-quota.js'
 /**
  * Account-pool failover: when the signed-in account can no longer serve the
  * turn, move the turn to another signed-in account of the same subscription
@@ -39,23 +39,7 @@ const POOL_RETRY_CAP = 8
 
 // Only ordinary Codex windows constrain model requests. Compare the tightest
 // window and wait for the last exhausted window, including weekly resets.
-function quotaHealth({ error, usage } = {}, now) {
-  if (error === SIGN_IN_RENEW || error === 'ChatGPT subscription is not signed in' || error === 'Account proxy is unreachable'
-    || (error && isAccessFailureMessage(error))) return { blocked: true }
-  if (!usage) return {}
-  if (usage.spendControlReached || /^workspace_[a-z_]*usage_limit_reached$/u.test(usage.rateLimitReachedType)) return { blocked: true }
-  let used, until
-  for (const limit of usage.rateLimits ?? []) {
-    if (limit?.id !== 'codex') continue
-    for (const window of limit.windows ?? []) {
-      const reset = Number.isFinite(window?.resetsAt) ? window.resetsAt * 1000 : undefined
-      if (reset <= now || !Number.isFinite(window?.usedPercent)) continue
-      used = Math.max(used ?? 0, window.usedPercent)
-      if (window.usedPercent >= 99.9 && reset !== undefined) until = Math.max(until ?? 0, reset)
-    }
-  }
-  return { blocked: usage.ordinaryUsageAllowed === false || used >= 99.9, used, until }
-}
+const quotaHealth = evaluateQuotaHealth
 
 // Reservation wording that means the account's allowance is spent. pi-ai turns
 // Codex's usage_limit_reached into the bounded friendly sentence below, and
@@ -262,7 +246,9 @@ async function settleModels(modelsReady, timeoutMs, signal) {
  */
 export function createAccountFailover({
   accountUsageReader,
+  passiveQuota,
   enabled = () => true,
+  threshold = () => 0,
   listAccounts,
   activeAccountId,
   switchAccount,
@@ -519,6 +505,66 @@ export function createAccountFailover({
       }
       return { at, resume }
     },
+    /**
+     * Proactively switch to another eligible account after a completed turn
+     * when passive quota evidence shows the active account reached the
+     * configured usage threshold and another account has fresh, complete
+     * evidence strictly below it. Never issues quota requests or parks accounts.
+     */
+    rebalance({ accountId, epoch, signal } = {}) {
+      const currentThreshold = threshold()
+      if (!passiveQuota || !enabled() || !Number.isInteger(currentThreshold) || currentThreshold < 1 || currentThreshold > 99) {
+        return Promise.resolve(false)
+      }
+      if (typeof accountId !== 'string' || accountId.length === 0 || signal?.aborted) return Promise.resolve(false)
+      if (epoch !== undefined && epoch !== generation) return Promise.resolve(false)
+      const quick = passiveQuota.health(accountId, now())
+      if (!Number.isFinite(quick?.used) || quick.used < currentThreshold) return Promise.resolve(false)
+
+      const allowed = () => !signal?.aborted && enabled() && (epoch === undefined || epoch === generation)
+      const operation = switching.then(async () => {
+        if (!allowed()) return false
+        if (await activeAccountId().catch(() => undefined) !== accountId) return false
+        const accounts = await listAccounts().catch(() => [])
+        const activeThreshold = threshold()
+        if (!allowed() || !Number.isInteger(activeThreshold) || activeThreshold < 1 || activeThreshold > 99) return false
+        if (!Array.isArray(accounts) || accounts.length < 2) return false
+        if (!accounts.some(account => account.id === accountId)) return false
+        const nowMs = now()
+        const current = passiveQuota.health(accountId, nowMs)
+        if (!Number.isFinite(current?.used) || current.used < activeThreshold) return false
+
+        const candidates = orderAccountCandidates({ accounts, failingId: accountId, parked, now: nowMs })
+        const [target] = candidates
+          .filter(candidate => candidate.id !== accountId && !candidate.parked)
+          .map(candidate => ({ ...candidate, health: passiveQuota.health(candidate.id, nowMs) }))
+          .filter(({ health }) => health?.complete === true
+            && !health.blocked
+            && Number.isFinite(health.used)
+            && health.used < activeThreshold)
+          .sort((a, b) => a.health.used - b.health.used)
+        if (target === undefined || !allowed()) return false
+        // Re-check latest settings right before committing the switch.
+        const commitThreshold = threshold()
+        if (!allowed() || !Number.isInteger(commitThreshold) || commitThreshold < 1 || commitThreshold > 99
+          || current.used < commitThreshold || target.health.used >= commitThreshold) return false
+
+        try {
+          if (await switchAccount(target.id, { expectedActiveId: accountId, signal }) === false) return false
+        } catch (error) {
+          const reason = error?.code === 'FILE_LOCK_TIMEOUT' ? ' (credential-lock-timeout)' : ''
+          try { log.warn?.('account-failover', `could not switch the Codex account at quota threshold${reason}`) } catch {}
+          return false
+        }
+        try { onSwitched(accountId, target.id, 'threshold', { threshold: commitThreshold }) } catch {}
+        try { log.info?.('account-failover', `switched to another signed-in account after quota usage reached ${commitThreshold}%`) } catch {}
+        recordActivity('accountSwitch')
+        return true
+      }).catch(() => false)
+      switching = operation
+      return operation
+    },
+    generation() { return generation },
     /**
      * A manual selection only clears its own cooldown. Changes to the roster
      * invalidate all observations. Neither replenishes the step budget.

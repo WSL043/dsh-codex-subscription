@@ -25,13 +25,12 @@ Sign in with ChatGPT Plus / Pro to use GPT-6 and other Codex models, quota, web 
 > [!NOTE]
 > **Maintenance cadence**: The maintainer has largely moved away from GPT / Codex in daily use, so routine maintenance and new feature updates will be less frequent (critical compatibility and bug fixes will still be handled as needed). Pull requests are welcome.
 
-## What’s new · v3.7.3
+## What’s new · v3.7.4
 
-- Added **Show time until quota reset** (enabled by default) under **Start → Quota display and alerts** to show a local countdown below each quota reset time across the chat hover popover, Subscription quota, Saved accounts, and Quota probe (“After probe”) with zero extra requests. (#339 · #340 · @mikeoborotov)
-- Added **Date and time format** under **Phone & more** (Follow language, European, American, ISO 8601, Short month) applied plugin-wide while keeping your local time zone, along with clearer quota reset layouts. (#339 · #340 · @mikeoborotov)
-- Fixed composer input predictions flashing both scrollbars on fractional display scales (such as 150% Windows DPI) by preserving the editor’s computed fractional `width` and `box-sizing` instead of rounding with `offsetWidth`. (#341 · #342 · @Czerror)
+- Added an optional **Switch at quota usage** threshold (`0–99`, default `0` off) under **Start → Quota display and alerts → Switch accounts on failure** to proactively switch after a completed turn once any ordinary Codex quota window reaches the configured used percentage, reusing existing quota data with zero extra polling. (#343 · @Tihnou)
+- Fixed focused composer Tab predictions briefly flashing a horizontal scrollbar while resizing the window, syncing layout-affecting inline style changes immediately while keeping paint-only mutations animation-frame batched. (#344 · #345 · @Czerror)
 
-[Changelog](CHANGELOG.md#v373-en) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.7.3)
+[Changelog](CHANGELOG.md#v374-en) · [GitHub Release](https://github.com/WSL043/dsh-codex-subscription/releases/tag/v3.7.4)
 
 ### OpenAI Sound
 
@@ -82,7 +81,7 @@ See the [official DSH run guide](https://github.com/deepseek-ai/deepseek-harness
 2. Paste this package name, with its version, into the **Package name or address** field:
 
    ```text
-   dsh-codex-subscription@3.7.3
+   dsh-codex-subscription@3.7.4
    ```
 
 3. Click **Install** and wait for completion. Follow the page instructions; save your work before restarting if requested.
@@ -99,7 +98,7 @@ Why the version is included: DSH's plugin page only installs versions that are a
 <summary>Terminal installation (with an existing dsh command)</summary>
 
 ```sh
-dsh plugin --profile web add dsh-codex-subscription@3.7.3
+dsh plugin --profile web add dsh-codex-subscription@3.7.4
 ```
 
 Follow the restart instructions, then sign in under **Settings → Codex**. Both the Plugins page and the terminal use DSH's installation management.
@@ -112,7 +111,7 @@ Follow the restart instructions, then sign in under **Settings → Codex**. Both
 After signing in and selecting a Codex model in Web, install the same plugin in the Headless profile:
 
 ```sh
-dsh plugin --profile headless add dsh-codex-subscription@3.7.3
+dsh plugin --profile headless add dsh-codex-subscription@3.7.4
 dsh --profile headless "Reply with only the word: ok"
 ```
 
@@ -373,7 +372,7 @@ Find this plugin on the DSH **Plugins** page and use its update or uninstall act
 <summary>Terminal commands</summary>
 
 ```sh
-dsh plugin --profile web update dsh-codex-subscription@3.7.3
+dsh plugin --profile web update dsh-codex-subscription@3.7.4
 ```
 
 Run only when you want to uninstall:

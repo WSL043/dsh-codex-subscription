@@ -5,6 +5,8 @@ export const AUTO_QUOTA_RETRY_FIELD = 'autoQuotaRetry'
 export const DEFAULT_AUTO_QUOTA_RETRY = false
 export const ACCOUNT_FAILOVER_FIELD = 'accountFailover'
 export const DEFAULT_ACCOUNT_FAILOVER = false
+export const ACCOUNT_FAILOVER_THRESHOLD_FIELD = 'accountFailoverThreshold'
+export const DEFAULT_ACCOUNT_FAILOVER_THRESHOLD = 0
 export const QUICK_QUOTA_MODE_FIELD = 'quickQuotaMode'
 export const LEGACY_QUICK_QUOTA_FIELD = 'quickQuotaVisible'
 export const QUICK_QUOTA_MODE_OFF = 'off'
@@ -126,6 +128,8 @@ export const CUSTOM_CONTEXT_MODEL_DEFAULTS = Object.freeze({
 
 export const normalizeAutoQuotaRetry = value => typeof value === 'boolean' ? value : DEFAULT_AUTO_QUOTA_RETRY
 export const normalizeAccountFailover = value => typeof value === 'boolean' ? value : DEFAULT_ACCOUNT_FAILOVER
+export const validAccountFailoverThreshold = value => Number.isInteger(value) && value >= 0 && value <= 99
+export const normalizeAccountFailoverThreshold = value => validAccountFailoverThreshold(value) ? value : DEFAULT_ACCOUNT_FAILOVER_THRESHOLD
 export const normalizeShowQuotaCountdown = value => typeof value === 'boolean' ? value : DEFAULT_SHOW_QUOTA_COUNTDOWN
 export const normalizeDateTimeFormat = value => DATE_TIME_FORMATS.includes(value) ? value : DEFAULT_DATE_TIME_FORMAT
 

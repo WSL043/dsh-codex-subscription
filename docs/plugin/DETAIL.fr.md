@@ -31,4 +31,4 @@ Connectez-vous à ChatGPT dans **Démarrage**, puis choisissez un modèle Codex 
 - Dans Connecteurs ChatGPT, choisissez Écriture après confirmation et demandez « Génère 10 secondes de pluie douce avec Sound ». Pour les morceaux instrumentaux originaux, ambiances et effets (0,1 à 180 s), `codex_sound` renvoie le chemin local du WAV. (#331)
 - Le compte d’inférence de la conversation est indépendant du connecteur habituel. Il faut un accès à Sound, l’écriture binaire et un espace accessible en écriture. Le quota est utilisé sans renvoi automatique ni autre service payant.
 
-[Journal des modifications · v3.7.3](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v373-fr)
+[Journal des modifications · v3.7.4](https://github.com/WSL043/dsh-codex-subscription/blob/main/CHANGELOG.md#v374-fr)
